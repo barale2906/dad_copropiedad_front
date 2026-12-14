@@ -737,11 +737,11 @@ test('consola: publicidad y cobros', async ({ page }) => {
   ])
 })
 
-test('consola: candado sin segundo factor y franja de soporte', async ({ page }) => {
+test('consola con una cuenta sin segundo factor', async ({ page }) => {
   await entrar(page, 'operador')
   await expect(page).toHaveURL(/\/e\/[^/]+$/)
   await page.goto(`${new URL(page.url()).pathname}/plataforma/clientes`)
-  await expect(page.getByText('La consola de la plataforma exige el segundo factor')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Conjunto Residencial Los Robles' })).toBeVisible()
   await revisar(page)
 })
 

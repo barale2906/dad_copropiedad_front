@@ -1,22 +1,16 @@
-import { mount, RouterLinkStub } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { siExiste } from '@/api/cliente'
 import { enlacePublico } from '@/api/enlaces'
 import { ErrorApi } from '@/api/errores'
-import { SECCIONES } from '@/escena/mapa-modulos'
-import { ZONAS } from '@/escena/plantillas/zonas'
 import type { EstadoDetalleUsuario } from '@/formato/usuarios'
 import DetalleUsuario from '@/hud/componentes/DetalleUsuario.vue'
 import ColaModeracion from '@/modulos/plataforma/componentes/ColaModeracion.vue'
 import EditorTablaNormativa from '@/modulos/plataforma/componentes/EditorTablaNormativa.vue'
 import InsigniaVigencia from '@/modulos/plataforma/componentes/InsigniaVigencia.vue'
 import FranjaSoporte from '@/pantallas/componentes/FranjaSoporte.vue'
-import ModuloNoDisponible from '@/pantallas/componentes/ModuloNoDisponible.vue'
-import PanelZona from '@/pantallas/componentes/PanelZona.vue'
-import { useCuenta } from '@/stores/cuenta'
-import { conCapacidades, ENTIDAD_PH, prepararConDemo } from './ayudantes'
+import { conCapacidades, prepararConDemo } from './ayudantes'
 
-const global = { stubs: { RouterLink: RouterLinkStub } }
 
 describe('FranjaSoporte', () => {
   beforeEach(() => prepararConDemo())
@@ -27,27 +21,6 @@ describe('FranjaSoporte', () => {
     conCapacidades({ tipo: 'propiedad_horizontal', modulos: [], permisos: [], modo_soporte: true })
     const w = mount(FranjaSoporte)
     expect(w.get('[role="status"]').text()).toContain('Modo soporte · solo lectura')
-  })
-})
-
-describe('candado por segundo factor', () => {
-  beforeEach(() => prepararConDemo())
-
-  it('ModuloNoDisponible lleva a activar el segundo factor', () => {
-    const w = mount(ModuloNoDisponible, { props: { estado: 'sin_acceso', seccion: SECCIONES.plataforma!, segundoFactor: true }, global })
-    expect(w.text()).toContain('exige el segundo factor')
-    expect(w.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'cuenta', hash: '#segundo-factor' })
-    const sinRol = mount(ModuloNoDisponible, { props: { estado: 'sin_acceso', seccion: SECCIONES.plataforma! }, global })
-    expect(sinRol.text()).toContain('Su rol no tiene permiso')
-  })
-
-  it('el panel del centro de operación explica el candado', () => {
-    conCapacidades({ tipo: 'plataforma', modulos: [], permisos: [] }, { ...ENTIDAD_PH, tipo: 'plataforma' })
-    useCuenta().perfil = { id: 'c', nombre: 'Ana', correo_verificado: true, segundo_factor_activo: false, es_superusuario: false, permisos_plataforma: ['plataforma.copropiedades.ver'] }
-    const zona = ZONAS.plataforma.find((z) => z.id === 'centro-operacion')!
-    const w = mount(PanelZona, { props: { zona }, global, attachTo: document.body })
-    expect(w.text()).toContain('La consola exige el segundo factor')
-    w.unmount()
   })
 })
 

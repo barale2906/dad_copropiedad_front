@@ -1,6 +1,6 @@
 /**
  * Clientes de la plataforma (PH, empresas y la propia), su estado, sus módulos, el acceso de
- * soporte y las cuentas y roles de la plataforma. Todo exige segundo factor.
+ * soporte y las cuentas y roles de la plataforma. El backend puede exigir segundo factor.
  */
 import { api, exigir, idempotencia, siExiste } from '@/api/cliente'
 import type {

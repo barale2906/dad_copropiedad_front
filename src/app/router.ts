@@ -124,7 +124,7 @@ router.beforeEach(async (to) => {
     } catch {
       return { name: 'entidades' }
     }
-    // La consola de la plataforma se habilita con los permisos de `GET /yo` (y su segundo factor).
+    // La consola de la plataforma se habilita con los permisos de `GET /yo`.
     if (entidad.capacidades?.tipo === 'plataforma') await useCuenta().asegurar().catch(() => undefined)
   }
   return existeEnElMapa(to) || noEncontrado(to)

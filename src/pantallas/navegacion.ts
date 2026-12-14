@@ -8,7 +8,6 @@ import {
   type EstadoSeccion,
   estadoDeSecciones,
   estadoSeccion,
-  faltaSegundoFactor,
   SECCIONES,
   type Seccion,
 } from '@/escena/mapa-modulos'
@@ -36,9 +35,6 @@ export function useNavegacion() {
     get esPlataforma() {
       return (entidad.capacidades?.tipo ?? entidad.activa?.tipo) === 'plataforma'
     },
-    get segundoFactor() {
-      return cuenta.segundoFactorActivo
-    },
   }
 
   const plantilla = computed<IdPlantilla>(() =>
@@ -60,12 +56,6 @@ export function useNavegacion() {
   function estadoDeAccion(slug: string, accionId: string): EstadoSeccion | null {
     const s = SECCIONES[slug]
     return s ? estadoAccion(s, accionId, consulta) : null
-  }
-
-  /** La sección está con candado solo porque falta el segundo factor (consola de la plataforma). */
-  function sinSegundoFactor(slug: string): boolean {
-    const s = SECCIONES[slug]
-    return !!s && faltaSegundoFactor(s, consulta)
   }
 
   const secciones = computed<SeccionVista[]>(() =>
@@ -94,5 +84,5 @@ export function useNavegacion() {
     }
   }
 
-  return { plantilla, zonas, estadosZonas, secciones, vistaSeccion, estadoDeAccion, sinSegundoFactor, rutaAccion, rutaMaqueta }
+  return { plantilla, zonas, estadosZonas, secciones, vistaSeccion, estadoDeAccion, rutaAccion, rutaMaqueta }
 }

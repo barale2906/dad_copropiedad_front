@@ -22,11 +22,9 @@ test.describe('consola de la plataforma', () => {
     await expect(panel.getByRole('link', { name: /Moderación/ })).toBeVisible()
   })
 
-  test('sin segundo factor la consola queda con candado y lleva a activarlo', async ({ page }) => {
+  test('sin segundo factor la consola abre: lo exige el backend cuando corresponde', async ({ page }) => {
     await abrir(page, 'clientes', 'operador')
-    await expect(page.getByText('La consola de la plataforma exige el segundo factor')).toBeVisible()
-    await page.getByRole('link', { name: 'Activar el segundo factor en Mi cuenta' }).click()
-    await expect(page).toHaveURL(/\/cuenta#segundo-factor/)
+    await expect(page.getByRole('link', { name: 'Conjunto Residencial Los Robles' })).toBeVisible()
   })
 
   test('da de alta una PH con su administrador nuevo y la activa', async ({ page }) => {

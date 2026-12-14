@@ -38,6 +38,9 @@ export function mensajeDeError(e: unknown): string {
         ? `${e.message} Intente de nuevo en ${Math.ceil(e.reintentarEn / 60)} min.`
         : e.message
     }
+    if (e.codigo === 'segundo_factor_requerido') {
+      return 'El servidor exige el segundo factor. Actívelo en Mi cuenta; si ya lo tiene, salga y vuelva a entrar.'
+    }
     if (e.codigo === 'interno' && e.requestId) return `${e.message} (ref. ${e.requestId})`
     return e.message
   }
