@@ -25,7 +25,9 @@ description: Procedimiento para diseñar e implementar cualquier funcionalidad o
    - pantalla o flujo → escenario en `e2e/` y la pantalla en `e2e/accesibilidad.spec.ts`;
    - bug → primero la prueba que lo reproduce.
 5. **Documentación:** TSDoc en lo exportado; inventario de AGENTS.md §3 si creaste algo
-   reutilizable; `README.md`/`docs/plan-frontend.md` si cambian comandos o decisiones.
+   reutilizable; `README.md`/`docs/plan-frontend.md` si cambian comandos o decisiones. Si tocaste
+   comandos, Docker, Nginx, `config.json`, puertos, el demo o el despliegue, aplica la skill
+   `actualizar-guia` (`docs/guia-pruebas-y-despliegue.md`).
 6. **Tecnología nueva:** versión exacta con ≥ 2 semanas (`npm install <pkg> --save-exact
    --before=<fecha>` dentro de `make sh`), justificada por su peso; actualiza AGENTS.md §4.
 7. **Verificación:** `make verificar`; si cambió una pantalla o un flujo, `make e2e`; `make build`

@@ -26,5 +26,8 @@ archivo y línea, y corrige lo que esté dentro del alcance de la tarea.
    render continuos, dependencias nuevas sin justificar.
 7. **UI (§8, §9):** colores o tamaños sueltos, desbordes en 360 px, objetivos táctiles chicos,
    nombres accesibles, foco, `Escape`, estados de cargando/vacío/error.
-8. **Ejecuta** `make verificar`, `make build` y, si cambió una pantalla, `make e2e`. Informa el
+8. **Guía de pruebas y despliegue:** si el cambio toca `Makefile`, Docker, Nginx, `config.json`,
+   puertos, el demo o el despliegue, `docs/guia-pruebas-y-despliegue.md` está actualizada en el mismo
+   cambio (skill `actualizar-guia`).
+9. **Ejecuta** `make verificar`, `make build` y, si cambió una pantalla, `make e2e`. Informa el
    resultado real de cada comando.

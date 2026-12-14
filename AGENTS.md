@@ -413,11 +413,15 @@ Buenas prácticas:
 
 - TSDoc (`/** … */`) en todo lo exportado que no sea obvio: qué hace y por qué, no cómo.
 - Comentarios solo para explicar decisiones no evidentes; sin código comentado.
+- `docs/guia-pruebas-y-despliegue.md` (cómo correr la web en local y en el VPS) si cambian comandos,
+  puertos, `config.json`, Docker, Nginx, el empaquetado, los usuarios del demo o lo que la web
+  exige al servidor o al backend; la skill `.claude/skills/actualizar-guia` indica cómo;
 - `README.md` si cambian comandos, despliegue o estructura; `docs/plan-frontend.md` y
   `docs/planes/` si cambia una decisión o se completa una fase; el inventario del §3 si se crea
   una pieza reutilizable.
 - `docs/` es **local y no se versiona** (está en `.gitignore`): guías del backend, planes y
-  solicitudes al backend. Lo que deba quedar en el repositorio va en `README.md` o `AGENTS.md`.
+  solicitudes al backend. Única excepción versionada: `docs/guia-pruebas-y-despliegue.md`. Lo demás
+  que deba quedar en el repositorio va en `README.md` o `AGENTS.md`.
 
 ## 13. Definición de terminado
 
@@ -430,6 +434,8 @@ Buenas prácticas:
 - [ ] `make build` pasa (incluye el presupuesto de peso).
 - [ ] Funciona desde 360 px, con teclado y sin WebGL (menú alterno).
 - [ ] Documentación e inventario actualizados (§12); `AGENTS.md` si cambió tecnología o convención.
+- [ ] Si el cambio toca comandos, Docker, Nginx, `config.json`, puertos, el demo o el despliegue:
+      `docs/guia-pruebas-y-despliegue.md` actualizada en el mismo commit (skill `actualizar-guia`).
 
 ## 14. Comandos
 
