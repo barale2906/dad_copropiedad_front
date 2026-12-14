@@ -24,8 +24,11 @@ export const PERMISOS_PLATAFORMA: Permiso[] = [
   'plataforma.cobros.facturar', 'plataforma.whatsapp.gestionar',
 ]
 
-/** Usuario demo del equipo de la plataforma: `plataforma` (con segundo factor) u `operador` (sin él). */
-export const esDePlataforma = (usuario: string) => usuario.includes('plataforma') || usuario.includes('operador')
+/**
+ * Usuario demo del equipo de la plataforma: `plataforma` (con segundo factor), `operador` (sin él)
+ * o `fundador` (superusuario antes de crear la entidad de la plataforma).
+ */
+export const esDePlataforma = (usuario: string) => ['plataforma', 'operador', 'fundador'].some((u) => usuario.includes(u))
 
 export function iniciarCuenta(usuario: string): void {
   perfil = {
@@ -34,8 +37,8 @@ export function iniciarCuenta(usuario: string): void {
     usuario,
     correo: `${usuario.replace(/[^a-z0-9]/g, '') || 'demo'}@demo.dad`,
     correo_verificado: !usuario.includes('sinverificar'),
-    segundo_factor_activo: usuario.includes('2fa') || usuario.includes('plataforma'),
-    es_superusuario: usuario.includes('plataforma'),
+    segundo_factor_activo: ['2fa', 'plataforma', 'fundador'].some((u) => usuario.includes(u)),
+    es_superusuario: usuario.includes('plataforma') || usuario.includes('fundador'),
     permisos_plataforma: esDePlataforma(usuario) ? PERMISOS_PLATAFORMA : [],
   }
   dispositivos = [

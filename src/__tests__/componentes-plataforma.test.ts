@@ -1,14 +1,19 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { siExiste } from '@/api/cliente'
 import { enlacePublico } from '@/api/enlaces'
 import { ErrorApi } from '@/api/errores'
 import type { EstadoDetalleUsuario } from '@/formato/usuarios'
 import DetalleUsuario from '@/hud/componentes/DetalleUsuario.vue'
+import FormularioUsuario from '@/hud/componentes/FormularioUsuario.vue'
+import UsuariosCliente from '@/modulos/plataforma/componentes/UsuariosCliente.vue'
+import FichaCliente from '@/modulos/plataforma/componentes/FichaCliente.vue'
 import ColaModeracion from '@/modulos/plataforma/componentes/ColaModeracion.vue'
 import EditorTablaNormativa from '@/modulos/plataforma/componentes/EditorTablaNormativa.vue'
 import InsigniaVigencia from '@/modulos/plataforma/componentes/InsigniaVigencia.vue'
 import FranjaSoporte from '@/pantallas/componentes/FranjaSoporte.vue'
+import { useCuenta } from '@/stores/cuenta'
+import { useSesion } from '@/stores/sesion'
 import { conCapacidades, prepararConDemo } from './ayudantes'
 
 
@@ -21,6 +26,39 @@ describe('FranjaSoporte', () => {
     conCapacidades({ tipo: 'propiedad_horizontal', modulos: [], permisos: [], modo_soporte: true })
     const w = mount(FranjaSoporte)
     expect(w.get('[role="status"]').text()).toContain('Modo soporte · solo lectura')
+  })
+})
+
+describe('FichaCliente de la entidad de la plataforma', () => {
+  beforeEach(() => prepararConDemo())
+
+  it('permite contratar sus módulos (los que no exigen copropiedad)', async () => {
+    await useSesion().iniciar('plataforma', 'demo')
+    await useCuenta().asegurar()
+    const w = mount(FichaCliente, {
+      props: { entidadId: '01930000-0000-7000-8000-000000000005' },
+      global: { stubs: { RouterLink: RouterLinkStub, UsuariosCliente: true } },
+    })
+    await flushPromises()
+    const texto = w.text()
+    expect(texto).toContain('Contabilidad')
+    expect(texto).toContain('Nómina')
+    expect(texto).not.toContain('Asambleas')
+    expect(texto).toContain('Usuarios y roles de GISLA S.A.S.')
+  })
+})
+
+describe('UsuariosCliente', () => {
+  beforeEach(() => prepararConDemo())
+
+  it('aclara que sus roles solo valen en esa entidad', async () => {
+    await useSesion().iniciar('plataforma', 'demo')
+    const w = mount(UsuariosCliente, {
+      props: { entidadId: '01930000-0000-7000-8000-000000000005', nombre: 'GISLA S.A.S.' },
+    })
+    await flushPromises()
+    expect(w.text()).toContain('solo valen dentro de GISLA S.A.S.; no dan acceso a la plataforma')
+    expect(w.getComponent(FormularioUsuario).props('nota')).toContain('Usuarios de la plataforma')
   })
 })
 

@@ -35,6 +35,12 @@ test('cuenta sin roles', async ({ page }) => {
   await revisar(page)
 })
 
+test('primer arranque de la plataforma', async ({ page }) => {
+  await entrar(page, 'fundador')
+  await expect(page.getByLabel('Nombre de la empresa')).toBeVisible()
+  await revisar(page)
+})
+
 test('barra superior con aviso de estado', async ({ page }) => {
   await entrar(page)
   await page.getByRole('button', { name: /Torres del Parque/ }).click()

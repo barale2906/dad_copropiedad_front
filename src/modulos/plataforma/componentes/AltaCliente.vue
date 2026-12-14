@@ -4,6 +4,7 @@
  * su correo, o una cuenta existente; **nunca los dos**) → confirmar. Llama a la API del alta.
  */
 import { computed, ref, watch } from 'vue'
+import { altaEmpresa } from '@/api/plataforma'
 import type { CuentaPlataforma } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
@@ -11,7 +12,7 @@ import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudPasos from '@/hud/componentes/HudPasos.vue'
 import HudSelector from '@/hud/componentes/HudSelector.vue'
-import { altaCopropiedad, altaEmpresa } from '../api-clientes'
+import { altaCopropiedad } from '../api-clientes'
 import { cuerpoAlta, erroresAlta, type FormularioAlta } from '../reglas'
 import BuscarCuentaPlataforma from './BuscarCuentaPlataforma.vue'
 

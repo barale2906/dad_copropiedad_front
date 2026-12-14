@@ -3,10 +3,13 @@
  * Selección de la entidad (PH o empresa) en la que se va a trabajar. Con una sola entidad el
  * router entra directo y esta pantalla no se ve.
  */
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { mensajeDeError } from '@/api/errores'
 import type { EntidadDeLaCuenta } from '@/api/tipos'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
+import HudEstado from '@/hud/componentes/HudEstado.vue'
+import { useCuenta } from '@/stores/cuenta'
 import { useEntidad } from '@/stores/entidad'
 import { useSesion } from '@/stores/sesion'
 import IBuscar from '~icons/tabler/search'
@@ -16,13 +19,20 @@ import IFlecha from '~icons/tabler/chevron-right'
 import ISalir from '~icons/tabler/logout'
 import IUsuario from '~icons/tabler/user-circle'
 import MarcaDad from './componentes/MarcaDad.vue'
+import NombreUsuario from './componentes/NombreUsuario.vue'
 import { ESTADO_ENTIDAD, TIPO_ENTIDAD } from '@/formato/textos-entidad'
 
+// Diferido: solo lo necesita el superusuario antes de configurar la plataforma.
+const ConfigurarPlataforma = defineAsyncComponent(() => import('./componentes/ConfigurarPlataforma.vue'))
+
 const sesion = useSesion()
+const cuenta = useCuenta()
 const entidad = useEntidad()
 const router = useRouter()
 
 const filtro = ref('')
+const estadoCuenta = ref<'cargando' | 'listo' | 'error'>('cargando')
+const errorCuenta = ref<string>()
 const ultima = entidad.ultima()
 
 const normalizar = (s: string) =>
@@ -37,6 +47,25 @@ const lista = computed(() => {
   return [...todas].sort((a, b) => Number(b.entidad_id === ultima) - Number(a.entidad_id === ultima))
 })
 
+/** Quien puede crear y designar la entidad de la plataforma, mientras no exista. */
+const faltaPlataforma = computed(
+  () =>
+    cuenta.permisosPlataforma.has('plataforma.entidades.crear') &&
+    cuenta.permisosPlataforma.has('plataforma.entidad_propia.designar') &&
+    !sesion.entidades.some((e) => e.tipo === 'plataforma'),
+)
+
+async function cargarCuenta() {
+  estadoCuenta.value = 'cargando'
+  try {
+    await cuenta.asegurar()
+    estadoCuenta.value = 'listo'
+  } catch (e) {
+    errorCuenta.value = mensajeDeError(e)
+    estadoCuenta.value = 'error'
+  }
+}
+
 const roles = (r: string[]) => r.map((x) => x.replace(/_/g, ' ')).join(' · ')
 
 function abrir(e: EntidadDeLaCuenta) {
@@ -47,6 +76,8 @@ async function salir() {
   await sesion.cerrar()
   router.replace({ name: 'ingresar' })
 }
+
+onMounted(cargarCuenta)
 </script>
 
 <template>
@@ -74,6 +105,7 @@ async function salir() {
     </header>
 
     <section class="contenido">
+      <NombreUsuario class="saludo" />
       <p class="rotulo acento">
         Selección de sector
       </p>
@@ -84,6 +116,17 @@ async function salir() {
           {{ sesion.entidades.length === 1 ? 'entidad' : 'entidades' }}.
         </p>
       </template>
+      <h1 v-else-if="faltaPlataforma">
+        Configure la plataforma
+      </h1>
+      <template v-else-if="estadoCuenta !== 'listo'">
+        <h1>Sus entidades</h1>
+        <HudEstado
+          :estado="estadoCuenta"
+          :mensaje="errorCuenta"
+          @reintentar="cargarCuenta"
+        />
+      </template>
       <template v-else>
         <h1>Su cuenta aún no tiene roles</h1>
         <p class="vacio">
@@ -91,6 +134,8 @@ async function salir() {
           su entidad que le asigne un rol y vuelva a iniciar sesión.
         </p>
       </template>
+
+      <ConfigurarPlataforma v-if="faltaPlataforma" />
 
       <label
         v-if="sesion.entidades.length > 5"
@@ -175,6 +220,11 @@ async function salir() {
 .contenido {
   max-width: 1200px;
   margin: clamp(16px, 6vh, 64px) auto 0;
+}
+
+.saludo {
+  margin-bottom: 16px;
+  font-size: 18px;
 }
 
 .acento {

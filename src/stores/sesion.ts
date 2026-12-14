@@ -34,6 +34,11 @@ export const useSesion = defineStore('sesion', () => {
     estado.value = 'anonimo'
   }
 
+  /** Vuelve a pedir las entidades de la cuenta (tras crear una o designar la de la plataforma). */
+  async function recargarEntidades(): Promise<void> {
+    entrar(await exigir(api().GET('/api/v1/yo/entidades')))
+  }
+
   /** Devuelve `'segundo_factor'` si hay que pedir el código TOTP. */
   async function iniciar(
     identificador: string,
@@ -124,6 +129,7 @@ export const useSesion = defineStore('sesion', () => {
     entidades,
     desafio,
     restaurar,
+    recargarEntidades,
     iniciar,
     completarSegundoFactor,
     recuperarContrasena,

@@ -170,3 +170,12 @@ test.describe('consola de la plataforma', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Se insertaron o actualizaron 2 cuentas' })).toBeVisible()
   })
 })
+
+test('el superusuario configura la plataforma en el primer arranque', async ({ page }) => {
+  await entrar(page, 'fundador')
+  await expect(page.getByRole('heading', { name: 'Configure la plataforma' })).toBeVisible()
+  await page.getByLabel('Nombre de la empresa').fill('GISLA S.A.S.')
+  await page.getByRole('button', { name: 'Configurar la plataforma' }).click()
+  await esperarMaqueta(page)
+  await expect(page.getByRole('listitem').filter({ hasText: 'Centro de operación' })).toBeVisible()
+})

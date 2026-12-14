@@ -17,8 +17,9 @@
  *  - que contenga `residente` → propietario y residente de la PH (portal «Mi hogar», plan 05)
  *  - nómina (plan 17) en la PH y en «DAD Servicios»: el administrador es también empleado de la
  *    PH (sus desprendibles salen en «Mi nómina»); `revisor` aprueba lo que liquida el administrador
+ *  - que contenga `fundador` → superusuario sin entidad de la plataforma todavía
  *  - que contenga `plataforma` → equipo de la plataforma con segundo factor (consola, plan 15);
- *    `operador` → igual pero sin segundo factor (el centro de operación sale con candado)
+ *    `operador` → igual pero con una cuenta sin segundo factor
  */
 import type { Capacidades, EntidadDeLaCuenta, Permiso, Tokens } from '@/api/tipos'
 import { archivos, iniciarArchivos } from './archivos'
@@ -36,7 +37,7 @@ import { iniciarTributario, tributario } from './tributario'
 import { gestion, iniciarGestion } from './gestion'
 import { iniciarMi, mi } from './mi'
 import { iniciarNomina, nomina } from './nomina'
-import { accesoSoporte, iniciarPlataforma, plataforma, publicidadPublicaDemo } from './plataforma'
+import { accesoSoporte, entidadesFundadas, iniciarPlataforma, plataforma, publicidadPublicaDemo } from './plataforma'
 import { iniciarPublico, verificacionDemo } from './publico'
 import { iniciarPorteria, porteria } from './porteria'
 import { iniciarUnidades, unidades } from './unidades'
@@ -200,6 +201,7 @@ function capacidadesDe(u: string): Capacidades | null {
 
 function entidadesDe(u: string): EntidadDeLaCuenta[] {
   if (u.includes('nuevo')) return []
+  if (u.includes('fundador')) return entidadesFundadas()
   if (esDePlataforma(u)) {
     const e = ENTIDAD_PLATAFORMA
     return [{ entidad_id: e.entidad_id, nombre: e.nombre, nit: e.nit, tipo: e.tipo, estado: e.estado, roles: e.roles }]
@@ -307,6 +309,9 @@ export async function fetchDemo(req: Request): Promise<Response> {
   const cap = ruta.match(/^\/entidades\/([^/]+)\/capacidades$/)
   if (m === 'GET' && cap) {
     if (cap[1] === ENTIDAD_PLATAFORMA.entidad_id) return json(ENTIDAD_PLATAFORMA.capacidades)
+    if (entidadesFundadas().some((x) => x.entidad_id === cap[1] && x.tipo === 'plataforma')) {
+      return json(ENTIDAD_PLATAFORMA.capacidades)
+    }
     const e = ENTIDADES.find((x) => x.entidad_id === cap[1])
     if (e && esDePlataforma(usuario)) return accesoSoporte(e.entidad_id) ? json(comoSoporte(e.capacidades)) : error(403, 'sin_permiso', 'Abra un acceso de soporte.')
     const fijas = capacidadesDe(usuario)

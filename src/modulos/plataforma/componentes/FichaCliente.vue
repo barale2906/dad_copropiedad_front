@@ -6,6 +6,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { mensajeDeError } from '@/api/errores'
+import { designarPropia } from '@/api/plataforma'
 import type { EstadoEntidad, Modulo } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
@@ -14,7 +15,7 @@ import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudPanel from '@/hud/componentes/HudPanel.vue'
 import { ESTADO_ENTIDAD, TIPO_ENTIDAD } from '@/formato/textos-entidad'
-import { cambiarEstado, designarPropia, entidadPlataforma } from '../api-clientes'
+import { cambiarEstado, entidadPlataforma } from '../api-clientes'
 import { ACCION_ESTADO, estadosSiguientes, TONO_ESTADO_ENTIDAD } from '../reglas'
 import { useClientes, usePermisosPlataforma } from '../store'
 import AccesoSoporte from './AccesoSoporte.vue'
@@ -146,10 +147,7 @@ watch(() => props.entidadId, cargar, { immediate: true })
       </div>
     </HudPanel>
 
-    <HudPanel
-      v-if="cliente.tipo !== 'plataforma'"
-      etiqueta="Módulos contratados"
-    >
+    <HudPanel etiqueta="Módulos contratados">
       <ModulosCliente
         :cliente="cliente"
         :puede-gestionar="puede('plataforma.modulos.gestionar')"
@@ -159,9 +157,12 @@ watch(() => props.entidadId, cargar, { immediate: true })
 
     <HudPanel
       v-if="puede('plataforma.entidades.usuarios')"
-      etiqueta="Usuarios y roles"
+      :etiqueta="`Usuarios y roles de ${cliente.nombre}`"
     >
-      <UsuariosCliente :entidad-id="cliente.id" />
+      <UsuariosCliente
+        :entidad-id="cliente.id"
+        :nombre="cliente.nombre"
+      />
     </HudPanel>
 
     <HudPanel

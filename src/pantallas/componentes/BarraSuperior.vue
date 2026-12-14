@@ -10,6 +10,7 @@ import IAlerta from '~icons/tabler/alert-triangle'
 import { avisoDeEstado, ESTADO_ENTIDAD, TIPO_ENTIDAD } from '@/formato/textos-entidad'
 import AvisoComunicados from './AvisoComunicados.vue'
 import MarcaDad from './MarcaDad.vue'
+import NombreUsuario from './NombreUsuario.vue'
 
 const entidad = useEntidad()
 const sesion = useSesion()
@@ -52,6 +53,8 @@ async function salir() {
       <span class="etiqueta-estado">{{ ESTADO_ENTIDAD[estado] }}</span>
       <span class="solo-lector">. {{ aviso }}</span>
     </p>
+
+    <NombreUsuario class="usuario" />
 
     <div class="acciones">
       <slot />
@@ -143,11 +146,20 @@ async function salir() {
   color: var(--magenta);
 }
 
+.usuario {
+  margin-left: auto;
+}
+
 .acciones {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 4px;
   margin-left: auto;
+}
+
+.usuario + .acciones {
+  margin-left: 0;
 }
 
 .acciones :deep(.boton-icono) {
@@ -177,6 +189,20 @@ async function salir() {
   color: var(--cian);
   border-color: var(--linea);
   background: var(--cian-tenue);
+}
+
+@media (max-width: 900px) {
+  /* No cabe junto a la entidad: queda solo para lectores de pantalla. */
+  .usuario {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip: rect(0 0 0 0);
+  }
+
+  .usuario + .acciones {
+    margin-left: auto;
+  }
 }
 
 @media (max-width: 720px) {
