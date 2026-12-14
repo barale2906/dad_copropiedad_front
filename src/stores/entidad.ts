@@ -23,6 +23,8 @@ export const useEntidad = defineStore('entidad', () => {
   const esPH = computed(
     () => (capacidades.value?.tipo ?? activa.value?.tipo) === 'propiedad_horizontal',
   )
+  /** La empresa principal: la entidad desde la que se opera la plataforma. */
+  const esPlataforma = computed(() => (capacidades.value?.tipo ?? activa.value?.tipo) === 'plataforma')
   /** Acceso de soporte de la plataforma: la entidad se ve en solo lectura (plan 15). */
   const modoSoporte = computed(() => capacidades.value?.modo_soporte ?? false)
   /**
@@ -132,6 +134,7 @@ export const useEntidad = defineStore('entidad', () => {
     capacidades,
     ficha,
     esPH,
+    esPlataforma,
     modoSoporte,
     suspendida,
     soloVinculo,

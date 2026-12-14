@@ -1,6 +1,8 @@
 /** Demo del módulo «Datos y usuarios»: usuarios, roles, asignaciones e importación. */
 import type {
   Asignacion,
+  CambiosUsuario,
+  DetalleDeUsuario,
   Importacion,
   NuevoRol,
   NuevoUsuario,
@@ -63,6 +65,8 @@ let ROLES = rolesIniciales()
 const rolPorCodigo = (c: string) => ROLES.find((r) => r.codigo === c)
 
 let usuarios: Usuario[] = []
+/** Teléfono y documento (de la persona de la entidad) por cuenta. */
+let contactos = new Map<string, { telefono?: string; documento?: string }>()
 let asignaciones: Asignacion[] = []
 let importaciones = new Map<string, { importacion: Importacion; filas: NuevoUsuario[] }>()
 let consecutivo = 1000
@@ -96,6 +100,7 @@ export function iniciarEntidad(): void {
   consecutivo = 1000
   ROLES = rolesIniciales()
   importaciones = new Map()
+  contactos = new Map([[id(802), { telefono: '573001112233', documento: '52111222' }]])
   asignaciones = []
   usuarios = [
     { cuenta_id: id(801), nombre: 'Andrés Administrador', usuario: 'admin', correo: 'admin@demo.dad', estado: 'activa', contrasena_pendiente: false, ultimo_acceso_en: '2026-11-16T14:10:00Z', roles: [] },
@@ -107,6 +112,49 @@ export function iniciarEntidad(): void {
   asignar(id(802), 'contador')
   asignar(id(803), 'porteria')
   asignar(id(804), 'residente', 'residencia')
+}
+
+/**
+ * Marta también tiene cuenta en otra entidad del demo: su administrador no cambia el nombre. El
+ * correo de quien ya definió su contraseña solo lo cambia la plataforma.
+ */
+function detalle(u: Usuario, plataforma: boolean): DetalleDeUsuario {
+  const compartida = !plataforma && u.cuenta_id === id(804)
+  const contacto = contactos.get(u.cuenta_id)
+  return {
+    cuenta_id: u.cuenta_id,
+    nombre: u.nombre,
+    correo: u.correo,
+    contrasena_pendiente: u.contrasena_pendiente,
+    telefono: contacto?.telefono ?? null,
+    documento: contacto?.documento ?? null,
+    puede_cambiar_nombre: !compartida,
+    puede_cambiar_correo: (plataforma || u.contrasena_pendiente) && !compartida,
+  }
+}
+
+function editar(u: Usuario, c: CambiosUsuario, plataforma: boolean): Response {
+  const antes = detalle(u, plataforma)
+  if (c.correo && !u.contrasena_pendiente && !plataforma) {
+    return error(422, 'validacion', 'La persona ya definió su contraseña: su correo solo lo puede cambiar la plataforma.')
+  }
+  if ((c.nombre && !antes.puede_cambiar_nombre) || (c.correo && !antes.puede_cambiar_correo)) {
+    return error(409, 'conflicto', 'La cuenta también se usa fuera de esta entidad: solo puede cambiar el teléfono y el documento.')
+  }
+  if (c.correo && usuarios.some((x) => x !== u && x.correo === c.correo)) {
+    return error(409, 'conflicto', 'Ese correo ya es de otra cuenta.')
+  }
+  if (c.telefono && !/^[1-9]\d{7,14}$/.test(c.telefono)) {
+    return error(422, 'validacion', 'El teléfono debe tener entre 8 y 15 dígitos, con el indicativo del país.')
+  }
+  u.nombre = c.nombre ?? u.nombre
+  u.correo = c.correo ?? u.correo
+  const contacto = contactos.get(u.cuenta_id)
+  contactos.set(u.cuenta_id, {
+    telefono: c.telefono ?? contacto?.telefono,
+    documento: c.documento ?? contacto?.documento,
+  })
+  return json(detalle(u, plataforma))
 }
 
 function crear(p: NuevoUsuario): Response {
@@ -214,6 +262,15 @@ export const entidad: Manejador = async (req, ruta) => {
     return json({ datos, siguiente: desde + limite < todos.length ? String(desde + limite) : null })
   }
   if (m === 'POST' && base === '/usuarios') return crear(await cuerpo<NuevoUsuario>(req))
+
+  const uno = base.match(/^\/usuarios\/([^/]+)$/)
+  if (uno && (m === 'GET' || m === 'PATCH')) {
+    const u = usuarios.find((x) => x.cuenta_id === uno[1])
+    if (!u) return error(404, 'no_encontrado', 'No encontrado.')
+    // La consola llega con el prefijo `/plataforma` (la ruta ya viene sin él).
+    const plataforma = new URL(req.url).pathname.includes('/plataforma/entidades/')
+    return m === 'GET' ? json(detalle(u, plataforma)) : editar(u, await cuerpo<CambiosUsuario>(req), plataforma)
+  }
 
   const codigo = base.match(/^\/usuarios\/([^/]+)\/codigo-contrasena$/)
   if (m === 'POST' && codigo) {

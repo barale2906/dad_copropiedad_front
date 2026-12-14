@@ -94,6 +94,19 @@ test.describe('consola de la plataforma', () => {
     await expect(vigentes).toContainText('Comercial')
   })
 
+  test('desde la empresa principal se cambia el correo de una cuenta que ya tiene contraseña', async ({ page }) => {
+    await entrar(page, 'plataforma')
+    await expect(page).toHaveURL(new RegExp(`/e/${GISLA}`))
+    await page.goto(`/e/${GISLA}/entidad/usuarios`)
+    await page.getByRole('button', { name: 'Gestionar a Laura Contadora' }).click()
+    await page.getByRole('button', { name: 'Editar datos' }).click()
+    const formulario = page.getByRole('form', { name: 'Editar datos del usuario' })
+    await formulario.getByLabel('Correo').fill('laura.nueva@demo.dad')
+    await expect(formulario.getByText('la misma contraseña')).toBeVisible()
+    await formulario.getByRole('button', { name: 'Guardar cambios' }).click()
+    await expect(page.getByRole('dialog').getByText('laura.nueva@demo.dad')).toBeVisible()
+  })
+
   test('ver como soporte abre la entidad en solo lectura', async ({ page }) => {
     await abrir(page, `clientes/${ROBLES}`)
     await page.getByRole('button', { name: 'Ver como soporte' }).click()

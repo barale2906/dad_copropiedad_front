@@ -21,6 +21,7 @@ import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudPanel from '@/hud/componentes/HudPanel.vue'
 import HudTabla from '@/hud/componentes/HudTabla.vue'
 import DetalleUsuario from '@/hud/componentes/DetalleUsuario.vue'
+import { useCuenta } from '@/stores/cuenta'
 import { useEntidad } from '@/stores/entidad'
 import IBuscar from '~icons/tabler/search'
 import IMas from '~icons/tabler/user-plus'
@@ -28,6 +29,7 @@ import ISubir from '~icons/tabler/table-import'
 import ImportarUsuarios from '../componentes/ImportarUsuarios.vue'
 
 const entidad = useEntidad()
+const cuenta = useCuenta()
 const entidadId = computed(() => entidad.activa?.entidad_id ?? '')
 const puedeAsignar = computed(() => entidad.tienePermiso('roles.asignar'))
 const puedeImportar = computed(() => puedeAsignar.value && entidad.tienePermiso('importaciones.ejecutar'))
@@ -78,6 +80,11 @@ const detalle = useDetalleUsuario(
   () => entidadId.value,
   () => roles.value,
   () => void usuarios.recargar(),
+  // En la empresa principal, la plataforma edita por su ruta (p. ej. el correo de una cuenta activa).
+  () =>
+    entidad.esPlataforma && cuenta.permisosPlataforma.has('plataforma.entidades.usuarios')
+      ? { plataforma: entidadId.value }
+      : entidadId.value,
 )
 
 function gestionar(u: Usuario) {

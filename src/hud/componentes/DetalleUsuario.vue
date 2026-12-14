@@ -1,12 +1,14 @@
 <script setup lang="ts">
 /**
- * Detalle de un usuario: sus roles vigentes (quitar los asignados a mano; así se inactiva a
- * alguien en la entidad) y reenviar el código si aún no define su contraseña. Solo presenta: la
- * lógica llega en `detalle` (`useDetalleUsuario`, por la ruta de la entidad o de la plataforma).
+ * Detalle de un usuario: editar sus datos, sus roles vigentes (quitar los asignados a mano; así
+ * se inactiva a alguien en la entidad) y reenviar el código si aún no define su contraseña. Solo
+ * presenta: la lógica llega en `detalle` (`useDetalleUsuario`, por la ruta de la entidad o de la
+ * plataforma).
  */
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { Usuario } from '@/api/tipos'
 import { type AsignacionVisible, type EstadoDetalleUsuario, estadoDeUsuario, textoOrigen } from '@/formato/usuarios'
+import EdicionUsuario from './EdicionUsuario.vue'
 import HudBoton from './HudBoton.vue'
 import HudDialogo from './HudDialogo.vue'
 import HudEstado from './HudEstado.vue'
@@ -19,6 +21,9 @@ const porQuitar = ref<AsignacionVisible | null>(null)
 
 watch(abierto, () => (porQuitar.value = null))
 
+const nombre = computed(() => props.detalle.guardado?.nombre ?? props.usuario?.nombre)
+const correo = computed(() => (props.detalle.guardado ?? props.usuario)?.correo ?? null)
+
 async function confirmarQuitar(id: string) {
   if (await props.detalle.quitar(id)) porQuitar.value = null
 }
@@ -27,16 +32,48 @@ async function confirmarQuitar(id: string) {
 <template>
   <HudDialogo
     v-model:abierto="abierto"
-    :titulo="usuario?.nombre ?? 'Usuario'"
+    :titulo="nombre ?? 'Usuario'"
   >
-    <template v-if="usuario">
+    <template v-if="usuario && detalle.edicion.paso === 'formulario'">
+      <EdicionUsuario
+        :datos="detalle.edicion.datos"
+        :cargando="detalle.guardando"
+        :error="detalle.errorEdicion"
+        @guardar="detalle.guardar($event)"
+        @cancelar="detalle.cancelarEdicion()"
+      />
+    </template>
+    <template v-else-if="usuario">
       <p class="datos">
-        <span>{{ usuario.correo ?? 'Sin correo' }}</span>
+        <span>{{ correo ?? 'Sin correo' }}</span>
         <span v-if="usuario.usuario">Usuario: {{ usuario.usuario }}</span>
         <HudInsignia :tono="estadoDeUsuario(usuario).tono">
           {{ estadoDeUsuario(usuario).texto }}
         </HudInsignia>
       </p>
+      <p
+        v-if="detalle.guardado"
+        role="status"
+        class="exito"
+      >
+        Cambios guardados.
+      </p>
+      <div v-if="puedeAsignar">
+        <HudBoton
+          variante="secundario"
+          :cargando="detalle.edicion.paso === 'cargando'"
+          @click="detalle.editar()"
+        >
+          Editar datos
+        </HudBoton>
+        <p
+          v-if="detalle.errorEdicion"
+          role="alert"
+          class="error"
+        >
+          {{ detalle.errorEdicion }}
+        </p>
+      </div>
 
       <section
         v-if="usuario.contrasena_pendiente && puedeAsignar"
@@ -55,7 +92,7 @@ async function confirmarQuitar(id: string) {
           role="status"
           class="exito"
         >
-          Le enviamos un código nuevo a {{ usuario.correo }}.
+          Le enviamos un código nuevo a {{ correo }}.
         </p>
         <p
           v-if="detalle.errorReenviar"
@@ -112,7 +149,7 @@ async function confirmarQuitar(id: string) {
         :aria-label="`Quitar el rol ${porQuitar.rol}`"
       >
         <p>
-          ¿Quitar el rol <strong>{{ porQuitar.rol }}</strong> a {{ usuario.nombre }}? Dejará de tener
+          ¿Quitar el rol <strong>{{ porQuitar.rol }}</strong> a {{ nombre }}? Dejará de tener
           sus permisos desde ahora.
         </p>
         <p

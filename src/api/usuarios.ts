@@ -5,7 +5,17 @@
  * entidad o `{ plataforma: id }`.
  */
 import { api, exigir, idempotencia } from './cliente'
-import type { Asignacion, NuevoRol, NuevoUsuario, Permiso, PermisoDelCatalogo, Rol, UsuarioCreado } from './tipos'
+import type {
+  Asignacion,
+  CambiosUsuario,
+  DetalleDeUsuario,
+  NuevoRol,
+  NuevoUsuario,
+  Permiso,
+  PermisoDelCatalogo,
+  Rol,
+  UsuarioCreado,
+} from './tipos'
 
 /** Id de la entidad (ruta de la entidad) o `{ plataforma: id }` (ruta de la consola). */
 export type DestinoUsuarios = string | { plataforma: string }
@@ -29,6 +39,24 @@ export function crearUsuario(destino: DestinoUsuarios, datos: NuevoUsuario, clav
   return plataforma
     ? exigir(api().POST('/api/v1/plataforma/entidades/{entidad_id}/usuarios', opciones))
     : exigir(api().POST('/api/v1/entidades/{entidad_id}/usuarios', opciones))
+}
+
+/** Teléfono, documento y qué se puede cambiar de un usuario. */
+export function consultarUsuario(destino: DestinoUsuarios, cuentaId: string): Promise<DetalleDeUsuario> {
+  const { id, plataforma } = partes(destino)
+  const params = { path: { entidad_id: id, cuenta_id: cuentaId } }
+  return plataforma
+    ? exigir(api().GET('/api/v1/plataforma/entidades/{entidad_id}/usuarios/{cuenta_id}', { params }))
+    : exigir(api().GET('/api/v1/entidades/{entidad_id}/usuarios/{cuenta_id}', { params }))
+}
+
+/** Cambia lo que venga en `cambios`; el correo solo mientras la contraseña esté pendiente. */
+export function editarUsuario(destino: DestinoUsuarios, cuentaId: string, cambios: CambiosUsuario): Promise<DetalleDeUsuario> {
+  const { id, plataforma } = partes(destino)
+  const opciones = { params: { path: { entidad_id: id, cuenta_id: cuentaId } }, body: cambios }
+  return plataforma
+    ? exigir(api().PATCH('/api/v1/plataforma/entidades/{entidad_id}/usuarios/{cuenta_id}', opciones))
+    : exigir(api().PATCH('/api/v1/entidades/{entidad_id}/usuarios/{cuenta_id}', opciones))
 }
 
 /** Reenvía el código para definir la contraseña (422 si ya la definió). */

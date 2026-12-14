@@ -47,6 +47,59 @@ describe('useDetalleUsuario', () => {
     expect(d.errorQuitar).toBeTruthy()
   })
 
+  it('edita los datos: abre el formulario, guarda y avisa el cambio', async () => {
+    const pedro = (await listarUsuarios(PH, undefined, 'pedro')).datos[0]!
+    const alCambio = vi.fn()
+    const d = effectScope().run(() => useDetalleUsuario(() => PH, () => [], alCambio))!
+    d.abrir(pedro)
+    await d.editar()
+    expect(d.edicion).toMatchObject({ paso: 'formulario', datos: { puede_cambiar_correo: true } })
+
+    await d.guardar({ correo: 'laura@demo.dad' })
+    expect(d.errorEdicion).toContain('otra cuenta')
+    expect(d.edicion.paso).toBe('formulario')
+
+    await d.guardar({ nombre: 'Pedro Pérez', telefono: '573001234567' })
+    expect(d.errorEdicion).toBeNull()
+    expect(d.edicion.paso).toBe('cerrada')
+    expect(d.guardado).toMatchObject({ nombre: 'Pedro Pérez', telefono: '573001234567' })
+    expect(alCambio).toHaveBeenCalled()
+
+    // Al abrir otro usuario no queda nada del anterior.
+    d.abrir(pedro)
+    expect(d.guardado).toBeNull()
+  })
+
+  it('el correo de una cuenta activa solo se cambia por la ruta de la plataforma', async () => {
+    const laura = (await listarUsuarios(PH, undefined, 'laura')).datos[0]!
+    const crear = (destinoEdicion?: () => { plataforma: string }) =>
+      effectScope().run(() => useDetalleUsuario(() => PH, () => [], () => undefined, destinoEdicion))!
+
+    const entidad = crear()
+    entidad.abrir(laura)
+    await entidad.editar()
+    expect(entidad.edicion).toMatchObject({ datos: { puede_cambiar_correo: false } })
+    await entidad.guardar({ correo: 'laura.nueva@demo.dad' })
+    expect(entidad.errorEdicion).toContain('plataforma')
+
+    const plataforma = crear(() => ({ plataforma: PH }))
+    plataforma.abrir(laura)
+    await plataforma.editar()
+    expect(plataforma.edicion).toMatchObject({ datos: { puede_cambiar_correo: true } })
+    await plataforma.guardar({ correo: 'laura.nueva@demo.dad' })
+    expect(plataforma.guardado).toMatchObject({ correo: 'laura.nueva@demo.dad' })
+  })
+
+  it('si los datos no cargan, no abre el formulario y dice por qué', async () => {
+    const pedro = (await listarUsuarios(PH, undefined, 'pedro')).datos[0]!
+    conRespuesta('GET', /\/usuarios\/[^/]+$/, () => new Response(null, { status: 500 }))
+    const d = effectScope().run(() => useDetalleUsuario(() => PH, () => [], () => undefined))!
+    d.abrir(pedro)
+    await d.editar()
+    expect(d.edicion.paso).toBe('cerrada')
+    expect(d.errorEdicion).toBeTruthy()
+  })
+
   it('si las asignaciones no cargan, queda en error', async () => {
     conRespuesta('GET', /\/asignaciones$/, () => new Response(null, { status: 500 }))
     const d = effectScope().run(() => useDetalleUsuario(() => PH, () => [], () => undefined))!

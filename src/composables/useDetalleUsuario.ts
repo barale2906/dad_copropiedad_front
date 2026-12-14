@@ -1,12 +1,21 @@
 import { reactive } from 'vue'
 import { mensajeDeError } from '@/api/errores'
-import type { Rol, Usuario } from '@/api/tipos'
-import { asignacionesDe, type DestinoUsuarios, quitarAsignacion, reenviarCodigo } from '@/api/usuarios'
+import type { CambiosUsuario, Rol, Usuario } from '@/api/tipos'
+import {
+  asignacionesDe,
+  consultarUsuario,
+  type DestinoUsuarios,
+  editarUsuario,
+  quitarAsignacion,
+  reenviarCodigo,
+} from '@/api/usuarios'
 import { asignacionesVigentes, type EstadoDetalleUsuario } from '@/formato/usuarios'
+import { useCuenta } from '@/stores/cuenta'
 import { useAccion } from './useAccion'
 
 /**
- * Lógica del detalle de un usuario (sus roles vigentes, quitar uno, reenviar el código) para
+ * Lógica del detalle de un usuario (editar sus datos, sus roles vigentes, quitar uno, reenviar el
+ * código) para
  * `<DetalleUsuario>`, por la ruta de la entidad o la de la plataforma (`destino`).
  *
  * ```ts
@@ -14,11 +23,19 @@ import { useAccion } from './useAccion'
  * detalle.abrir(usuario)  // y <DetalleUsuario :detalle="detalle" …>
  * ```
  */
-export function useDetalleUsuario(destino: () => DestinoUsuarios, roles: () => Rol[], alCambio: () => void) {
+export function useDetalleUsuario(
+  destino: () => DestinoUsuarios,
+  roles: () => Rol[],
+  alCambio: () => void,
+  /** Por dónde se editan los datos, si no es `destino` (la plataforma puede cambiar más). */
+  destinoEdicion: () => DestinoUsuarios = destino,
+) {
   let usuario: Usuario | null = null
+  const cuenta = useCuenta()
 
   const quitar = useAccion((_clave, id: string) => quitarAsignacion(destino(), id))
   const reenviar = useAccion(() => reenviarCodigo(destino(), usuario?.cuenta_id ?? ''))
+  const guardar = useAccion((_clave, cambios: CambiosUsuario) => editarUsuario(destinoEdicion(), usuario?.cuenta_id ?? '', cambios))
 
   const estado = reactive({
     estado: 'cargando' as EstadoDetalleUsuario['estado'],
@@ -29,6 +46,39 @@ export function useDetalleUsuario(destino: () => DestinoUsuarios, roles: () => R
     errorQuitar: quitar.error,
     reenviando: reenviar.cargando,
     errorReenviar: reenviar.error,
+    edicion: { paso: 'cerrada' } as EstadoDetalleUsuario['edicion'],
+    guardado: null as EstadoDetalleUsuario['guardado'],
+    guardando: guardar.cargando,
+    errorEdicion: null as string | null,
+    async editar() {
+      if (!usuario) return
+      guardar.reiniciar()
+      estado.errorEdicion = null
+      estado.edicion = { paso: 'cargando' }
+      try {
+        estado.edicion = { paso: 'formulario', datos: await consultarUsuario(destinoEdicion(), usuario.cuenta_id) }
+      } catch (e) {
+        estado.edicion = { paso: 'cerrada' }
+        estado.errorEdicion = mensajeDeError(e)
+      }
+    },
+    cancelarEdicion() {
+      estado.edicion = { paso: 'cerrada' }
+      estado.errorEdicion = null
+    },
+    async guardar(cambios: CambiosUsuario) {
+      estado.errorEdicion = null
+      const r = await guardar.ejecutar(cambios)
+      if (!r.ok) {
+        estado.errorEdicion = guardar.error.value
+        return
+      }
+      estado.guardado = r.valor
+      estado.edicion = { paso: 'cerrada' }
+      // Si se editó a sí mismo, la barra superior debe mostrar el nombre nuevo.
+      if (r.valor.cuenta_id === cuenta.id) await cuenta.cargar()
+      alCambio()
+    },
     cargar,
     async quitar(id: string) {
       const r = await quitar.ejecutar(id)
@@ -58,6 +108,8 @@ export function useDetalleUsuario(destino: () => DestinoUsuarios, roles: () => R
   function abrir(u: Usuario) {
     usuario = u
     estado.codigoEnviado = false
+    estado.guardado = null
+    estado.cancelarEdicion()
     quitar.reiniciar()
     reenviar.reiniciar()
     void cargar()
