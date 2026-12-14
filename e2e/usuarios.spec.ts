@@ -35,6 +35,23 @@ test.describe('usuarios de la entidad', () => {
     await expect(page.getByText('ya tenía cuenta en DAD')).toBeVisible()
   })
 
+  test('edita los datos de quien aún no define su contraseña', async ({ page }) => {
+    await abrirUsuarios(page)
+    await page.getByRole('button', { name: 'Gestionar a Pedro Portero' }).click()
+    await page.getByRole('button', { name: 'Editar datos' }).click()
+    const formulario = page.getByRole('form', { name: 'Editar datos del usuario' })
+    await formulario.getByLabel('Nombre completo').fill('Pedro Pérez')
+    await formulario.getByLabel('Correo').fill('pedro.perez@demo.dad')
+    await expect(formulario.getByText('Se enviará un código nuevo')).toBeVisible()
+    await formulario.getByRole('button', { name: 'Guardar cambios' }).click()
+
+    const dialogo = page.getByRole('dialog', { name: 'Pedro Pérez' })
+    await expect(dialogo.getByText('Cambios guardados.')).toBeVisible()
+    await expect(dialogo.getByText('pedro.perez@demo.dad')).toBeVisible()
+    await dialogo.getByRole('button', { name: 'Cerrar' }).click()
+    await expect(page.getByRole('row').filter({ hasText: 'Pedro Pérez' })).toContainText('pedro.perez@demo.dad')
+  })
+
   test('busca, quita un rol y no deja la entidad sin administrador', async ({ page }) => {
     await abrirUsuarios(page)
     await page.getByLabel('Buscar').fill('laura')

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { altaEmpresa, designarPropia } from '@/api/plataforma'
 import { limpiar } from '@/api/tokens'
 import { asignacionesDe, listarRoles, listarUsuarios } from '@/api/usuarios'
 import * as clientes from '@/modulos/plataforma/api-clientes'
@@ -64,15 +65,15 @@ describe('clientes', () => {
   it('alta de PH y de empresa con administrador nuevo; los dos administradores a la vez dan 422', async () => {
     const ph = await clientes.altaCopropiedad({ nombre: 'Conjunto Los Pinos', administrador: { nombre: 'Ana', correo: 'ana@pinos.co' } }, 'k1')
     expect(ph.nombre).toBe('Conjunto Los Pinos')
-    const emp = await clientes.altaEmpresa({ nombre: 'Pinos S.A.S.', administrador_cuenta_id: id(801) }, 'k2')
+    const emp = await altaEmpresa({ nombre: 'Pinos S.A.S.', administrador_cuenta_id: id(801) }, 'k2')
     expect((await clientes.listarEntidades(undefined, { q: 'pinos' })).datos.map((e) => [e.id, e.tipo, e.estado])).toEqual([
       [ph.id, 'propiedad_horizontal', 'en_configuracion'],
       [emp.id, 'empresa', 'en_configuracion'],
     ])
     await expect(
-      clientes.altaEmpresa({ nombre: 'Doble', administrador: { nombre: 'A', correo: 'a@a.co' }, administrador_cuenta_id: id(801) }, 'k3'),
+      altaEmpresa({ nombre: 'Doble', administrador: { nombre: 'A', correo: 'a@a.co' }, administrador_cuenta_id: id(801) }, 'k3'),
     ).rejects.toMatchObject({ estado: 422 })
-    await expect(clientes.altaEmpresa({ nombre: 'Sin admin' }, 'k4')).rejects.toMatchObject({ estado: 422 })
+    await expect(altaEmpresa({ nombre: 'Sin admin' }, 'k4')).rejects.toMatchObject({ estado: 422 })
   })
 
   it('reactiva y vuelve a suspender una empresa; retirada no cambia más', async () => {
@@ -153,7 +154,7 @@ describe('cuentas y roles de la plataforma', () => {
     const [propia] = (await clientes.asignacionesPlataforma((await useCuenta().asegurar()).id)).filter((a) => a.rol_id === id(15001) && !a.vigente_hasta)
     await expect(clientes.quitarRolPlataforma(propia?.id ?? '')).rejects.toMatchObject({ estado: 409 })
     expect((await clientes.rolesPlataforma()).map((r) => r.codigo)).toContain('moderacion')
-    await clientes.designarPropia(GISLA)
+    await designarPropia(GISLA)
   })
 
   it('lista el historial de roles de plataforma de una cuenta, los más recientes primero', async () => {

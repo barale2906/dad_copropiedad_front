@@ -14,6 +14,7 @@ import type {
   CategoriaDirectorio,
   ConceptoRetencion,
   Corte,
+  EntidadDeLaCuenta,
   Creativo,
   CuentaPlataforma,
   EntidadPlataforma,
@@ -187,6 +188,8 @@ export function iniciarPlataforma(usuario: string): void {
     cliente(5, 'GISLA S.A.S.', 'plataforma', 'activa', ['contabilidad', 'facturacion_electronica'], '901999000-2'),
     cliente(6, 'Ferretería El Tornillo S.A.S.', 'empresa', 'suspendida', ['contabilidad'], '901333444-5'),
   ]
+  // El superusuario `fundador` empieza sin ninguna entidad.
+  if (usuario.includes('fundador')) clientes = []
   soportes = new Map()
   cuentas = [
     { id: id(801), nombre: 'Andrés Administrador', usuario: 'admin', correo: 'admin@demo.dad', correo_verificado: true, estado: 'activa', contrasena_pendiente: false, segundo_factor_activo: false },
@@ -243,6 +246,10 @@ export function iniciarPlataforma(usuario: string): void {
   iniciarPublicidad()
   iniciarCobros()
 }
+
+/** Entidades de `fundador`: las que va creando, de las que es administrador. */
+export const entidadesFundadas = (): EntidadDeLaCuenta[] =>
+  clientes.map((c) => ({ entidad_id: c.id, nombre: c.nombre, nit: c.nit, tipo: c.tipo, estado: c.estado, roles: ['administrador'] }))
 
 /** Valores del contrato para responder 400 a uno desconocido, como el backend. */
 const TIPOS: string[] = ['propiedad_horizontal', 'empresa', 'plataforma'] satisfies EntidadPlataforma['tipo'][]
@@ -328,7 +335,12 @@ async function atenderClientes(req: Request, ruta: string, url: URL): Promise<Re
   }
   const usuarios = ruta.match(/^\/plataforma(\/entidades\/[^/]+\/(?:usuarios|roles|asignaciones).*)$/)
   if (usuarios) return entidad(req, usuarios[1] ?? '')
-  if (m === 'PUT' && ruta === '/plataforma/entidad-plataforma') return sinContenido()
+  if (m === 'PUT' && ruta === '/plataforma/entidad-plataforma') {
+    const { entidad_id } = await cuerpo<{ entidad_id: string }>(req)
+    const c = clientes.find((x) => x.id === entidad_id)
+    if (c) c.tipo = 'plataforma'
+    return sinContenido()
+  }
   return null
 }
 

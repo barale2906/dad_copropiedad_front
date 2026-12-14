@@ -1,6 +1,6 @@
 /**
  * Clientes de la plataforma (PH, empresas y la propia), su estado, sus módulos, el acceso de
- * soporte y las cuentas y roles de la plataforma. Todo exige segundo factor.
+ * soporte y las cuentas y roles de la plataforma. El backend puede exigir segundo factor.
  */
 import { api, exigir, idempotencia, siExiste } from '@/api/cliente'
 import type {
@@ -11,7 +11,6 @@ import type {
   EstadoEntidad,
   Modulo,
   NuevaCopropiedad,
-  NuevaEntidad,
   NuevoRol,
   NuevoUsuarioPlataforma,
   Permiso,
@@ -48,11 +47,6 @@ export function altaCopropiedad(datos: NuevaCopropiedad, clave: string) {
   return exigir(api().POST('/api/v1/plataforma/copropiedades', { body: datos, headers: idempotencia(clave) }))
 }
 
-/** Alta de una empresa con su primer administrador (nuevo o existente, nunca los dos). */
-export function altaEmpresa(datos: NuevaEntidad, clave: string) {
-  return exigir(api().POST('/api/v1/plataforma/entidades', { body: datos, headers: idempotencia(clave) }))
-}
-
 /** Activa, suspende, reactiva o retira una entidad (409 si una asamblea está instalada). */
 export async function cambiarEstado(entidadId: string, estado: EstadoEntidad): Promise<EstadoEntidad> {
   const r = await exigir(api().POST('/api/v1/plataforma/entidades/{entidad_id}/estado', { params: en(entidadId), body: { estado } }))
@@ -78,11 +72,6 @@ export function terminarModulo(entidadId: string, modulo: Modulo) {
 /** Abre 2 h de solo lectura en la entidad, con el motivo (queda auditado). */
 export function abrirSoporte(entidadId: string, motivo: string): Promise<AccesoSoporte> {
   return exigir(api().POST('/api/v1/plataforma/entidades/{entidad_id}/soporte', { params: en(entidadId), body: { motivo } }))
-}
-
-/** Designa la empresa que opera la plataforma. */
-export async function designarPropia(entidadId: string): Promise<void> {
-  await exigir(api().PUT('/api/v1/plataforma/entidad-plataforma', { body: { entidad_id: entidadId } }))
 }
 
 // Cuentas y roles de la plataforma -----------------------------------------------------------

@@ -44,7 +44,7 @@ export interface Seccion {
   soloPH?: boolean
   /**
    * Consola de la plataforma: solo en la entidad de tipo `plataforma`. Sus acciones se habilitan
-   * con los permisos de plataforma de la cuenta (`GET /yo`) y exigen segundo factor.
+   * con los permisos de plataforma de la cuenta (`GET /yo`).
    */
   plataforma?: boolean
   acciones: Accion[]
@@ -368,8 +368,6 @@ export interface Consulta {
   esPlataforma?: boolean
   /** Permisos de plataforma de la cuenta (`GET /yo`), para la consola. */
   tienePermisoPlataforma?: (p: Permiso) => boolean
-  /** La cuenta tiene el segundo factor activo (lo exige la consola). */
-  segundoFactor?: boolean
 }
 
 const algunoDe = (modulos: Modulo[] | undefined, c: Consulta) =>
@@ -395,16 +393,7 @@ export function accionesVisibles(s: Seccion, c: Consulta): Accion[] {
 export function estadoSeccion(s: Seccion, c: Consulta): EstadoSeccion {
   if (s.proximamente) return 'proximamente'
   if (!seccionContratada(s, c)) return 'no_contratada'
-  if (faltaSegundoFactor(s, c)) return 'sin_acceso'
   return accionesVisibles(s, c).length > 0 ? 'activa' : 'sin_acceso'
-}
-
-/**
- * La consola de la plataforma está con candado porque falta el segundo factor (la cuenta sí
- * tiene permisos): se ofrece activarlo en Mi cuenta.
- */
-export function faltaSegundoFactor(s: Seccion, c: Consulta): boolean {
-  return !!s.plataforma && !c.segundoFactor && accionesVisibles(s, c).length > 0
 }
 
 /**

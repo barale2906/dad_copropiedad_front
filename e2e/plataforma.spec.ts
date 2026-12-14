@@ -22,11 +22,9 @@ test.describe('consola de la plataforma', () => {
     await expect(panel.getByRole('link', { name: /Moderación/ })).toBeVisible()
   })
 
-  test('sin segundo factor la consola queda con candado y lleva a activarlo', async ({ page }) => {
+  test('sin segundo factor la consola abre: lo exige el backend cuando corresponde', async ({ page }) => {
     await abrir(page, 'clientes', 'operador')
-    await expect(page.getByText('La consola de la plataforma exige el segundo factor')).toBeVisible()
-    await page.getByRole('link', { name: 'Activar el segundo factor en Mi cuenta' }).click()
-    await expect(page).toHaveURL(/\/cuenta#segundo-factor/)
+    await expect(page.getByRole('link', { name: 'Conjunto Residencial Los Robles' })).toBeVisible()
   })
 
   test('da de alta una PH con su administrador nuevo y la activa', async ({ page }) => {
@@ -94,6 +92,19 @@ test.describe('consola de la plataforma', () => {
     await expect(vigentes).toContainText('Comercial')
   })
 
+  test('desde la empresa principal se cambia el correo de una cuenta que ya tiene contraseña', async ({ page }) => {
+    await entrar(page, 'plataforma')
+    await expect(page).toHaveURL(new RegExp(`/e/${GISLA}`))
+    await page.goto(`/e/${GISLA}/entidad/usuarios`)
+    await page.getByRole('button', { name: 'Gestionar a Laura Contadora' }).click()
+    await page.getByRole('button', { name: 'Editar datos' }).click()
+    const formulario = page.getByRole('form', { name: 'Editar datos del usuario' })
+    await formulario.getByLabel('Correo').fill('laura.nueva@demo.dad')
+    await expect(formulario.getByText('la misma contraseña')).toBeVisible()
+    await formulario.getByRole('button', { name: 'Guardar cambios' }).click()
+    await expect(page.getByRole('dialog').getByText('laura.nueva@demo.dad')).toBeVisible()
+  })
+
   test('ver como soporte abre la entidad en solo lectura', async ({ page }) => {
     await abrir(page, `clientes/${ROBLES}`)
     await page.getByRole('button', { name: 'Ver como soporte' }).click()
@@ -158,4 +169,13 @@ test.describe('consola de la plataforma', () => {
     await page.getByRole('button', { name: 'Cargar 2 cuentas' }).click()
     await expect(page.getByRole('status').filter({ hasText: 'Se insertaron o actualizaron 2 cuentas' })).toBeVisible()
   })
+})
+
+test('el superusuario configura la plataforma en el primer arranque', async ({ page }) => {
+  await entrar(page, 'fundador')
+  await expect(page.getByRole('heading', { name: 'Configure la plataforma' })).toBeVisible()
+  await page.getByLabel('Nombre de la empresa').fill('GISLA S.A.S.')
+  await page.getByRole('button', { name: 'Configurar la plataforma' }).click()
+  await esperarMaqueta(page)
+  await expect(page.getByRole('listitem').filter({ hasText: 'Centro de operación' })).toBeVisible()
 })

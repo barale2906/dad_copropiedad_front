@@ -35,6 +35,12 @@ test('cuenta sin roles', async ({ page }) => {
   await revisar(page)
 })
 
+test('primer arranque de la plataforma', async ({ page }) => {
+  await entrar(page, 'fundador')
+  await expect(page.getByLabel('Nombre de la empresa')).toBeVisible()
+  await revisar(page)
+})
+
 test('barra superior con aviso de estado', async ({ page }) => {
   await entrar(page)
   await page.getByRole('button', { name: /Torres del Parque/ }).click()
@@ -112,6 +118,11 @@ test('usuarios de la entidad, crear y gestionar', async ({ page }) => {
   await revisar(page)
   await page.getByRole('button', { name: 'Crear usuario' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
+  await revisar(page)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Gestionar a Pedro Portero' }).click()
+  await page.getByRole('button', { name: 'Editar datos' }).click()
+  await expect(page.getByRole('form', { name: 'Editar datos del usuario' })).toBeVisible()
   await revisar(page)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Carga masiva' }).click()
@@ -732,11 +743,11 @@ test('consola: publicidad y cobros', async ({ page }) => {
   ])
 })
 
-test('consola: candado sin segundo factor y franja de soporte', async ({ page }) => {
+test('consola con una cuenta sin segundo factor', async ({ page }) => {
   await entrar(page, 'operador')
   await expect(page).toHaveURL(/\/e\/[^/]+$/)
   await page.goto(`${new URL(page.url()).pathname}/plataforma/clientes`)
-  await expect(page.getByText('La consola de la plataforma exige el segundo factor')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Conjunto Residencial Los Robles' })).toBeVisible()
   await revisar(page)
 })
 

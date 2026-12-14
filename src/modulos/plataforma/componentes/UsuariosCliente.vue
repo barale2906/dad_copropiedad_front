@@ -22,7 +22,14 @@ import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudSelector from '@/hud/componentes/HudSelector.vue'
 import BuscarCuentaPlataforma from './BuscarCuentaPlataforma.vue'
 
-const props = defineProps<{ entidadId: string }>()
+const props = defineProps<{ entidadId: string; nombre: string }>()
+
+/** Que no se confundan con los roles de la plataforma (el «Administrador» de una entidad). */
+const alcance = computed(
+  () =>
+    `Estos roles solo valen dentro de ${props.nombre}; no dan acceso a la plataforma. ` +
+    'Los roles de todo el sistema se asignan en Centro de operación → Usuarios de la plataforma.',
+)
 
 const destino = computed(() => ({ plataforma: props.entidadId }))
 const usuarios = useListado((despues) => listarUsuarios(destino.value, despues))
@@ -95,6 +102,9 @@ onMounted(async () => {
 
 <template>
   <div class="campos">
+    <p class="texto-2">
+      {{ alcance }}
+    </p>
     <div class="botones">
       <HudBoton
         :deshabilitado="roles.length === 0"
@@ -175,6 +185,7 @@ onMounted(async () => {
       :roles="roles"
       :cargando="crear.cargando.value"
       :error="crear.error.value"
+      :nota="alcance"
       @enviar="enviarUsuario"
     />
     <DetalleUsuario
@@ -198,7 +209,7 @@ onMounted(async () => {
         </p>
         <HudSelector
           v-model="rolId"
-          etiqueta="Rol en la entidad"
+          :etiqueta="`Rol en ${nombre}`"
           :opciones="opcionesRol"
           vacio="Elija un rol"
         />

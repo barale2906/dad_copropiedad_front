@@ -114,6 +114,6 @@ test.describe('tesorería', () => {
     await expect(page.getByRole('list', { name: 'Cuentas de tesorería' })).toContainText('Ahorros fondo de imprevistos')
     await expect(page.getByLabel('Saldo de Cuenta corriente principal')).toContainText('$')
     await page.goto(`/e/${PH}/tesoreria/cartera-clientes`)
-    await expect(page.getByRole('table', { name: 'Cartera por edades' })).toContainText('Lucía Gómez')
+    await expect(page.getByRole('table', { name: 'Cartera de clientes por edades' })).toContainText('Lucía Gómez')
   })
 })

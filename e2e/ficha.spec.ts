@@ -12,7 +12,7 @@ test.describe('ficha, suscripción y auditoría', () => {
     await abrir(page, 'ficha')
     await expect(page.getByRole('heading', { name: 'Ficha', exact: true })).toBeVisible()
     await expect(page.getByRole('list', { name: 'Advertencias' })).toContainText('revisor fiscal')
-    await expect(page.getByText('Andrés Administrador')).toBeVisible()
+    await expect(page.getByText('Andrés Administrador', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Editar' }).click()
     const dialogo = page.getByRole('dialog', { name: 'Editar la ficha' })
     await dialogo.getByLabel('Nombre', { exact: true }).fill('Conjunto Los Robles II')

@@ -52,16 +52,12 @@ describe('useNavegacion', () => {
     expect(nav.zonas.value.map((z) => z.id)).toContain('centro-operacion')
   })
 
-  it('el centro de operación se habilita con los permisos de plataforma de la cuenta y su segundo factor', () => {
+  it('el centro de operación se habilita con los permisos de plataforma, tenga o no segundo factor', () => {
     conCapacidades({ tipo: 'plataforma', modulos: [], permisos: [] }, { ...ENTIDAD_PH, tipo: 'plataforma' })
     const cuenta = useCuenta()
     const nav = useNavegacion()
     expect(nav.estadosZonas.value['centro-operacion']).toBe('sin_acceso')
-    expect(nav.sinSegundoFactor('plataforma')).toBe(false)
     cuenta.perfil = { id: 'c', nombre: 'Ana', correo_verificado: true, segundo_factor_activo: false, es_superusuario: false, permisos_plataforma: ['plataforma.copropiedades.ver'] }
-    expect(nav.estadosZonas.value['centro-operacion']).toBe('sin_acceso')
-    expect(nav.sinSegundoFactor('plataforma')).toBe(true)
-    cuenta.perfil = { ...cuenta.perfil, segundo_factor_activo: true }
     expect(nav.estadosZonas.value['centro-operacion']).toBe('activa')
     expect(nav.vistaSeccion('plataforma')!.acciones.map((a) => a.id)).toEqual(['clientes'])
   })

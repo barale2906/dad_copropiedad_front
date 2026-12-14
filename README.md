@@ -8,6 +8,9 @@ conjunto residencial para las propiedades horizontales y una oficina para las de
 Cada zona abre el menú de sus módulos. El 3D es solo la capa de navegación: los módulos de
 trabajo diario son vistas planas y rápidas, y todo se puede usar sin la maqueta (vista de lista).
 
+> **¿Va a probarlo por primera vez?** Siga [`docs/guia-pruebas-y-despliegue.md`](docs/guia-pruebas-y-despliegue.md):
+> cómo correrlo en local (demo o contra el backend) y cómo publicarlo en un VPS con HestiaCP.
+
 ## Requisitos
 
 Solo **Docker** con Compose y BuildKit. No se instala Node ni nada más en el equipo.
@@ -81,13 +84,14 @@ empresa del `facturador` no lleva contabilidad: así se ven las zonas y acciones
 | `e2e/` | pruebas E2E y de accesibilidad (Playwright + axe) |
 | `scripts/` | presupuesto de peso del build |
 | `docker/` | Dockerfile multi-etapa y Nginx de referencia |
-| `docs/` | **local, fuera de Git**: plan, guías del backend, planes por módulo y solicitudes al backend |
+| `docs/` | **local, fuera de Git** (salvo la guía de pruebas y despliegue): plan, guías del backend, planes por módulo y solicitudes al backend |
 
 ## Pautas de desarrollo
 
 [`AGENTS.md`](AGENTS.md) es la fuente única de las pautas (calidad, reutilización, pruebas,
 rendimiento, accesibilidad, definición de terminado). `CLAUDE.md`, `.cursor/rules/` y
 `.github/copilot-instructions.md` remiten a él, y `.claude/skills/` trae los procedimientos
-`nueva-funcionalidad`, `nuevo-modulo` y `revisar-calidad`.
+`nueva-funcionalidad`, `nuevo-modulo`, `revisar-calidad` y `actualizar-guia` (mantiene al día la
+guía de pruebas y despliegue).
 
 Plan y decisiones: `docs/plan-frontend.md` y `docs/planes/` (carpeta local, no versionada).

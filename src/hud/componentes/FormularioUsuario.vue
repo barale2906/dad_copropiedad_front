@@ -10,10 +10,16 @@ import HudCampo from './HudCampo.vue'
 import HudDialogo from './HudDialogo.vue'
 import HudSelector from './HudSelector.vue'
 
-const props = withDefaults(defineProps<{ roles: Rol[]; cargando?: boolean; error?: string | null }>(), {
-  cargando: false,
-  error: null,
-})
+const props = withDefaults(
+  defineProps<{
+    roles: Rol[]
+    cargando?: boolean
+    error?: string | null
+    /** Aclaración sobre el alcance de los roles (p. ej. al crear desde la consola). */
+    nota?: string
+  }>(),
+  { cargando: false, error: null, nota: undefined },
+)
 const abierto = defineModel<boolean>('abierto', { required: true })
 const emit = defineEmits<{ enviar: [datos: NuevoUsuario] }>()
 
@@ -57,6 +63,12 @@ function enviar() {
     <p class="ayuda">
       Le llegará un código al correo para definir su contraseña. Si ya trabaja en otra
       copropiedad o empresa con ese correo, se le asigna el rol a su cuenta.
+    </p>
+    <p
+      v-if="nota"
+      class="ayuda"
+    >
+      {{ nota }}
     </p>
     <form
       id="formulario-usuario"

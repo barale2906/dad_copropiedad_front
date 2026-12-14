@@ -1889,6 +1889,152 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plataforma/entidades/{entidad_id}/usuarios/{cuenta_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Un usuario de la entidad con su teléfono, documento y lo que se puede cambiar de él. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Entidad (PH, empresa o la plataforma) */
+                    entidad_id: string;
+                    /** @description Cuenta del usuario */
+                    cuenta_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Usuario */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UsuarioDetalleRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `plataforma.entidades.usuarios` (`sin_permiso`) o sin segundo factor (`segundo_factor_requerido`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description No es usuario de la entidad */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edita un usuario de la entidad. La plataforma sí cambia el nombre y el correo de una cuenta que
+         *     sirve en varias entidades, y el correo aunque ya haya definido su contraseña (la conserva y se
+         *     avisa al correo anterior y al nuevo); nunca los de una cuenta de la plataforma.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Entidad (PH, empresa o la plataforma) */
+                    entidad_id: string;
+                    /** @description Cuenta del usuario */
+                    cuenta_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CambiosUsuarioPeticion"];
+                };
+            };
+            responses: {
+                /** @description Usuario editado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UsuarioDetalleRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `plataforma.entidades.usuarios` (`sin_permiso`) o sin segundo factor (`segundo_factor_requerido`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description No es usuario de la entidad */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Cuenta de la plataforma, correo de otra cuenta o documento de otra persona (`conflicto`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Datos inválidos (`validacion`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/v1/plataforma/reclamaciones": {
         parameters: {
             query?: never;
@@ -34843,6 +34989,151 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entidades/{entidad_id}/usuarios/{cuenta_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Un usuario de la entidad con su teléfono, documento y lo que se puede cambiar de él. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Entidad (en una PH, el id de la copropiedad) */
+                    entidad_id: string;
+                    /** @description Cuenta del usuario */
+                    cuenta_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Usuario */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UsuarioDetalleRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `roles.asignar` o el usuario tiene permisos que usted no (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La cuenta no es usuario de la entidad */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edita un usuario: teléfono y documento; nombre si la cuenta es solo de esta entidad (o es la
+         *     propia); correo solo mientras no haya definido su contraseña (se le envía un código nuevo).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Entidad (en una PH, el id de la copropiedad) */
+                    entidad_id: string;
+                    /** @description Cuenta del usuario */
+                    cuenta_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CambiosUsuarioPeticion"];
+                };
+            };
+            responses: {
+                /** @description Usuario editado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UsuarioDetalleRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `roles.asignar` o el usuario tiene permisos que usted no (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La cuenta no es usuario de la entidad */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La cuenta también se usa fuera de la entidad, el correo es de otra cuenta o el documento de otra persona (`conflicto`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Datos inválidos o cambio de correo de quien ya definió su contraseña (`validacion`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/v1/entidades/{entidad_id}/usuarios/importaciones/plantilla": {
         parameters: {
             query?: never;
@@ -49712,6 +50003,20 @@ export interface components {
             terminar_en?: string | null;
             motivo?: string | null;
         };
+        /** @description Cambios a un usuario; lo que no venga no cambia. */
+        CambiosUsuarioPeticion: {
+            /** @example Ana Pérez */
+            nombre?: string | null;
+            /**
+             * @description Con la contraseña ya definida, solo desde la plataforma.
+             * @example ana@correo.co
+             */
+            correo?: string | null;
+            /** @example 573001234567 */
+            telefono?: string | null;
+            /** @example 52123456 */
+            documento?: string | null;
+        };
         /** @description Campaña lanzada. */
         CampanaCensoRespuesta: {
             /** Format: uuid */
@@ -59841,6 +60146,19 @@ export interface components {
              * @description `null` si ya tenía ese rol vigente.
              */
             asignacion_id?: string | null;
+        };
+        /** @description Usuario de la entidad con sus datos de contacto y lo que se puede cambiar de él. */
+        UsuarioDetalleRespuesta: {
+            /** Format: uuid */
+            cuenta_id: string;
+            nombre: string;
+            correo?: string | null;
+            /** @description Aún no definió su contraseña. */
+            contrasena_pendiente: boolean;
+            telefono?: string | null;
+            documento?: string | null;
+            puede_cambiar_nombre: boolean;
+            puede_cambiar_correo: boolean;
         };
         /** @description Usuario de la plataforma creado o reconocido. */
         UsuarioPlataformaRespuesta: {

@@ -2,6 +2,7 @@ import { mount, RouterLinkStub } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EntidadDeLaCuenta } from '@/api/tipos'
 import BarraSuperior from '@/pantallas/componentes/BarraSuperior.vue'
+import { useCuenta } from '@/stores/cuenta'
 import { conCapacidades, ENTIDAD_PH, prepararConDemo } from './ayudantes'
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace: vi.fn() }) }))
@@ -20,6 +21,11 @@ describe('BarraSuperior', () => {
     expect(w.text()).toContain('Propiedad horizontal')
     expect(w.text()).toContain('Conjunto de prueba')
     expect(w.find('.aviso-estado').exists()).toBe(false)
+  })
+
+  it('muestra el nombre de quien tiene la sesión', () => {
+    useCuenta().perfil = { id: 'c', nombre: 'Ana Pérez', correo_verificado: true, segundo_factor_activo: false, es_superusuario: false, permisos_plataforma: [] }
+    expect(montar().get('.nombre-usuario').text()).toContain('Ana Pérez')
   })
 
   it('reconoce la entidad de la plataforma', () => {

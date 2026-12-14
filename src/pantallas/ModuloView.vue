@@ -157,7 +157,6 @@ watch(() => route.fullPath, () => (menuAbierto.value = false))
           v-else-if="estado && estado !== 'activa'"
           :estado="estado"
           :seccion="vista.seccion"
-          :segundo-factor="nav.sinSegundoFactor(slug)"
         />
 
         <template v-else-if="!accion">

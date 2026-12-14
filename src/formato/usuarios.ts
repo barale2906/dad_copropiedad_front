@@ -1,5 +1,5 @@
 /** Reglas de interfaz de los usuarios de la entidad (funciones puras). */
-import type { Asignacion, Rol, Usuario } from '@/api/tipos'
+import type { Asignacion, CambiosUsuario, DetalleDeUsuario, Rol, Usuario } from '@/api/tipos'
 
 export interface EstadoVisible {
   texto: string
@@ -57,6 +57,38 @@ export function asignacionesVigentes(
     .map((a) => ({ id: a.id, rol: porId.get(a.rol_id) ?? 'Rol', quitable: a.origen === 'manual', origen: a.origen }))
 }
 
+/** Campos del formulario de edición de un usuario. */
+export interface FormularioEdicion {
+  nombre: string
+  correo: string
+  telefono: string
+  documento: string
+}
+
+export const formularioDe = (u: DetalleDeUsuario): FormularioEdicion => ({
+  nombre: u.nombre,
+  correo: u.correo ?? '',
+  telefono: u.telefono ?? '',
+  documento: u.documento ?? '',
+})
+
+/** Solo lo que cambió respecto a lo guardado (un campo vacío no cambia nada); `null` si nada. */
+export function cambiosDe(u: DetalleDeUsuario, f: FormularioEdicion): CambiosUsuario | null {
+  const antes = formularioDe(u)
+  const cambios = Object.fromEntries(
+    (Object.keys(antes) as (keyof FormularioEdicion)[])
+      .map((campo) => [campo, f[campo].trim()] as const)
+      .filter(([campo, valor]) => valor !== '' && valor !== antes[campo]),
+  )
+  return Object.keys(cambios).length ? cambios : null
+}
+
+/** Edición de los datos dentro del detalle: cerrada, cargando los datos o con el formulario. */
+export type Edicion =
+  | { paso: 'cerrada' }
+  | { paso: 'cargando' }
+  | { paso: 'formulario'; datos: DetalleDeUsuario }
+
 /** Estado y acciones del detalle para `<DetalleUsuario>` (lo arma `useDetalleUsuario`). */
 export interface EstadoDetalleUsuario {
   estado: 'cargando' | 'listo' | 'error'
@@ -71,4 +103,12 @@ export interface EstadoDetalleUsuario {
   /** `true` si se quitó. */
   quitar: (asignacionId: string) => Promise<boolean>
   reenviar: () => Promise<void>
+  edicion: Edicion
+  /** Datos ya guardados en esta apertura (la lista de atrás se recarga aparte). */
+  guardado: DetalleDeUsuario | null
+  guardando: boolean
+  errorEdicion: string | null
+  editar: () => Promise<void>
+  cancelarEdicion: () => void
+  guardar: (cambios: CambiosUsuario) => Promise<void>
 }
