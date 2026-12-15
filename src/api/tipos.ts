@@ -201,6 +201,7 @@ export type DatosDispositivoAcceso = Omit<DispositivoAcceso, 'id'>
 export type TipoDispositivoAcceso = S['TipoDispositivoAcceso']
 export type Asignacion = S['AsignacionRespuesta']
 export type Importacion = S['ImportacionRespuesta']
+export type RevisionReversion = S['RevisionReversionRespuesta']
 export type VistaPreviaUsuarios = S['VistaPreviaUsuariosRespuesta']
 export type Modulo = S['Modulo']
 export type Permiso = S['Permiso']

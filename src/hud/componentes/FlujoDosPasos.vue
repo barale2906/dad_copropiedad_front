@@ -19,8 +19,10 @@ const props = withDefaults(
     accion?: string
     /** La vista previa trae errores: no se puede confirmar. */
     bloqueado?: boolean
+    /** Ofrece «Hacer otra» al terminar. */
+    repetible?: boolean
   }>(),
-  { cargando: false, error: null, accion: 'Confirmar', bloqueado: false },
+  { cargando: false, error: null, accion: 'Confirmar', bloqueado: false, repetible: true },
 )
 const paso = defineModel<PasoFlujo>('paso', { required: true })
 const emit = defineEmits<{ previsualizar: []; confirmar: []; reiniciar: [] }>()
@@ -109,7 +111,10 @@ const confirmable = computed(() => !props.bloqueado && !props.cargando)
       role="status"
     >
       <slot name="hecho" />
-      <div class="botones">
+      <div
+        v-if="repetible"
+        class="botones"
+      >
         <HudBoton
           variante="secundario"
           @click="emit('reiniciar')"

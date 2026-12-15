@@ -1,6 +1,6 @@
 /** Reglas de los cuadros de coeficientes (funciones puras, siempre en texto decimal). */
 import type { EstadoCuadro } from '@/api/tipos'
-import { comparar, esDecimal, restar, sumar } from '@/formato/decimales'
+import { coeficiente, comparar, esDecimal, restar, sumar } from '@/formato/decimales'
 
 type Tono = 'exito' | 'aviso' | 'info' | 'neutro'
 
@@ -41,4 +41,11 @@ export function textoDiferencia(diferencia: string): string {
   if (c === 0) return 'Suma exactamente 1'
   const valor = (c > 0 ? diferencia : restar('0', diferencia)).replace('.', ',')
   return c > 0 ? `Falta ${valor}` : `Sobra ${valor}`
+}
+
+/** «Falta 0,040000 %» / «Sobra …» frente a 100 %; `null` si la suma es exacta. */
+export function diferenciaEnPorcentaje(diferencia: string): string | null {
+  const signo = comparar(diferencia, '0')
+  if (signo === 0) return null
+  return signo > 0 ? `Falta ${coeficiente(diferencia)}` : `Sobra ${coeficiente(restar('0', diferencia))}`
 }

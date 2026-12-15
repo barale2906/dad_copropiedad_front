@@ -14,7 +14,7 @@ test.describe('unidades y residentes', () => {
     await campo.setInputFiles({
       name: 'bienes.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('codigo,tipo,agrupacion,coeficiente,titular,documento\nT1-101,apartamento,T1,0.01,,\nT3-102,nave,T3,0.01,,\n'),
+      buffer: Buffer.from('codigo,tipo,agrupacion,coeficiente,propietario,documento\nT1-101,apartamento,T1,0.01,,\nT3-102,nave,T3,0.01,,\n'),
     })
     await page.getByRole('button', { name: 'Ver vista previa' }).click()
     const errores = page.getByRole('table', { name: /errores en la planilla/ })
@@ -26,12 +26,41 @@ test.describe('unidades y residentes', () => {
     await page.getByLabel('Planilla (CSV o XLSX)').setInputFiles({
       name: 'bienes.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('codigo,tipo,agrupacion,coeficiente,titular,documento\nT3-101,apartamento,T3,0.01,Ana Pérez,52000111\n'),
+      buffer: Buffer.from('codigo,tipo,agrupacion,coeficiente,propietario,documento\nT3-101,apartamento,T3,100,Ana Pérez,52000111\n'),
     })
     await page.getByRole('button', { name: 'Ver vista previa' }).click()
     await expect(page.getByRole('table', { name: 'Bienes que se crearán' })).toContainText('T3-101')
     await page.getByRole('button', { name: 'Crear los bienes' }).click()
     await expect(page.getByText(/se crearon 1 bienes/)).toBeVisible()
+  })
+
+  test('exige el 100 % antes de cargar, avisa que falta aprobar y permite revertir la carga', async ({ page }) => {
+    await abrir(page, 'importar')
+    await page.getByLabel('Planilla (CSV o XLSX)').setInputFiles({
+      name: 'bienes.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('agrupacion;numero;coeficiente;propietario;documento\nT3;101;60,04 %;Ana Pérez;900\nT3;102;40 %;Luis Gómez;901\n'),
+    })
+    await page.getByRole('button', { name: 'Ver vista previa' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Sobra 0,040000 % para 100 %' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Crear los bienes' })).toBeDisabled()
+    await page.getByRole('button', { name: 'Volver a editar' }).click()
+    await page.getByLabel('Planilla (CSV o XLSX)').setInputFiles({
+      name: 'bienes.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('agrupacion;numero;coeficiente;propietario;documento\nT3;101;60;Ana Pérez;900\nT3;102;40;Luis Gómez;901\n'),
+    })
+    await page.getByRole('button', { name: 'Ver vista previa' }).click()
+    await page.getByRole('button', { name: 'Crear los bienes' }).click()
+    await expect(page.getByText(/se crearon 2 bienes/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Falta un paso: aprobar los coeficientes' })).toBeVisible()
+
+    await page.getByRole('list', { name: 'Cargas anteriores' }).getByRole('button', { name: 'Revertir' }).click()
+    const dialogo = page.getByRole('dialog', { name: 'Revertir la carga' })
+    await expect(dialogo).toContainText('Se borrarán 2 bienes')
+    await dialogo.getByLabel('Motivo').fill('Coeficientes equivocados')
+    await dialogo.getByRole('button', { name: 'Borrar lo cargado' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Carga revertida: se borraron 2 bienes.' })).toBeVisible()
   })
 
   test('corrige el cuadro borrador y lo activa', async ({ page }) => {

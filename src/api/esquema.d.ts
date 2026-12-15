@@ -33402,6 +33402,8 @@ export interface paths {
         /**
          * Sube y valida una planilla de bienes privados (CSV o XLSX). No aplica nada: devuelve la
          *     vista previa con los errores por fila. El tipo se detecta por el contenido.
+         * @description El `coeficiente` del archivo es un **porcentaje**, con o sin `%` (`0,1755` = 0,1755 %); la
+         *     vista previa lo devuelve como fracción.
          */
         post: {
             parameters: {
@@ -33675,6 +33677,225 @@ export interface paths {
                 };
                 /** @description Ya aplicada, con errores o los datos cambiaron (`conflicto`) */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/importaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Las cargas de bienes privados, de la más reciente a la más antigua. */
+        get: {
+            parameters: {
+                query?: {
+                    /**
+                     * @description Elementos por página (1–200; 50 si se omite).
+                     * @example 50
+                     */
+                    limite?: number;
+                    /** @description Cursor: el valor `siguiente` de la página anterior. Se omite para la primera página. */
+                    despues?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Página de importaciones */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginaRespuesta_ImportacionRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `importaciones.ejecutar` (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/importaciones/{importacion_id}/reversion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Qué borraría revertir la importación y qué lo impide. No cambia nada. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                    /** @description Importación */
+                    importacion_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Revisión */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RevisionReversionRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `importaciones.ejecutar` (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description No existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Revierte una importación aplicada: borra, todo o nada, los bienes, personas, titulares,
+         *     agrupaciones y el cuadro borrador que creó.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                    /** @description Importación */
+                    importacion_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReversionImportacionPeticion"];
+                };
+            };
+            responses: {
+                /** @description Revertida */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImportacionRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `importaciones.ejecutar` (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description No existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description No está aplicada, no tiene registro o algo usa lo creado (`conflicto`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Falta el motivo (`validacion`) */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -51850,6 +52071,16 @@ export interface components {
             /** Format: date-time */
             creado_en: string;
         };
+        /** @description Algo que usa lo creado y por eso impide revertir. */
+        DependenciaImportacionRespuesta: {
+            /**
+             * @description Tabla que lo usa, `cuadro_activado` o `personas_con_cuenta`.
+             * @example reservas
+             */
+            concepto: string;
+            /** Format: int32 */
+            cantidad: number;
+        };
         /** @description Desprendible de la cuenta en una de sus entidades. */
         DesprendibleDeCuentaRespuesta: {
             /** Format: uuid */
@@ -52671,7 +52902,7 @@ export interface components {
          * @description Estado de una importación.
          * @enum {string}
          */
-        EstadoImportacion: "validada" | "con_errores" | "aplicada";
+        EstadoImportacion: "validada" | "con_errores" | "aplicada" | "revertida";
         /**
          * @description Estado operativo de una línea de WhatsApp.
          * @enum {string}
@@ -53808,13 +54039,18 @@ export interface components {
             /** @description Enlace firmado para verla (vale una hora). */
             url: string;
         };
+        /**
+         * @description Por qué una importación no se puede revertir.
+         * @enum {string}
+         */
+        ImpedimentoReversion: "no_aplicada" | "sin_registro" | "con_dependencias";
         /** @description Importación. */
         ImportacionRespuesta: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             archivo_id: string;
-            /** @description `validada` (se puede confirmar), `con_errores` o `aplicada`. */
+            /** @description `validada` (se puede confirmar), `con_errores`, `aplicada` o `revertida`. */
             estado: components["schemas"]["EstadoImportacion"];
             /** Format: int32 */
             total_filas: number;
@@ -53826,6 +54062,9 @@ export interface components {
             creada_en: string;
             /** Format: date-time */
             aplicada_en?: string | null;
+            /** Format: date-time */
+            revertida_en?: string | null;
+            motivo_reversion?: string | null;
         };
         /** @description Importe de un documento origen. */
         ImportePeticion: {
@@ -56545,6 +56784,36 @@ export interface components {
             siguiente?: string | null;
         };
         /** @description Página de resultados de un listado. */
+        PaginaRespuesta_ImportacionRespuesta: {
+            /** @description Elementos de esta página. */
+            datos: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                archivo_id: string;
+                /** @description `validada` (se puede confirmar), `con_errores`, `aplicada` o `revertida`. */
+                estado: components["schemas"]["EstadoImportacion"];
+                /** Format: int32 */
+                total_filas: number;
+                /** Format: int32 */
+                filas_validas: number;
+                errores: components["schemas"]["ErrorFilaImportacionRespuesta"][];
+                resumen: components["schemas"]["ResumenRespuesta"];
+                /** Format: date-time */
+                creada_en: string;
+                /** Format: date-time */
+                aplicada_en?: string | null;
+                /** Format: date-time */
+                revertida_en?: string | null;
+                motivo_reversion?: string | null;
+            }[];
+            /**
+             * Format: uuid
+             * @description Cursor para pedir la página siguiente (`despues=<siguiente>`); `null` si es la última.
+             */
+            siguiente?: string | null;
+        };
+        /** @description Página de resultados de un listado. */
         PaginaRespuesta_LeadRespuesta: {
             /** @description Elementos de esta página. */
             datos: {
@@ -58311,6 +58580,24 @@ export interface components {
             /** @description Avisos para la mesa (morosos, poderes pendientes…). */
             avisos: string[];
         };
+        /** @description Cuántos registros borraría la reversión. */
+        RegistrosImportacionRespuesta: {
+            /** Format: int32 */
+            bienes_privados: number;
+            /** Format: int32 */
+            personas: number;
+            /** Format: int32 */
+            titulares: number;
+            /** Format: int32 */
+            agrupaciones: number;
+            /** Format: int32 */
+            cuadros: number;
+            /**
+             * Format: int32
+             * @description Bienes y personas editados después de la carga: esos cambios se perderían.
+             */
+            editados: number;
+        };
         /** @description Regla de mayoría. */
         ReglaDto: {
             /**
@@ -58897,6 +59184,14 @@ export interface components {
             /** Format: uuid */
             acta_firmada_archivo_id?: string | null;
         };
+        /** @description Petición de reversión. */
+        ReversionImportacionPeticion: {
+            /**
+             * @description Por qué se revierte (queda guardado con la importación).
+             * @example Los coeficientes se cargaron redondeados
+             */
+            motivo: string;
+        };
         /** @description Reverso de un comprobante. */
         RevertirPeticion: {
             motivo: string;
@@ -58932,6 +59227,12 @@ export interface components {
             sugerido_para_ajuste?: string | null;
             /** @description ¿Se puede activar? */
             valido: boolean;
+        };
+        /** @description Lo que pasaría al revertir. */
+        RevisionReversionRespuesta: {
+            impedimento?: components["schemas"]["ImpedimentoReversion"] | null;
+            registros: components["schemas"]["RegistrosImportacionRespuesta"];
+            dependencias: components["schemas"]["DependenciaImportacionRespuesta"][];
         };
         /** @description Credenciales biométricas revocadas. */
         RevocacionRespuesta: {

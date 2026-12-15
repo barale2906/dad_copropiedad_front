@@ -18,6 +18,7 @@ import type {
   FilaLibroPropietarios,
   FilaLibroResidentes,
   Importacion,
+  RevisionReversion,
   Mascota,
   NuevaAgrupacion,
   NuevaMascota,
@@ -405,6 +406,31 @@ export function confirmarImportacionBienes(id: string, importacionId: string, cl
   return exigir(
     api().POST('/api/v1/copropiedades/{copropiedad_id}/importaciones/{importacion_id}/confirmar', {
       params: { path: { copropiedad_id: id, importacion_id: importacionId } },
+      headers: idempotencia(clave),
+    }),
+  )
+}
+
+/** Las cargas de bienes privados, de la más reciente a la más antigua. */
+export function listarImportaciones(id: string, despues: string | undefined) {
+  return exigir(api().GET('/api/v1/copropiedades/{copropiedad_id}/importaciones', { params: { ...ph(id), query: { despues, limite: 10 } } }))
+}
+
+/** Qué borraría revertir la carga y qué lo impide. No cambia nada. */
+export function revisarReversion(id: string, importacionId: string): Promise<RevisionReversion> {
+  return exigir(
+    api().GET('/api/v1/copropiedades/{copropiedad_id}/importaciones/{importacion_id}/reversion', {
+      params: { path: { copropiedad_id: id, importacion_id: importacionId } },
+    }),
+  )
+}
+
+/** Borra, todo o nada, lo que creó la carga. */
+export function revertirImportacion(id: string, importacionId: string, motivo: string, clave: string): Promise<Importacion> {
+  return exigir(
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/importaciones/{importacion_id}/reversion', {
+      params: { path: { copropiedad_id: id, importacion_id: importacionId } },
+      body: { motivo },
       headers: idempotencia(clave),
     }),
   )

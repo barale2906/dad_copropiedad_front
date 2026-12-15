@@ -180,7 +180,7 @@ Se mantiene al día: quien crea una pieza reutilizable la agrega aquí.
 | Cargando / vacío / error | `<HudEstado estado mensaje referencia @reintentar>` (slot: acción del vacío) | `src/hud/componentes/HudEstado.vue` |
 | Diálogo modal | `<HudDialogo v-model:abierto titulo>` (slot `acciones`) | `src/hud/componentes/HudDialogo.vue` |
 | Adjuntos (subir, abrir, quitar) | `<HudAdjuntos adjuntos acepta subiendo solo-lectura @subir @abrir @quitar>` | `src/hud/componentes/HudAdjuntos.vue` |
-| Vista previa → confirmar | `<FlujoDosPasos v-model:paso accion bloqueado @previsualizar @confirmar @reiniciar>` | `src/hud/componentes/FlujoDosPasos.vue` |
+| Vista previa → confirmar | `<FlujoDosPasos v-model:paso accion bloqueado repetible @previsualizar @confirmar @reiniciar>` (`:repetible="false"` quita «Hacer otra») | `src/hud/componentes/FlujoDosPasos.vue` |
 | Consulta sensible auditada | `<AvisoAuditado v-model:abierto que @confirmar>` | `src/hud/componentes/AvisoAuditado.vue` |
 | Módulo no contratado / sin acceso / próximamente | `<ModuloNoDisponible estado seccion>` (contacto de `config.json`); `estadoAccion()` / `useNavegacion().estadoDeAccion()` | `src/pantallas/componentes/ModuloNoDisponible.vue` |
 | Secreto que se muestra una vez | `<SecretoUnaVez valor etiqueta aviso>` | `src/hud/componentes/SecretoUnaVez.vue` |

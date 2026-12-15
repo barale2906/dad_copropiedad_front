@@ -1,8 +1,10 @@
 <script setup lang="ts">
 /**
  * Importar bienes privados desde una planilla: descargar la plantilla → subir CSV o XLSX →
- * vista previa con errores por fila → confirmar (todo o nada). Crea agrupaciones, bienes,
- * titulares y un cuadro de coeficientes **borrador**.
+ * vista previa con errores por fila y la suma de coeficientes → confirmar (todo o nada). Crea
+ * agrupaciones, bienes, titulares y un cuadro de coeficientes **borrador**, que se aprueba aquí
+ * mismo. No admite cargas parciales: el archivo debe traer el 100 %. Debajo, las cargas
+ * anteriores, que se pueden revertir.
  */
 import { computed, ref, useId } from 'vue'
 import { mensajeDeError } from '@/api/errores'
@@ -17,6 +19,9 @@ import { useEntidad } from '@/stores/entidad'
 import IDescargar from '~icons/tabler/download'
 import { confirmarImportacionBienes, descargarPlantillaBienes, importarBienes } from '../api'
 import { TIPO_BIEN } from '../bienes'
+import { diferenciaEnPorcentaje, revisar } from '../coeficientes'
+import AprobarCoeficientes from '../componentes/AprobarCoeficientes.vue'
+import CargasAnteriores from '../componentes/CargasAnteriores.vue'
 
 const entidad = useEntidad()
 const idEntidad = computed(() => entidad.activa?.entidad_id ?? '')
@@ -28,6 +33,8 @@ const previa = ref<VistaPreviaBienes | null>(null)
 const aplicada = ref<Importacion | null>(null)
 const errorArchivo = ref<string | null>(null)
 const errorPlantilla = ref<string | null>(null)
+/** Cuántas cargas se han revertido: el aviso de aprobación se vuelve a consultar. */
+const revertidas = ref(0)
 
 const COLUMNAS = [
   { clave: 'fila', titulo: 'Fila', alinear: 'fin' as const },
@@ -50,6 +57,20 @@ const confirmar = useAccion((clave) => confirmarImportacionBienes(idEntidad.valu
   },
 })
 const conErrores = computed(() => previa.value?.importacion.estado !== 'validada')
+/** Suma de los coeficientes del archivo frente a 100 %; `null` si ninguno viene. */
+const suma = computed(() => {
+  const valores = (previa.value?.filas ?? []).flatMap((f) => (f.coeficiente ? [f.coeficiente] : []))
+  if (!valores.length) return null
+  const { suma: total, diferencia } = revisar(valores)
+  return {
+    total: coeficiente(total),
+    diferencia: diferenciaEnPorcentaje(diferencia),
+    sinCoeficiente: (previa.value?.filas.length ?? 0) - valores.length,
+  }
+})
+/** Un cuadro incompleto no se podría aprobar: no se deja cargar. */
+const incompleto = computed(() => !!suma.value && (!!suma.value.diferencia || suma.value.sinCoeficiente > 0))
+const bloqueado = computed(() => conErrores.value || incompleto.value)
 const error = computed(() => errorArchivo.value ?? subir.error.value ?? confirmar.error.value)
 
 function elegir(e: Event) {
@@ -73,15 +94,6 @@ async function plantilla() {
     errorPlantilla.value = mensajeDeError(e)
   }
 }
-
-function reiniciar() {
-  archivo.value = null
-  previa.value = null
-  aplicada.value = null
-  subir.reiniciar()
-  confirmar.reiniciar()
-  paso.value = 'editar'
-}
 </script>
 
 <template>
@@ -97,20 +109,27 @@ function reiniciar() {
         Cargue de una vez los bienes privados, sus propietarios y sus coeficientes.
       </p>
     </header>
+    <AprobarCoeficientes
+      v-if="paso !== 'revisar'"
+      :key="`${aplicada?.id}-${revertidas}`"
+    />
     <FlujoDosPasos
       v-model:paso="paso"
       :cargando="subir.cargando.value || confirmar.cargando.value"
       :error="error"
-      :bloqueado="conErrores"
+      :bloqueado="bloqueado"
       accion="Crear los bienes"
+      :repetible="false"
       @previsualizar="previsualizar"
       @confirmar="confirmar.ejecutar()"
-      @reiniciar="reiniciar"
     >
       <template #formulario>
         <p class="texto-2">
-          Columnas: <code>codigo</code>, <code>tipo</code>, <code>agrupacion</code>, <code>coeficiente</code> (decimal con
-          punto), <code>titular</code> y <code>documento</code>. Los copropietarios van en filas seguidas.
+          Descargue la plantilla y conserve sus columnas, separadas por punto y coma. Solo <code>numero</code> (o
+          <code>codigo</code>) es obligatoria; con propietario, también <code>documento</code>. El coeficiente es un
+          porcentaje (<code>0,1755</code> = 0,1755 %), con o sin el signo <code>%</code>. Suba un solo archivo con
+          todos los bienes: los coeficientes deben sumar 100 %. Cada
+          copropietario va en su propia fila.
         </p>
         <HudBoton
           variante="secundario"
@@ -153,6 +172,25 @@ function reiniciar() {
               {{ previa.importacion.resumen.titulares }} titulares. Los coeficientes quedan en un cuadro
               <strong>borrador</strong> para revisar y activar.
             </p>
+            <div
+              v-if="suma"
+              :class="incompleto ? 'aviso' : 'ok'"
+              role="status"
+            >
+              Suma de los coeficientes del archivo: <strong>{{ suma.total }}</strong>.
+              {{ suma.diferencia ? `${suma.diferencia} para 100 %.` : 'Cuadra con 100 %.' }}
+              <template v-if="suma.sinCoeficiente">
+                Hay {{ suma.sinCoeficiente }} bienes sin coeficiente.
+              </template>
+            </div>
+            <p
+              v-if="incompleto"
+              class="error"
+              role="alert"
+            >
+              No se puede cargar así: todos los bienes necesitan coeficiente y deben sumar 100 %. Corrija el archivo y
+              vuelva a subirlo.
+            </p>
             <HudTabla
               :filas="filas"
               :columnas="COLUMNAS"
@@ -176,12 +214,24 @@ function reiniciar() {
       <template #hecho>
         <p v-if="aplicada">
           Listo: se crearon {{ aplicada.resumen.bienes_privados }} bienes y {{ aplicada.resumen.titulares }} titulares.
-          Revise y active el cuadro de coeficientes en <strong>Coeficientes</strong>.
+          <template v-if="aplicada.resumen.cuadro_borrador_id">
+            <strong>Falta aprobar los coeficientes</strong>, arriba en esta misma pantalla.
+          </template>
+          <template v-else>
+            El archivo no traía coeficientes: cárguelos en <strong>Coeficientes</strong> antes de convocar asambleas.
+          </template>
         </p>
       </template>
     </FlujoDosPasos>
+    <CargasAnteriores
+      v-if="paso !== 'revisar'"
+      :key="aplicada?.id"
+      @revertida="revertidas += 1"
+    />
   </section>
 </template>
+
+<style scoped src="@/hud/estilos/modulo.css"></style>
 
 <style scoped>
 .importar {

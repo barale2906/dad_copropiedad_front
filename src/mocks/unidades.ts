@@ -14,6 +14,7 @@ import type {
   Cuadro,
   FilaCoeficiente,
   Importacion,
+  RevisionReversion,
   Mascota,
   NuevaAgrupacion,
   NuevaMascota,
@@ -28,6 +29,7 @@ import type {
   UsoExclusivo,
   Vehiculo,
 } from '@/api/tipos'
+import { comparar, multiplicar } from '@/formato/decimales'
 import { cuerpo, error, json, type Manejador, sinContenido } from './http'
 
 const id = (n: number) => `01930000-0000-7000-8000-${String(n).padStart(12, '0')}`
@@ -76,7 +78,10 @@ let residencias: Residencia[] = []
 let vehiculos: Vehiculo[] = []
 let mascotas: Mascota[] = []
 let cambios: CambioCenso[] = []
-let importaciones = new Map<string, { importacion: Importacion; filas: string[][] }>()
+interface FilaPlanilla { codigo: string; tipo: BienPrivado['tipo']; agrupacion: string; titular: string; documento: string; coeficiente: string | null }
+interface Creados { bienes: string[]; personas: string[]; titularidades: string[]; agrupaciones: string[] }
+interface Carga { importacion: Importacion; filas: FilaPlanilla[]; creados?: Creados }
+let importaciones = new Map<string, Carga>()
 let atendidas = new Set<string>()
 let consecutivo = 9000
 
@@ -186,24 +191,45 @@ function registrar(bienId: string, lista: NuevoTitular[]): Response | null {
   return null
 }
 
+const COLUMNAS_PLANILLA = 'agrupacion;numero;codigo;tipo;area_m2;coeficiente;propietario;documento;telefono;correo;porcentaje'
+
+/** En la planilla el coeficiente es un porcentaje, con o sin `%`; `null` si no lo es. */
+function leerCoeficiente(texto: string): string | null {
+  const limpio = texto.replace('%', '').trim().replace(',', '.')
+  if (!/^\d+(\.\d+)?$/.test(limpio)) return null
+  const valor = multiplicar(limpio, '0.01')
+  return comparar(valor, '0') > 0 && comparar(valor, '1') <= 0 ? valor : null
+}
+
 function validarPlanilla(texto: string): Response {
-  const [cabecera = '', ...lineas] = texto.split(/\r?\n/).filter((l) => l.trim())
-  if (!cabecera.startsWith('codigo,tipo')) return error(422, 'validacion', 'La planilla no tiene la cabecera de la plantilla.')
+  const [cabecera = '', ...lineas] = texto.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim())
+  const separador = cabecera.includes(';') ? ';' : ','
+  const columnas = cabecera.split(separador).map((c) => c.trim().toLowerCase())
+  if (!columnas.includes('numero') && !columnas.includes('codigo')) {
+    return error(422, 'validacion', 'La planilla no tiene la cabecera de la plantilla.')
+  }
   const errores: Importacion['errores'] = []
-  const filas: string[][] = []
+  const filas: FilaPlanilla[] = []
   const vistas: { fila: number; codigo: string; tipo: BienPrivado['tipo']; agrupacion: string | null; agrupacion_nueva: boolean; coeficiente: string | null; titulares: number }[] = []
   lineas.forEach((l, i) => {
-    const c = l.split(',').map((x) => x.trim())
-    const [codigo = '', tipo = '', agrupacion = '', coef = '', titular = '', documento = ''] = c
+    const celdas = l.split(separador).map((x) => x.trim())
+    const celda = (nombre: string) => (columnas.includes(nombre) ? (celdas[columnas.indexOf(nombre)] ?? '') : '')
+    const agrupacion = celda('agrupacion')
+    const codigo = celda('codigo') || [agrupacion, celda('numero')].filter(Boolean).join('-')
+    const tipo = (celda('tipo') || 'apartamento') as BienPrivado['tipo']
+    const coef = celda('coeficiente')
+    const coeficiente = coef ? leerCoeficiente(coef) : null
+    const titular = celda('propietario')
+    const documento = celda('documento')
     const fila = i + 2
-    if (!codigo) errores.push({ fila, mensaje: 'Falta el código del bien.' })
+    if (!codigo) errores.push({ fila, mensaje: 'Falta el número o el código del bien.' })
     else if (bienes.some((b) => b.codigo === codigo)) errores.push({ fila, mensaje: 'Ya existe un bien con ese código.' })
     else if (!['apartamento', 'local', 'parqueadero', 'deposito', 'casa', 'oficina'].includes(tipo)) errores.push({ fila, mensaje: 'El tipo de bien no es válido.' })
-    else if (coef && !/^0(\.\d+)?$/.test(coef)) errores.push({ fila, mensaje: 'El coeficiente debe ser un decimal entre 0 y 1 con punto.' })
-    else if (titular && !documento) errores.push({ fila, mensaje: 'Falta el documento del titular.' })
+    else if (coef && !coeficiente) errores.push({ fila, mensaje: 'El coeficiente no es válido.' })
+    else if (titular && !documento) errores.push({ fila, mensaje: 'Falta el documento del propietario.' })
     else {
-      filas.push(c)
-      vistas.push({ fila, codigo, tipo: tipo as BienPrivado['tipo'], agrupacion: agrupacion || null, agrupacion_nueva: !!agrupacion && !agrupaciones.some((a) => a.codigo === agrupacion), coeficiente: coef || null, titulares: titular ? 1 : 0 })
+      filas.push({ codigo, tipo, agrupacion, titular, documento, coeficiente })
+      vistas.push({ fila, codigo, tipo, agrupacion: agrupacion || null, agrupacion_nueva: !!agrupacion && !agrupaciones.some((a) => a.codigo === agrupacion), coeficiente, titulares: titular ? 1 : 0 })
     }
   })
   const importacion: Importacion = {
@@ -216,23 +242,75 @@ function validarPlanilla(texto: string): Response {
   return json({ importacion, filas: vistas }, 201)
 }
 
-function aplicarImportacion(i: { importacion: Importacion; filas: string[][] }): Response {
-  for (const [codigo = '', tipo = '', agrupacion = '', , titular = '', documento = ''] of i.filas) {
+function aplicarImportacion(carga: Carga): Response {
+  const creados: Creados = { bienes: [], personas: [], titularidades: [], agrupaciones: [] }
+  const habia = new Set([...personas, ...titularidades].map((x) => x.id))
+  const nuevos: FilaCoeficiente[] = []
+  for (const { codigo, tipo, agrupacion, titular, documento, coeficiente } of carga.filas) {
     let agrupacionId: string | null = null
     if (agrupacion) {
       let a = agrupaciones.find((x) => x.codigo === agrupacion)
       if (!a) {
         a = { id: id(++consecutivo), tipo: 'edificio', nombre: agrupacion, codigo: agrupacion, padre_id: null, orden: agrupaciones.length + 1 }
         agrupaciones.push(a)
+        creados.agrupaciones.push(a.id)
       }
       agrupacionId = a.id
     }
-    const b: BienPrivado = { id: id(++consecutivo), codigo, tipo: tipo as BienPrivado['tipo'], agrupacion_id: agrupacionId, uso: 'residencial', activo: true }
+    const b: BienPrivado = { id: id(++consecutivo), codigo, tipo, agrupacion_id: agrupacionId, uso: 'residencial', activo: true }
     bienes.push(b)
+    creados.bienes.push(b.id)
+    if (coeficiente) nuevos.push({ bien_privado_id: b.id, coeficiente })
     if (titular) registrar(b.id, [{ persona: { nombre: titular, documento }, porcentaje: '100', es_representante: true }])
   }
-  i.importacion = { ...i.importacion, estado: 'aplicada', aplicada_en: ahora() }
-  return json(i.importacion)
+  creados.personas = personas.filter((p) => !habia.has(p.id)).map((p) => p.id)
+  creados.titularidades = titularidades.filter((t) => !habia.has(t.id)).map((t) => t.id)
+  // Como el backend: un borrador con el cuadro vigente más los coeficientes del archivo.
+  let cuadroId: string | null = null
+  if (nuevos.length) {
+    cuadroId = id(++consecutivo)
+    cuadros.push({ id: cuadroId, version: Math.max(0, ...cuadros.map((c) => c.version)) + 1, estado: 'borrador', descripcion: 'Coeficientes de una importación masiva', creado_en: ahora() })
+    const vigente = cuadros.find((c) => c.estado === 'vigente')
+    coeficientes.set(cuadroId, [...(vigente ? (coeficientes.get(vigente.id) ?? []) : []), ...nuevos])
+  }
+  carga.creados = creados
+  carga.importacion = { ...carga.importacion, estado: 'aplicada', aplicada_en: ahora(), resumen: { ...carga.importacion.resumen, cuadro_borrador_id: cuadroId } }
+  return json(carga.importacion)
+}
+
+function revisarReversion({ importacion, creados }: Carga): RevisionReversion {
+  const borrador = cuadros.find((c) => c.id === importacion.resumen.cuadro_borrador_id)
+  const activado = borrador && borrador.estado !== 'borrador' ? 1 : 0
+  const posteriores = creados
+    ? titularidades.filter((t) => creados.bienes.includes(t.bien_privado_id) && !creados.titularidades.includes(t.id)).length
+    : 0
+  return {
+    impedimento: importacion.estado !== 'aplicada' ? 'no_aplicada' : posteriores || activado ? 'con_dependencias' : null,
+    registros: {
+      bienes_privados: creados?.bienes.length ?? 0, personas: creados?.personas.length ?? 0, titulares: creados?.titularidades.length ?? 0,
+      agrupaciones: creados?.agrupaciones.length ?? 0, cuadros: borrador ? 1 : 0, editados: 0,
+    },
+    dependencias: [
+      ...(posteriores ? [{ concepto: 'titularidades', cantidad: posteriores }] : []),
+      ...(activado ? [{ concepto: 'cuadro_activado', cantidad: activado }] : []),
+    ],
+  }
+}
+
+/** Quita en el sitio lo que creó la carga (los demás demos comparten estos arreglos). */
+function quitar<T extends { id: string }>(lista: T[], ids: string[]) {
+  for (let i = lista.length - 1; i >= 0; i--) if (ids.includes(lista[i]?.id ?? '')) lista.splice(i, 1)
+}
+
+function revertirImportacion(carga: Carga, motivo: string): Response {
+  if (!carga.creados || revisarReversion(carga).impedimento) return error(409, 'conflicto', 'No se puede revertir esta carga.')
+  quitar(titularidades, carga.creados.titularidades)
+  quitar(bienes, carga.creados.bienes)
+  quitar(personas, carga.creados.personas)
+  quitar(agrupaciones, carga.creados.agrupaciones)
+  cuadros = cuadros.filter((c) => c.id !== carga.importacion.resumen.cuadro_borrador_id)
+  carga.importacion = { ...carga.importacion, estado: 'revertida', revertida_en: ahora(), motivo_reversion: motivo }
+  return json(carga.importacion)
 }
 
 function libro(tipo: string, req: Request): Response {
@@ -583,18 +661,23 @@ export const unidades: Manejador = async (req, ruta) => {
   const lib = base.match(/^\/libros\/(propietarios|residentes)$/)
   if (m === 'GET' && lib) return libro(lib[1] ?? '', req)
   if (m === 'GET' && base === '/importaciones/bienes-privados/plantilla') {
-    return new Response('codigo,tipo,agrupacion,coeficiente,titular,documento\nT3-101,apartamento,T3,0.0125,Ana Pérez,52000111\n', {
+    return new Response(`${COLUMNAS_PLANILLA}\nT3;101;;apartamento;72,5;1,2500 %;Ana Pérez;52000111;;;\n`, {
       headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="plantilla-bienes-privados.csv"' },
     })
   }
   if (m === 'POST' && base === '/importaciones/bienes-privados') return validarPlanilla(await req.text())
-  const imp = base.match(/^\/importaciones\/([^/]+)(\/confirmar)?$/)
-  if (imp && importaciones.has(imp[1] ?? '')) {
-    const i = importaciones.get(imp[1] ?? '')!
-    if (m === 'GET' && !imp[2]) return json(i.importacion)
-    if (m === 'POST' && imp[2]) {
-      if (i.importacion.estado !== 'validada') return error(409, 'conflicto', 'La importación tiene errores o ya se aplicó.')
-      return aplicarImportacion(i)
+  if (m === 'GET' && base === '/importaciones') return json({ datos: [...importaciones.values()].map((c) => c.importacion).reverse(), siguiente: null })
+  const imp = base.match(/^\/importaciones\/([^/]+)(\/confirmar|\/reversion)?$/)
+  const carga = imp ? importaciones.get(imp[1] ?? '') : undefined
+  if (imp && carga) {
+    if (m === 'GET' && !imp[2]) return json(carga.importacion)
+    if (m === 'GET' && imp[2] === '/reversion') return json(revisarReversion(carga))
+    if (m === 'POST' && imp[2] === '/reversion') {
+      return revertirImportacion(carga, ((await req.json()) as { motivo: string }).motivo)
+    }
+    if (m === 'POST' && imp[2] === '/confirmar') {
+      if (carga.importacion.estado !== 'validada') return error(409, 'conflicto', 'La importación tiene errores o ya se aplicó.')
+      return aplicarImportacion(carga)
     }
   }
   return null

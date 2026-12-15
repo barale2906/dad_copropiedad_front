@@ -152,12 +152,12 @@ describe('personas, libros e importación (demo)', () => {
   })
 
   it('importa con errores sin aplicar; corregida se confirma y crea los bienes', async () => {
-    const mala = new File(['codigo,tipo,agrupacion,coeficiente,titular,documento\nT1-101,apartamento,T1,0.01,,\nT3-102,nave,T3,0.01,,\nT3-103,apartamento,T3,1.5,,\n'], 'b.csv')
+    const mala = new File(['codigo,tipo,agrupacion,coeficiente,propietario,documento\nT1-101,apartamento,T1,0.01,,\nT3-102,nave,T3,0.01,,\nT3-103,apartamento,T3,150,,\n'], 'b.csv')
     const p1 = await u.importarBienes(PH, mala)
     expect(p1.importacion.estado).toBe('con_errores')
     expect(p1.importacion.errores.map((e) => e.fila)).toEqual([2, 3, 4])
     await expect(u.confirmarImportacionBienes(PH, p1.importacion.id, 'k1')).rejects.toMatchObject({ estado: 409 })
-    const buena = new File(['codigo,tipo,agrupacion,coeficiente,titular,documento\nT3-101,apartamento,T3,0.01,Ana,123\n'], 'b.csv')
+    const buena = new File(['codigo,tipo,agrupacion,coeficiente,propietario,documento\nT3-101,apartamento,T3,0.01,Ana,123\n'], 'b.csv')
     const p2 = await u.importarBienes(PH, buena)
     expect(p2.filas[0]).toMatchObject({ codigo: 'T3-101', agrupacion_nueva: true, titulares: 1 })
     expect((await u.confirmarImportacionBienes(PH, p2.importacion.id, 'k2')).estado).toBe('aplicada')
