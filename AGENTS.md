@@ -157,7 +157,7 @@ Se mantiene al día: quien crea una pieza reutilizable la agrega aquí.
 | Textos de PQRS compartidos | `TIPO_TICKET`, `PRIORIDAD_TICKET` | `src/composables/textos-gestion.ts` |
 | QR para compartir (Web Share con imagen, WhatsApp de respaldo) | `<QrCompartir texto mensaje nombre-archivo>` | `src/hud/componentes/QrCompartir.vue` |
 | Errores de una planilla importada | `<TablaErroresImportacion errores titulo>` | `src/hud/componentes/TablaErroresImportacion.vue` |
-| Secciones, acciones y su estado (módulos «alguno de» / `requiereTodos`, módulo por acción, `soloPH`, acciones personales por `vinculo`) | `SECCIONES`, `estadoSeccion`, `estadoAccion`, `seccionContratada`, `accionesVisibles`, `TEXTO_ESTADO` | `src/escena/mapa-modulos.ts` |
+| Secciones, acciones y su estado (módulos «alguno de» / `requiereTodos`, módulo por acción, `soloPH`, acciones personales por `vinculo`; `oculta` = tiene ruta pero se abre desde otra pantalla y no sale en los menús) | `SECCIONES`, `estadoSeccion`, `estadoAccion`, `seccionContratada`, `accionesVisibles`, `TEXTO_ESTADO` | `src/escena/mapa-modulos.ts` |
 | Zonas de la maqueta y rutas | `useNavegacion()`: `zonas`, `estadosZonas`, `secciones`, `sinSegundoFactor`, `rutaAccion`, `rutaMaqueta`; plantillas `conjunto`, `oficina` y `plataforma` (la oficina con el centro de operación) | `src/pantallas/navegacion.ts` |
 | Nombre del tipo y del estado de una entidad, aviso si no está activa | `TIPO_ENTIDAD`, `ESTADO_ENTIDAD`, `avisoDeEstado()` | `src/formato/textos-entidad.ts` |
 | Icono de una sección | `ICONOS[slug]`; iconos sueltos: `~icons/tabler/<nombre>` | `src/pantallas/iconos.ts` |

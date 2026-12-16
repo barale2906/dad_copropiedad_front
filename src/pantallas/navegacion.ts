@@ -49,7 +49,7 @@ export function useNavegacion() {
   function vistaSeccion(slug: string): SeccionVista | null {
     const s = SECCIONES[slug]
     if (!s) return null
-    return { seccion: s, estado: estadoSeccion(s, consulta), acciones: accionesVisibles(s, consulta) }
+    return { seccion: s, estado: estadoSeccion(s, consulta), acciones: accionesVisibles(s, consulta).filter((a) => !a.oculta) }
   }
 
   /** Estado de una acción de la ruta (sección no contratada, sin acceso o activa). */

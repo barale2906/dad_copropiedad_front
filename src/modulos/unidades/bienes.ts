@@ -1,5 +1,5 @@
 /** Textos de bienes y agrupaciones, y recorrido del árbol (funciones puras). */
-import type { ArbolAgrupaciones, BienPrivado, NodoAgrupacion, TipoAgrupacion, TipoBienPrivado, TipoUsoExclusivo, UsoBienPrivado } from '@/api/tipos'
+import type { ArbolAgrupaciones, BienPrivado, ContactoTitular, NodoAgrupacion, TipoAgrupacion, TipoBienPrivado, TipoUsoExclusivo, UsoBienPrivado } from '@/api/tipos'
 
 export const TIPO_BIEN: Record<TipoBienPrivado, string> = {
   apartamento: 'Apartamento',
@@ -72,4 +72,41 @@ export function opcionesAgrupacion(a: ArbolAgrupaciones, soloPadres = false) {
   return aplanarArbol(a)
     .filter((g) => g.id && (!soloPadres || g.nivel < 2))
     .map((g) => ({ valor: g.id ?? '', etiqueta: g.ruta }))
+}
+
+/** Titulares vigentes agrupados por bien, conservando el orden (el representante primero). */
+export function contactosPorBien(
+  contactos: readonly ContactoTitular[],
+): Map<string, ContactoTitular[]> {
+  const mapa = new Map<string, ContactoTitular[]>()
+  for (const c of contactos)
+    mapa.set(c.bien_privado_id, [...(mapa.get(c.bien_privado_id) ?? []), c])
+  return mapa
+}
+
+const sinTildes = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+
+/** ¿El texto es parte del código del bien, o del nombre, correo o teléfono de un titular? */
+export function coincideBien(
+  codigo: string,
+  contactos: readonly ContactoTitular[],
+  texto: string,
+): boolean {
+  const q = sinTildes(texto.trim())
+  if (!q) return true
+  // «300 111-2233» busca el teléfono 3001112233.
+  const digitos = /^\+?[\d\s-]+$/.test(q) ? q.replace(/\D/g, '') : ''
+  return (
+    sinTildes(codigo).includes(q) ||
+    contactos.some(
+      (c) =>
+        sinTildes(c.nombre).includes(q) ||
+        sinTildes(c.correo ?? '').includes(q) ||
+        (!!digitos && (c.telefono ?? '').replace(/\D/g, '').includes(digitos)),
+    )
+  )
 }

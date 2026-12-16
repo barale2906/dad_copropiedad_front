@@ -104,10 +104,16 @@ describe('mapa de módulos', () => {
   it('una acción no visible para el rol queda sin acceso aunque la sección esté activa', () => {
     const c = consulta([], ['censo.ver'])
     const unidades = SECCIONES.unidades!
-    expect(estadoAccion(unidades, 'censo', c)).toBe('activa')
+    expect(estadoAccion(unidades, 'cambios-censo', c)).toBe('activa')
     expect(estadoAccion(unidades, 'importar', c)).toBe('sin_acceso')
     expect(estadoAccion(unidades, '', c)).toBe('activa')
     expect(estadoAccion(SECCIONES['zonas-comunes']!, 'reservar', c)).toBe('no_contratada')
+  })
+
+  it('unidades lista tres acciones; cambios del censo y coeficientes se abren desde los bienes', () => {
+    const unidades = SECCIONES.unidades!
+    expect(unidades.acciones.filter((a) => !a.oculta).map((a) => a.id)).toEqual(['bienes', 'importar', 'libros'])
+    expect(unidades.acciones.filter((a) => a.oculta).map((a) => a.id)).toEqual(['cambios-censo', 'coeficientes'])
   })
 
   it('una zona está activa si alguna de sus secciones lo está', () => {

@@ -28,7 +28,8 @@ const vista = computed(() => nav.vistaSeccion(slug.value))
 const estado = computed(() => nav.estadoDeAccion(slug.value, String(route.params.accion ?? '')))
 const accion = computed(() => {
   const id = String(route.params.accion ?? '')
-  return vista.value?.acciones.find((a) => a.id === id) ?? null
+  // Las ocultas no se listan, pero su ruta sí abre.
+  return vista.value?.seccion.acciones.find((a) => a.id === id) ?? null
 })
 const origen = computed(() => (typeof route.query.origen === 'string' ? route.query.origen : undefined))
 const zonaPre = computed(() => {

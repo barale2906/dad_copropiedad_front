@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Ficha de un bien privado: datos (editar), anexos y usos exclusivos, titulares, residentes,
- * vehículos y mascotas, con su coeficiente vigente. Inactivarlo conserva su historia.
+ * vehículos, mascotas y cambios del censo por aprobar, con su agrupación y coeficiente vigente.
+ * Inactivarlo conserva su historia.
  */
 import { computed, onMounted, ref } from 'vue'
 import { mensajeDeError } from '@/api/errores'
@@ -27,8 +28,12 @@ import PanelMascotas from './PanelMascotas.vue'
 import PanelResidentes from './PanelResidentes.vue'
 import PanelTitulares from './PanelTitulares.vue'
 import PanelVehiculos from './PanelVehiculos.vue'
+import PropuestasCenso from './PropuestasCenso.vue'
 
-const props = defineProps<{ bienId: string }>()
+const props = defineProps<{
+  bienId: string
+  agrupaciones: readonly { valor: string; etiqueta: string }[]
+}>()
 
 const entidad = useEntidad()
 const bienes = useBienes()
@@ -47,6 +52,9 @@ const PESTANAS = computed(() => [
         { id: 'mascotas' as const, texto: 'Mascotas' },
       ]
     : []),
+  ...(entidad.tienePermiso('censo.aprobar')
+    ? [{ id: 'cambios' as const, texto: 'Cambios del censo' }]
+    : []),
 ])
 const pestana = usePestana(PESTANAS.value)
 
@@ -55,6 +63,7 @@ const error = ref<string | null>(null)
 const ficha = ref<FichaBien | null>(null)
 const resultado = ref<string | null>(null)
 const bien = computed(() => ficha.value?.bien_privado ?? null)
+const agrupacion = computed(() => props.agrupaciones.find((a) => a.valor === bien.value?.agrupacion_id)?.etiqueta ?? null)
 const opciones = <T extends string>(m: Record<T, string>) => (Object.keys(m) as T[]).map((valor) => ({ valor, etiqueta: m[valor] }))
 
 // Datos
@@ -197,7 +206,7 @@ onMounted(cargar)
           {{ bien.activo ? 'Activo' : 'Inactivo' }}
         </HudInsignia>
         <span class="texto-2">
-          {{ TIPO_BIEN[bien.tipo] }} · coeficiente {{ bien.coeficiente ? coeficiente(bien.coeficiente) : 'sin asignar' }}
+          {{ TIPO_BIEN[bien.tipo] }}{{ agrupacion ? ` · ${agrupacion}` : '' }} · coeficiente {{ bien.coeficiente ? coeficiente(bien.coeficiente) : 'sin asignar' }}
         </span>
       </div>
       <HudPestanas
@@ -277,6 +286,7 @@ onMounted(cargar)
         </form>
         <template v-else>
           <dl class="datos">
+            <div><dt>Agrupación</dt><dd>{{ agrupacion ?? 'Sin agrupación' }}</dd></div>
             <div><dt>Uso</dt><dd>{{ USO_BIEN[bien.uso] }}</dd></div>
             <div><dt>Número</dt><dd>{{ bien.numero ?? '—' }}</dd></div>
             <div><dt>Piso</dt><dd>{{ bien.piso ?? '—' }}</dd></div>
@@ -426,6 +436,10 @@ onMounted(cargar)
       />
       <PanelMascotas
         v-else-if="pestana === 'mascotas'"
+        :bien-id="bienId"
+      />
+      <PropuestasCenso
+        v-else-if="pestana === 'cambios'"
         :bien-id="bienId"
       />
     </template>

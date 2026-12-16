@@ -25,6 +25,8 @@ export interface Accion {
   vinculo?: Vinculo[]
   /** Aún no existe en el backend: se lista, pero abre «Próximamente». */
   proximamente?: boolean
+  /** Se abre desde otra pantalla de la sección: no se lista en los menús. */
+  oculta?: boolean
 }
 
 /** Roles derivados del vínculo con un bien privado. */
@@ -56,7 +58,7 @@ const a = (
   etiqueta: string,
   descripcion: string,
   permisos: Permiso[],
-  extra: Pick<Accion, 'modulos' | 'soloPH' | 'vinculo' | 'proximamente'> = {},
+  extra: Pick<Accion, 'modulos' | 'soloPH' | 'vinculo' | 'proximamente' | 'oculta'> = {},
 ): Accion => ({ id, etiqueta, descripcion, permisos, ...extra })
 
 /** Acción personal de propietarios y residentes (por vínculo, no por permisos). */
@@ -67,6 +69,7 @@ const SOLO_FE = { modulos: ['facturacion_electronica'] } satisfies Pick<Accion, 
 const SOLO_CONTABILIDAD = { modulos: ['contabilidad'] } satisfies Pick<Accion, 'modulos'>
 const SOLO_PH = { soloPH: true }
 const PROXIMAMENTE = { proximamente: true }
+const OCULTA = { oculta: true }
 
 export const SECCIONES: Record<string, Seccion> = {
   mi: {
@@ -92,14 +95,12 @@ export const SECCIONES: Record<string, Seccion> = {
     modulos: [],
     soloPH: true,
     acciones: [
-      a('bienes', 'Bienes privados', 'Apartamentos, locales, parqueaderos y depósitos.', ['bienes_privados.ver']),
-      a('titulares', 'Propietarios', 'Titulares, representantes y transferencias.', ['titulares.ver']),
-      a('censo', 'Censo', 'Residentes, vehículos y mascotas.', ['censo.ver']),
-      a('cambios-censo', 'Aprobar cambios del censo', 'Cambios que reportan los residentes.', ['censo.aprobar']),
-      a('coeficientes', 'Coeficientes', 'Cuadros de coeficientes y su activación.', ['bienes_privados.ver']),
-      a('importar', 'Importar planilla', 'Carga masiva de bienes y personas.', ['importaciones.ejecutar']),
+      a('bienes', 'Bienes privados', 'Apartamentos, locales y depósitos con sus propietarios y residentes.', ['bienes_privados.ver']),
+      a('importar', 'Importar planillas', 'Carga masiva de bienes privados y del censo.', ['importaciones.ejecutar']),
       a('libros', 'Libros art. 51', 'Libro de propietarios y residentes.', ['censo.exportar']),
-      a('personas', 'Personas', 'Datos de contacto y vínculos de cada persona.', ['personas.ver']),
+      // Se abren desde «Bienes privados».
+      a('cambios-censo', 'Cambios del censo', 'Propuestas, campañas y alertas.', ['censo.aprobar', 'censo.ver'], OCULTA),
+      a('coeficientes', 'Coeficientes', 'Cuadros de coeficientes y su activación.', ['bienes_privados.ver'], OCULTA),
     ],
   },
   'zonas-comunes': {

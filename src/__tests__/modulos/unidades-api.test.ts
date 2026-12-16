@@ -73,6 +73,36 @@ describe('titulares (demo)', () => {
   })
 })
 
+describe('propietarios y censo en masa (demo)', () => {
+  it('trae el contacto del representante de cada bien', async () => {
+    const lista = await u.contactosTitulares(PH)
+    expect(lista).toHaveLength(40)
+    expect(lista.find((c) => c.bien_privado_id === T1_101)).toMatchObject({ nombre: 'Titular T1-101', correo: 'titular.t1-101@correo.co' })
+  })
+
+  it('el censo importado se previsualiza, se confirma una vez y agrega el residente', async () => {
+    const archivo = new File(['codigo;nombre;documento;propietario;residente;calidad;principal\nT1-104;Eva;333;no;si;familiar;si'], 'censo.csv')
+    const previa = await u.importarCenso(PH, archivo)
+    expect(previa.importacion.resumen).toMatchObject({ titulares: 0, residentes: 1 })
+    expect(previa.filas[0]).toMatchObject({ codigo: 'T1-104', calidad: 'familiar', principal: true, agrega: true })
+    expect((await u.confirmarImportacionCenso(PH, previa.importacion.id, 'k')).estado).toBe('aplicada')
+    await expect(u.confirmarImportacionCenso(PH, previa.importacion.id, 'k2')).rejects.toMatchObject({ estado: 409 })
+    expect((await u.residencias(PH)).some((r) => r.persona.nombre === 'Eva' && r.es_responsable)).toBe(true)
+  })
+})
+
+describe('mascotas y vehículos en masa (demo)', () => {
+  it('previsualiza, marca el bien que no existe y confirma una vez', async () => {
+    const mala = await u.importarMascotas(PH, new File(['codigo;especie;nombre\nT9-999;gato;Mía'], 'mascotas.csv'))
+    expect(mala.importacion.errores).toMatchObject([{ fila: 2, columna: 'codigo' }])
+    const previa = await u.importarVehiculos(PH, new File(['codigo;tipo;placa\nT1-104;carro;ABC123'], 'vehiculos.csv'))
+    expect(previa.importacion.resumen.vehiculos).toBe(1)
+    expect(previa.filas[0]).toMatchObject({ codigo: 'T1-104', tipo: 'carro', agrega: true })
+    expect((await u.confirmarImportacionVehiculos(PH, previa.importacion.id, 'k')).estado).toBe('aplicada')
+    await expect(u.confirmarImportacionVehiculos(PH, previa.importacion.id, 'k2')).rejects.toMatchObject({ estado: 409 })
+  })
+})
+
 describe('coeficientes (demo)', () => {
   it('el borrador no suma 1 y no se activa; corregido, se activa y el vigente pasa a histórico', async () => {
     const lista = await u.cuadros(PH)
@@ -95,7 +125,10 @@ describe('coeficientes (demo)', () => {
 
 describe('censo (demo)', () => {
   it('residencias: registrar, autorizar reservas y terminar', async () => {
-    const r = await u.registrarResidencia(PH, { bien_privado_id: T1_101, calidad: 'tenedor', persona: { nombre: 'Nuevo', documento: '9' } }, 'k')
+    const persona = { nombre: 'Nuevo', documento: '9' }
+    await expect(u.registrarResidencia(PH, { bien_privado_id: T1_101, calidad: 'tenedor', persona }, 'k0')).rejects.toMatchObject({ estado: 422 })
+    const dueno = (await u.titulares(PH, T1_101))[0]!.titularidad.persona_id
+    const r = await u.registrarResidencia(PH, { bien_privado_id: T1_101, calidad: 'tenedor', autorizado_por: dueno, persona }, 'k')
     expect(r.persona.nombre).toBe('Nuevo')
     await u.autorizarReservas(PH, r.id, true)
     expect((await u.residencias(PH, T1_101)).find((x) => x.id === r.id)?.autorizado_por).toBeTruthy()

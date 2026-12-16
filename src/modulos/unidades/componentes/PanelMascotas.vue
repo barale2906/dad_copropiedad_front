@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * Mascotas (de un bien o de toda la PH): registrar y actualizar vacunas, póliza (obligatoria para
+ * Mascotas de un bien: registrar y actualizar vacunas, póliza (obligatoria para
  * las potencialmente peligrosas) y estado. Con `censo.editar`.
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { mensajeDeError } from '@/api/errores'
 import type { EspecieMascota, EstadoMascota, Mascota } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
@@ -16,17 +16,14 @@ import HudFecha from '@/hud/componentes/HudFecha.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudSelector from '@/hud/componentes/HudSelector.vue'
 import HudTabla from '@/hud/componentes/HudTabla.vue'
-import SelectorBien from '@/hud/componentes/SelectorBien.vue'
-import { useBienes } from '@/stores/bienes'
 import { useEntidad } from '@/stores/entidad'
 import IMas from '~icons/tabler/plus'
 import { editarMascota, mascotas, registrarMascota } from '../api'
 import { ESPECIE, ESTADO_MASCOTA } from '../censo'
 
-const props = defineProps<{ bienId?: string }>()
+const props = defineProps<{ bienId: string }>()
 
 const entidad = useEntidad()
-const bienes = useBienes()
 const id = computed(() => entidad.activa?.entidad_id ?? '')
 const editable = computed(() => entidad.tienePermiso('censo.editar'))
 const hoy = computed(() => hoyEn(entidad.zonaHoraria))
@@ -36,20 +33,17 @@ const error = ref<string | null>(null)
 const lista = ref<Mascota[]>([])
 const resultado = ref<string | null>(null)
 
-const columnas = computed(() => [
+const columnas = [
   { clave: 'nombre', titulo: 'Mascota' },
-  ...(props.bienId ? [] : [{ clave: 'bien', titulo: 'Bien' }]),
   { clave: 'vacunas', titulo: 'Vacunas y póliza' },
   { clave: 'acciones', titulo: 'Acciones', alinear: 'fin' as const },
-])
+]
 const opciones = <T extends string>(m: Record<T, string>) => (Object.keys(m) as T[]).map((valor) => ({ valor, etiqueta: m[valor] }))
-const buscarBien = async (q: string) => (await bienes.buscar(q)).datos
 const vencida = (f: string | null | undefined) => !!f && f < hoy.value
 
 // Formulario (registrar o editar)
 const editando = ref<Mascota | null>(null)
 const abierto = ref(false)
-const bienElegido = ref('')
 const especie = ref<EspecieMascota>('perro')
 const nombre = ref('')
 const raza = ref('')
@@ -62,7 +56,6 @@ const estadoMascota = ref<EstadoMascota>('activa')
 const intentado = ref(false)
 const errorForm = computed(() => {
   if (!intentado.value) return null
-  if (!editando.value && !props.bienId && !bienElegido.value) return 'Elija el bien.'
   if (!editando.value && !nombre.value.trim()) return 'Escriba el nombre de la mascota.'
   if (peligrosa.value && !polizaNumero.value.trim()) return 'Las mascotas potencialmente peligrosas deben tener póliza (Ley 1801).'
   return null
@@ -78,12 +71,11 @@ const guardar = useAccion((clave) => {
   }
   return editando.value
     ? editarMascota(id.value, editando.value.id, { ...comunes, estado: estadoMascota.value })
-    : registrarMascota(id.value, { ...comunes, bien_privado_id: props.bienId ?? bienElegido.value, especie: especie.value, nombre: nombre.value.trim() }, clave)
+    : registrarMascota(id.value, { ...comunes, bien_privado_id: props.bienId, especie: especie.value, nombre: nombre.value.trim() }, clave)
 })
 
 function abrir(m: Mascota | null) {
   editando.value = m
-  bienElegido.value = ''
   especie.value = m?.especie ?? 'perro'
   nombre.value = m?.nombre ?? ''
   raza.value = m?.raza ?? ''
@@ -110,10 +102,6 @@ async function enviar() {
     : [...lista.value, nueva]
   resultado.value = editando.value ? `${nueva.nombre}: datos actualizados.` : `${nueva.nombre} quedó registrada.`
 }
-
-watch(lista, (l) => {
-  if (!props.bienId) bienes.resolver(l.map((m) => m.bien_privado_id))
-})
 
 async function cargar() {
   estado.value = 'cargando'
@@ -181,9 +169,6 @@ onMounted(cargar)
           >Potencialmente peligrosa</HudInsignia>
         </span>
       </template>
-      <template #celda-bien="{ fila }">
-        {{ bienes.codigo(fila.bien_privado_id) }}
-      </template>
       <template #celda-vacunas="{ fila }">
         <span class="celda">
           <HudInsignia :tono="!fila.vacunas_vencen ? 'aviso' : vencida(fila.vacunas_vencen) ? 'peligro' : 'exito'">
@@ -208,12 +193,6 @@ onMounted(cargar)
       :titulo="editando ? `Actualizar a ${editando.nombre}` : 'Registrar mascota'"
     >
       <div class="campos">
-        <SelectorBien
-          v-if="!editando && !bienId"
-          v-model="bienElegido"
-          :buscar="buscarBien"
-          :codigo-elegido="bienElegido ? bienes.codigo(bienElegido) : null"
-        />
         <form
           id="formulario-mascota"
           class="campos"

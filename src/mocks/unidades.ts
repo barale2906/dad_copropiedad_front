@@ -83,6 +83,8 @@ interface Creados { bienes: string[]; personas: string[]; titularidades: string[
 interface Carga { importacion: Importacion; filas: FilaPlanilla[]; creados?: Creados }
 let importaciones = new Map<string, Carga>()
 let atendidas = new Set<string>()
+interface FilaCensoDemo { bien: string; nombre: string; documento: string; telefono: string; correo: string; propietario: boolean; porcentaje: string; calidad: Residencia['calidad'] | null; principal: boolean }
+let cargasCenso = new Map<string, { importacion: Importacion; filas: FilaCensoDemo[] }>()
 let consecutivo = 9000
 
 /** Bienes y personas del demo (los usan otros manejadores). */
@@ -102,7 +104,12 @@ export function iniciarUnidades(): void {
     persona(5001, 'Marta Residente', '52123456'),
     persona(5002, 'Pedro Pérez', '79876543', { movilidad_reducida: true }),
     persona(5003, 'Lucía Gómez', '1020304050'),
-    ...bienes.map((b, i) => persona(5100 + i, `Titular ${b.codigo}`, String(80000000 + i))),
+    ...bienes.map((b, i) =>
+      persona(5100 + i, `Titular ${b.codigo}`, String(80000000 + i), {
+        telefono: `300 100 ${String(i).padStart(4, '0')}`,
+        correo: `titular.${b.codigo.toLowerCase()}@correo.co`,
+      }),
+    ),
   ]
   titularidades = bienes.map((b, i) => ({
     id: id(5500 + i), bien_privado_id: b.id, persona_id: id(5100 + i), tipo: 'propietario', porcentaje: '100',
@@ -140,6 +147,7 @@ export function iniciarUnidades(): void {
       datos: propuesta({ tipo: 'moto', placa: 'XYZ98F', marca: 'Yamaha', color: 'Negra' }) },
   ]
   importaciones = new Map()
+  cargasCenso = new Map()
   atendidas = new Set()
 }
 
@@ -235,7 +243,7 @@ function validarPlanilla(texto: string): Response {
   const importacion: Importacion = {
     id: id(++consecutivo), archivo_id: id(++consecutivo), estado: errores.length ? 'con_errores' : 'validada', total_filas: lineas.length,
     filas_validas: vistas.length, errores,
-    resumen: { bienes_privados: vistas.length, agrupaciones_nuevas: new Set(vistas.filter((v) => v.agrupacion_nueva).map((v) => v.agrupacion)).size, titulares: vistas.reduce((s, v) => s + v.titulares, 0), personas_nuevas: vistas.reduce((s, v) => s + v.titulares, 0), coeficientes: vistas.filter((v) => v.coeficiente).length, usuarios: 0, cuentas_nuevas: 0, empleados: 0, novedades: 0 },
+    resumen: { bienes_privados: vistas.length, agrupaciones_nuevas: new Set(vistas.filter((v) => v.agrupacion_nueva).map((v) => v.agrupacion)).size, titulares: vistas.reduce((s, v) => s + v.titulares, 0), personas_nuevas: vistas.reduce((s, v) => s + v.titulares, 0), coeficientes: vistas.filter((v) => v.coeficiente).length, usuarios: 0, cuentas_nuevas: 0, empleados: 0, novedades: 0, residentes: 0, mascotas: 0, vehiculos: 0 },
     creada_en: ahora(),
   }
   importaciones.set(importacion.id, { importacion, filas })
@@ -313,6 +321,133 @@ function revertirImportacion(carga: Carga, motivo: string): Response {
   return json(carga.importacion)
 }
 
+/** Titulares vigentes de todos los bienes, el representante primero (como el backend). */
+function contactos() {
+  return titularidades
+    .filter(vigente)
+    .sort((x, y) => Number(y.es_representante) - Number(x.es_representante))
+    .map((t) => {
+      const p = personas.find((x) => x.id === t.persona_id)
+      return { bien_privado_id: t.bien_privado_id, persona_id: t.persona_id, nombre: p?.nombre ?? '', telefono: p?.telefono ?? null, correo: p?.correo ?? null, es_representante: t.es_representante }
+    })
+}
+
+const RESUMEN_VACIO: Importacion['resumen'] = {
+  bienes_privados: 0, titulares: 0, residentes: 0, mascotas: 0, vehiculos: 0, agrupaciones_nuevas: 0, personas_nuevas: 0, coeficientes: 0, usuarios: 0, cuentas_nuevas: 0, empleados: 0, novedades: 0,
+}
+
+const COLUMNAS_CENSO = 'codigo;agrupacion;numero;nombre;tipo_documento;documento;telefono;correo;propietario;porcentaje;residente;calidad;principal'
+
+const PLANTILLAS_DEMO = {
+  censo: `${COLUMNAS_CENSO}\nT1-101;;;Ana Pérez;CC;52000111;3001234567;ana@correo.co;si;100;si;;si\n`,
+  mascotas: 'codigo;agrupacion;numero;especie;nombre\nT1-101;;;perro;Toby\n',
+  vehiculos: 'codigo;agrupacion;numero;tipo;placa\nT1-101;;;carro;ABC123\n',
+}
+
+/** Cargas de mascotas y vehículos del demo, por id. */
+const cargasPlanilla = new Map<string, Importacion>()
+
+/** El demo solo comprueba que el bien exista; el backend aplica el resto de las reglas. */
+function validarRegistros(tipo: 'mascotas' | 'vehiculos', texto: string): Response {
+  const [cabecera = '', ...lineas] = texto.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim())
+  const separador = cabecera.includes(';') ? ';' : ','
+  const columnas = cabecera.split(separador).map((c) => c.trim().toLowerCase())
+  const errores: Importacion['errores'] = []
+  const filas: Record<string, unknown>[] = []
+  lineas.forEach((l, i) => {
+    const celdas = l.split(separador).map((x) => x.trim())
+    const celda = (nombre: string) => (columnas.includes(nombre) ? (celdas[columnas.indexOf(nombre)] ?? '') : '')
+    const fila = i + 2
+    const codigo = celda('codigo')
+    if (!bienes.some((b) => b.activo && b.codigo === codigo)) {
+      errores.push({ fila, columna: 'codigo', mensaje: 'No existe un bien privado activo con ese código.' })
+      return
+    }
+    const datos = tipo === 'mascotas' ? { especie: celda('especie'), nombre: celda('nombre') } : { tipo: celda('tipo') }
+    filas.push({ fila, codigo, ...datos, agrega: true })
+  })
+  const importacion: Importacion = {
+    id: id(++consecutivo), archivo_id: id(++consecutivo), estado: errores.length ? 'con_errores' : 'validada', total_filas: lineas.length,
+    filas_validas: filas.length, errores,
+    resumen: { ...RESUMEN_VACIO, bienes_privados: new Set(filas.map((f) => f.codigo)).size, [tipo]: filas.length },
+    creada_en: ahora(),
+  }
+  cargasPlanilla.set(importacion.id, importacion)
+  return json({ importacion, filas }, 201)
+}
+
+function aplicarRegistros(importacionId: string): Response {
+  const carga = cargasPlanilla.get(importacionId)
+  if (!carga) return error(404, 'no_encontrado', 'La importación no existe.')
+  if (carga.estado !== 'validada') return error(409, 'conflicto', 'La importación tiene errores o ya se aplicó.')
+  const aplicada: Importacion = { ...carga, estado: 'aplicada', aplicada_en: ahora() }
+  cargasPlanilla.set(importacionId, aplicada)
+  return json(aplicada)
+}
+
+/** Versión corta de las reglas del backend, suficiente para el demo. */
+function validarCenso(texto: string): Response {
+  const [cabecera = '', ...lineas] = texto.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim())
+  const separador = cabecera.includes(';') ? ';' : ','
+  const columnas = cabecera.split(separador).map((c) => c.trim().toLowerCase())
+  if (!columnas.includes('documento')) return error(422, 'validacion', 'La planilla no tiene la cabecera de la plantilla.')
+  const errores: Importacion['errores'] = []
+  const filas: FilaCensoDemo[] = []
+  const vistas: { fila: number; codigo: string; propietario: boolean; calidad: Residencia['calidad'] | null; principal: boolean; agrega: boolean }[] = []
+  lineas.forEach((l, i) => {
+    const celdas = l.split(separador).map((x) => x.trim())
+    const celda = (nombre: string) => (columnas.includes(nombre) ? (celdas[columnas.indexOf(nombre)] ?? '') : '')
+    const si = (nombre: string) => celda(nombre).toLowerCase() === 'si'
+    const fila = i + 2
+    const codigo = celda('codigo') || [celda('agrupacion'), celda('numero')].filter(Boolean).join('-')
+    const bien = bienes.find((b) => b.activo && b.codigo === codigo)
+    const propietario = si('propietario')
+    const escrita = celda('calidad') === 'arrendatario' ? 'tenedor' : (celda('calidad') as Residencia['calidad'] | '')
+    const calidad = si('residente') ? (propietario ? 'propietario_residente' : escrita || null) : null
+    const persona = personas.find((p) => p.documento === celda('documento'))
+    const duenos = titularidades.filter((t) => t.bien_privado_id === bien?.id && vigente(t))
+    if (!bien) errores.push({ fila, columna: 'codigo', mensaje: 'No existe un bien privado activo con ese código.' })
+    else if (!celda('nombre') || !celda('documento')) errores.push({ fila, columna: 'documento', mensaje: 'Falta el nombre o el documento.' })
+    else if (!propietario && !calidad) errores.push({ fila, columna: 'calidad', mensaje: 'Indique si es propietario o la calidad en que reside.' })
+    else if (propietario && duenos.length && !duenos.some((t) => t.persona_id === persona?.id)) {
+      errores.push({ fila, columna: 'propietario', mensaje: 'El bien ya tiene otros propietarios: registre la transferencia desde su detalle.' })
+    } else {
+      const principal = si('principal')
+      filas.push({ bien: bien.id, nombre: celda('nombre'), documento: celda('documento'), telefono: celda('telefono'), correo: celda('correo'), propietario, porcentaje: celda('porcentaje') || '100', calidad, principal })
+      const reside = residencias.some((r) => vigente(r) && r.bien_privado_id === bien.id && r.persona.id === persona?.id)
+      vistas.push({ fila, codigo, propietario, calidad, principal, agrega: (propietario && !duenos.length) || (!!calidad && !reside) })
+    }
+  })
+  const nuevos = (propietarios: boolean) => vistas.filter((v) => v.agrega && (propietarios ? v.propietario : !!v.calidad)).length
+  const importacion: Importacion = {
+    id: id(++consecutivo), archivo_id: id(++consecutivo), estado: errores.length ? 'con_errores' : 'validada', total_filas: lineas.length,
+    filas_validas: vistas.length, errores,
+    resumen: { ...RESUMEN_VACIO, bienes_privados: new Set(filas.map((f) => f.bien)).size, titulares: nuevos(true), residentes: nuevos(false) },
+    creada_en: ahora(),
+  }
+  cargasCenso.set(importacion.id, { importacion, filas })
+  return json({ importacion, filas: vistas }, 201)
+}
+
+function aplicarCenso(carga: { importacion: Importacion; filas: FilaCensoDemo[] }): Response {
+  let nuevas = 0
+  const conDueno = new Set(titularidades.filter(vigente).map((t) => t.bien_privado_id))
+  for (const f of carga.filas) {
+    let p = personas.find((x) => x.documento === f.documento)
+    if (!p) {
+      p = crearPersona({ nombre: f.nombre, documento: f.documento, telefono: f.telefono || null, correo: f.correo || null })
+      nuevas += 1
+    }
+    if (f.propietario && !conDueno.has(f.bien)) registrar(f.bien, [{ persona_id: p.id, porcentaje: '100', es_representante: true }])
+    const vigentes = residencias.filter((r) => vigente(r) && r.bien_privado_id === f.bien)
+    if (f.calidad && !vigentes.some((r) => r.persona.id === p.id)) {
+      residencias.push({ id: id(++consecutivo), bien_privado_id: f.bien, persona: p, calidad: f.calidad, es_responsable: f.principal && !vigentes.some((r) => r.es_responsable), vigente_desde: ahora(), vigente_hasta: null })
+    }
+  }
+  carga.importacion = { ...carga.importacion, estado: 'aplicada', aplicada_en: ahora(), resumen: { ...carga.importacion.resumen, personas_nuevas: nuevas } }
+  return json(carga.importacion)
+}
+
 function libro(tipo: string, req: Request): Response {
   const formato = new URL(req.url).searchParams.get('formato')
   const filas =
@@ -353,6 +488,7 @@ export const unidades: Manejador = async (req, ruta) => {
       return json(a, 201)
     }
   }
+  if (m === 'GET' && base === '/titulares') return json(contactos())
   if (m === 'GET' && base === '/mis-bienes-privados') return json(bienes.filter((b) => PROPIOS.includes(b.id)))
   if (m === 'GET' && base === '/mis-residencias') {
     // La cuenta demo es Marta Residente (persona 5001).
@@ -523,6 +659,9 @@ export const unidades: Manejador = async (req, ruta) => {
       const d = await cuerpo<NuevaResidencia & { persona?: { nombre: string; documento: string; telefono?: string | null } | null }>(req)
       const p = d.persona_id ? personas.find((x) => x.id === d.persona_id) : d.persona ? crearPersona(d.persona) : null
       if (!p) return error(422, 'validacion', 'Indique la persona que reside.')
+      if (d.calidad === 'tenedor' && !titularidades.some((t) => vigente(t) && t.bien_privado_id === d.bien_privado_id && t.persona_id === d.autorizado_por)) {
+        return error(422, 'validacion', 'Un arrendatario lo autoriza un propietario del bien.')
+      }
       if (residencias.some((r) => vigente(r) && r.bien_privado_id === d.bien_privado_id && r.persona.id === p.id)) {
         return error(409, 'conflicto', 'Esa persona ya reside en el bien.')
       }
@@ -666,6 +805,27 @@ export const unidades: Manejador = async (req, ruta) => {
     })
   }
   if (m === 'POST' && base === '/importaciones/bienes-privados') return validarPlanilla(await req.text())
+  const plantilla = base.match(/^\/importaciones\/(censo|mascotas|vehiculos)\/plantilla$/)
+  if (m === 'GET' && plantilla) {
+    // El demo no arma libros de Excel: entrega los encabezados con un ejemplo en CSV.
+    const tipo = plantilla[1] as keyof typeof PLANTILLAS_DEMO
+    return new Response(PLANTILLAS_DEMO[tipo], {
+      headers: { 'Content-Type': 'text/csv', 'Content-Disposition': `attachment; filename="${tipo}.csv"` },
+    })
+  }
+  const planilla = base.match(/^\/importaciones\/(mascotas|vehiculos)(?:\/([^/]+)\/confirmar)?$/)
+  if (m === 'POST' && planilla) {
+    const tipo = planilla[1] as 'mascotas' | 'vehiculos'
+    return planilla[2] ? aplicarRegistros(planilla[2]) : validarRegistros(tipo, await req.text())
+  }
+  if (m === 'POST' && base === '/importaciones/censo') return validarCenso(await req.text())
+  const censo = base.match(/^\/importaciones\/censo\/([^/]+)\/confirmar$/)
+  if (m === 'POST' && censo) {
+    const carga = cargasCenso.get(censo[1] ?? '')
+    if (!carga) return error(404, 'no_encontrado', 'La importación no existe.')
+    if (carga.importacion.estado !== 'validada') return error(409, 'conflicto', 'La importación tiene errores o ya se aplicó.')
+    return aplicarCenso(carga)
+  }
   if (m === 'GET' && base === '/importaciones') return json({ datos: [...importaciones.values()].map((c) => c.importacion).reverse(), siguiente: null })
   const imp = base.match(/^\/importaciones\/([^/]+)(\/confirmar|\/reversion)?$/)
   const carga = imp ? importaciones.get(imp[1] ?? '') : undefined

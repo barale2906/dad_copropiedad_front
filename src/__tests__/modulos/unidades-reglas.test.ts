@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ArbolAgrupaciones, BienPrivado } from '@/api/tipos'
-import { aplanarArbol, opcionesAgrupacion } from '@/modulos/unidades/bienes'
+import { aplanarArbol, coincideBien, contactosPorBien, opcionesAgrupacion } from '@/modulos/unidades/bienes'
 import { camposDePropuesta, normalizarPlaca } from '@/modulos/unidades/censo'
 import { coeficienteValido, revisar, textoDiferencia } from '@/modulos/unidades/coeficientes'
 import { sumasPorClase, validarTitulares } from '@/modulos/unidades/titulares'
@@ -27,6 +27,24 @@ describe('coeficientes', () => {
     expect(textoDiferencia('0')).toBe('Suma exactamente 1')
     expect(textoDiferencia('0.0001')).toBe('Falta 0,0001')
     expect(textoDiferencia('-0.0002')).toBe('Sobra 0,0002')
+  })
+})
+
+describe('búsqueda por propietario', () => {
+  const contacto = { bien_privado_id: 'b', persona_id: 'p', nombre: 'José Pérez', telefono: '573001112233', correo: 'jose@correo.co', es_representante: true }
+
+  it('encuentra por código, nombre sin tildes, correo o teléfono con espacios', () => {
+    for (const texto of ['', 't1-1', 'jose perez', 'JOSE@', '300 111', '300-111-2233']) {
+      expect(coincideBien('T1-101', [contacto], texto), texto).toBe(true)
+    }
+    expect(coincideBien('T1-101', [contacto], 'maría')).toBe(false)
+    expect(coincideBien('T1-101', [contacto], '999')).toBe(false)
+    expect(coincideBien('T1-101', [], 'jose')).toBe(false)
+  })
+
+  it('agrupa los titulares por bien conservando el orden', () => {
+    const mapa = contactosPorBien([contacto, { ...contacto, persona_id: 'q', es_representante: false }])
+    expect(mapa.get('b')?.map((c) => c.persona_id)).toEqual(['p', 'q'])
   })
 })
 

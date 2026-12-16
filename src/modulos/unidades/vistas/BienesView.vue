@@ -1,12 +1,18 @@
 <script setup lang="ts">
 /**
- * Bienes privados: árbol agrupación → bienes con filtros (código, tipo, torre), crear agrupación
- * y bien, y con `:id` la ficha del bien.
+ * Bienes privados: árbol agrupación → bienes, cada uno con su propietario y contacto; filtros
+ * (código, propietario, correo o teléfono; tipo; agrupación), crear agrupación y bien, accesos a
+ * cambios del censo y coeficientes y, con `:id`, la ficha del bien.
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { type RouteLocationRaw, useRoute } from 'vue-router'
 import { mensajeDeError } from '@/api/errores'
-import type { ArbolAgrupaciones, TipoAgrupacion, TipoBienPrivado } from '@/api/tipos'
+import type {
+  ArbolAgrupaciones,
+  ContactoTitular,
+  TipoAgrupacion,
+  TipoBienPrivado,
+} from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
@@ -16,8 +22,15 @@ import HudSelector from '@/hud/componentes/HudSelector.vue'
 import { useEntidad } from '@/stores/entidad'
 import IVolver from '~icons/tabler/arrow-left'
 import IMas from '~icons/tabler/plus'
-import { arbol, crearAgrupacion, crearBien } from '../api'
-import { aplanarArbol, opcionesAgrupacion, TIPO_AGRUPACION, TIPO_BIEN } from '../bienes'
+import { arbol, contactosTitulares, crearAgrupacion, crearBien } from '../api'
+import {
+  aplanarArbol,
+  coincideBien,
+  contactosPorBien,
+  opcionesAgrupacion,
+  TIPO_AGRUPACION,
+  TIPO_BIEN,
+} from '../bienes'
 import FichaBien from '../componentes/FichaBien.vue'
 
 const route = useRoute()
@@ -25,10 +38,14 @@ const entidad = useEntidad()
 const id = computed(() => entidad.activa?.entidad_id ?? '')
 const puedeCrearBien = computed(() => entidad.tienePermiso('bienes_privados.editar'))
 const puedeCrearAgrupacion = computed(() => entidad.tienePermiso('agrupaciones.editar'))
+const veTitulares = computed(() => entidad.tienePermiso('titulares.ver'))
+const apruebaCambios = computed(() => entidad.tienePermiso('censo.aprobar'))
+const veCenso = computed(() => apruebaCambios.value || entidad.tienePermiso('censo.ver'))
 
 const estado = ref<'cargando' | 'listo' | 'error'>('cargando')
 const error = ref<string | null>(null)
 const datos = ref<ArbolAgrupaciones>({ agrupaciones: [], sin_agrupacion: [] })
+const contactos = ref(new Map<string, ContactoTitular[]>())
 const resultado = ref<string | null>(null)
 const q = ref('')
 const tipoFiltro = ref<TipoBienPrivado | ''>('')
@@ -36,14 +53,18 @@ const torre = ref('')
 
 const bienId = computed(() => (typeof route.params.id === 'string' ? route.params.id : ''))
 const ruta = (b = ''): RouteLocationRaw => ({ name: 'modulo', params: { ...route.params, id: b }, query: {} })
+const seccion = (accion: string): RouteLocationRaw => ({ name: 'modulo', params: { ...route.params, accion, id: '' }, query: {} })
 const opciones = <T extends string>(m: Record<T, string>) => (Object.keys(m) as T[]).map((valor) => ({ valor, etiqueta: m[valor] }))
-const grupos = computed(() => {
-  const texto = q.value.trim().toLowerCase()
-  return aplanarArbol(datos.value)
+const titularesDe = (bien: string) => contactos.value.get(bien) ?? []
+const grupos = computed(() =>
+  aplanarArbol(datos.value)
     .filter((g) => !torre.value || g.id === torre.value)
-    .map((g) => ({ ...g, bienes: g.bienes.filter((b) => (!texto || b.codigo.toLowerCase().includes(texto)) && (!tipoFiltro.value || b.tipo === tipoFiltro.value)) }))
-    .filter((g) => g.bienes.length > 0)
-})
+    .map((g) => ({
+      ...g,
+      bienes: g.bienes.filter((b) => (!tipoFiltro.value || b.tipo === tipoFiltro.value) && coincideBien(b.codigo, titularesDe(b.id), q.value)),
+    }))
+    .filter((g) => g.bienes.length > 0),
+)
 const agrupaciones = computed(() => opcionesAgrupacion(datos.value))
 const padres = computed(() => opcionesAgrupacion(datos.value, true))
 const total = computed(() => grupos.value.reduce((n, g) => n + g.bienes.length, 0))
@@ -101,7 +122,12 @@ async function enviarBien() {
 async function cargar() {
   estado.value = 'cargando'
   try {
-    datos.value = await arbol(id.value)
+    const [a, t] = await Promise.all([
+      arbol(id.value),
+      veTitulares.value ? contactosTitulares(id.value) : Promise.resolve([]),
+    ])
+    datos.value = a
+    contactos.value = contactosPorBien(t)
     estado.value = 'listo'
   } catch (e) {
     error.value = mensajeDeError(e)
@@ -109,6 +135,8 @@ async function cargar() {
   }
 }
 
+// Al volver de una ficha pueden haber cambiado los propietarios.
+watch(bienId, (b) => !b && cargar())
 onMounted(cargar)
 </script>
 
@@ -135,6 +163,19 @@ onMounted(cargar)
         class="botones"
       >
         <HudBoton
+          v-if="veCenso"
+          :a="seccion('cambios-censo')"
+          variante="secundario"
+        >
+          {{ apruebaCambios ? 'Aprobar cambios del censo' : 'Campañas y alertas del censo' }}
+        </HudBoton>
+        <HudBoton
+          :a="seccion('coeficientes')"
+          variante="secundario"
+        >
+          Coeficientes
+        </HudBoton>
+        <HudBoton
           v-if="puedeCrearAgrupacion"
           variante="secundario"
           @click="abrirAgrupacion"
@@ -154,6 +195,7 @@ onMounted(cargar)
       v-if="bienId"
       :key="bienId"
       :bien-id="bienId"
+      :agrupaciones="agrupaciones"
     />
     <template v-else>
       <p
@@ -166,7 +208,7 @@ onMounted(cargar)
       <div class="filtros">
         <HudCampo
           v-model="q"
-          etiqueta="Buscar por código"
+          :etiqueta="veTitulares ? 'Buscar por código, propietario, correo o teléfono' : 'Buscar por código'"
           tipo="search"
           autocompletar="off"
         />
@@ -212,14 +254,31 @@ onMounted(cargar)
           :aria-label="g.ruta"
         >
           <h2>{{ g.ruta }} <small>({{ g.bienes.length }})</small></h2>
-          <ul class="chips">
+          <ul class="tarjetas">
             <li
               v-for="b in g.bienes"
               :key="b.id"
             >
               <RouterLink :to="ruta(b.id)">
-                <strong>{{ b.codigo }}</strong>
-                <small>{{ TIPO_BIEN[b.tipo] }}</small>
+                <span class="codigo">
+                  <span><span class="rotulo-codigo">Código</span> <strong>{{ b.codigo }}</strong></span>
+                  <small>{{ TIPO_BIEN[b.tipo] }}</small>
+                </span>
+                <template v-if="veTitulares">
+                  <template v-if="titularesDe(b.id)[0]">
+                    <span class="propietario">
+                      {{ titularesDe(b.id)[0]!.nombre }}
+                      <small v-if="titularesDe(b.id).length > 1"
+                        >y {{ titularesDe(b.id).length - 1 }} más</small
+                      >
+                    </span>
+                    <span class="contacto">{{
+                      titularesDe(b.id)[0]!.telefono ?? 'Sin teléfono'
+                    }}</span>
+                    <span class="contacto">{{ titularesDe(b.id)[0]!.correo ?? 'Sin correo' }}</span>
+                  </template>
+                  <small v-else>Sin propietario registrado</small>
+                </template>
               </RouterLink>
             </li>
           </ul>
@@ -307,7 +366,7 @@ onMounted(cargar)
         <HudCampo
           v-model="numero"
           etiqueta="Número"
-          ayuda="El código se arma con la agrupación: T1 + 506 → T1-506."
+          ayuda="El código se arma al crear el bien (T1 + 506 → T1-506) y después no cambia solo."
           requerido
         />
         <p
@@ -391,30 +450,54 @@ small {
   font-weight: 400;
 }
 
-.chips {
+.tarjetas {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.chips a {
+.tarjetas a {
   display: grid;
-  gap: 2px;
-  min-height: 52px;
-  padding: 8px 10px;
+  align-content: start;
+  gap: 3px;
+  height: 100%;
+  padding: 10px 12px;
   border: 1px solid var(--linea);
   background: var(--superficie);
   color: var(--texto);
   text-decoration: none;
 }
 
-.chips a:hover,
-.chips a:focus-visible {
+.tarjetas a:hover,
+.tarjetas a:focus-visible {
   border-color: var(--cian);
   background: var(--cian-tenue);
+}
+
+.codigo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.rotulo-codigo {
+  color: var(--texto-2);
+  font-size: 13px;
+}
+
+.propietario,
+.contacto {
+  overflow-wrap: anywhere;
+}
+
+.contacto {
+  color: var(--texto-2);
+  font-size: 13px;
 }
 
 .ok,

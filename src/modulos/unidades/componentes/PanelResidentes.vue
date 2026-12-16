@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
- * Residentes (de un bien o de toda la PH): registrar, terminar y autorizar las reservas del
+ * Residentes de un bien: registrar, terminar y autorizar las reservas del
  * arrendatario cuando la política del recurso lo exige. Con `censo.editar`.
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { mensajeDeError } from '@/api/errores'
-import type { CalidadResidencia, Residencia } from '@/api/tipos'
+import type { CalidadResidencia, Persona, Residencia } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { fecha } from '@/formato/fechas'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
@@ -15,66 +15,88 @@ import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudSelector from '@/hud/componentes/HudSelector.vue'
 import HudTabla from '@/hud/componentes/HudTabla.vue'
-import SelectorBien from '@/hud/componentes/SelectorBien.vue'
-import { useBienes } from '@/stores/bienes'
 import { useEntidad } from '@/stores/entidad'
 import IMas from '~icons/tabler/plus'
-import { autorizarReservas, registrarResidencia, residencias, terminarResidencia } from '../api'
+import {
+  autorizarReservas,
+  registrarResidencia,
+  residencias,
+  terminarResidencia,
+  titulares,
+} from '../api'
 import { CALIDAD } from '../censo'
+import EditarPersona from './EditarPersona.vue'
 
-const props = defineProps<{ bienId?: string }>()
+const props = defineProps<{ bienId: string }>()
 
 const entidad = useEntidad()
-const bienes = useBienes()
 const id = computed(() => entidad.activa?.entidad_id ?? '')
 const zona = computed(() => entidad.zonaHoraria)
 const editable = computed(() => entidad.tienePermiso('censo.editar'))
+const editaPersonas = computed(
+  () => entidad.tienePermiso('personas.ver') && entidad.tienePermiso('personas.editar'),
+)
+const editandoPersona = ref('')
 
 const estado = ref<'cargando' | 'listo' | 'error'>('cargando')
 const error = ref<string | null>(null)
 const lista = ref<Residencia[]>([])
 const resultado = ref<string | null>(null)
 
-const columnas = computed(() => [
+const columnas = [
   { clave: 'persona', titulo: 'Residente' },
-  ...(props.bienId ? [] : [{ clave: 'bien', titulo: 'Bien' }]),
   { clave: 'calidad', titulo: 'Calidad' },
   { clave: 'acciones', titulo: 'Acciones', alinear: 'fin' as const },
-])
-/** Búsqueda de bienes para el selector (solo la primera página). */
-const buscarBien = async (q: string) => (await bienes.buscar(q)).datos
+]
 const opcionesCalidad = (Object.keys(CALIDAD) as CalidadResidencia[]).map((valor) => ({ valor, etiqueta: CALIDAD[valor] }))
 
 // Registrar
 const registrando = ref(false)
-const bienElegido = ref('')
 const nombre = ref('')
 const documento = ref('')
 const telefono = ref('')
+const correo = ref('')
 const calidad = ref<CalidadResidencia>('tenedor')
 const responsable = ref(false)
 const intentado = ref(false)
 const errorForm = computed(() => {
   if (!intentado.value) return null
-  if (!props.bienId && !bienElegido.value) return 'Elija el bien.'
   if (!nombre.value.trim() || !documento.value.trim()) return 'Escriba el nombre y el documento del residente.'
   return null
 })
-const registrar = useAccion((clave) =>
+/** A un arrendatario lo autoriza el propietario que representa al bien. */
+async function representante(): Promise<string | null> {
+  if (calidad.value !== 'tenedor' || !entidad.tienePermiso('titulares.ver')) return null
+  const vigentes = (await titulares(id.value, props.bienId)).filter(
+    (t) => !t.titularidad.vigente_hasta,
+  )
+  return (
+    (vigentes.find((t) => t.titularidad.es_representante) ?? vigentes[0])?.titularidad.persona_id ??
+    null
+  )
+}
+
+const registrar = useAccion(async (clave) =>
   registrarResidencia(
     id.value,
     {
-      bien_privado_id: props.bienId ?? bienElegido.value,
+      bien_privado_id: props.bienId,
+      autorizado_por: await representante(),
       calidad: calidad.value,
       es_responsable: responsable.value,
-      persona: { nombre: nombre.value.trim(), documento: documento.value.trim(), telefono: telefono.value.trim() || null },
+      persona: {
+        nombre: nombre.value.trim(),
+        documento: documento.value.trim(),
+        telefono: telefono.value.trim() || null,
+        correo: correo.value.trim() || null,
+      },
     },
     clave,
   ),
 )
 
 function abrirRegistro() {
-  bienElegido.value = nombre.value = documento.value = telefono.value = ''
+  nombre.value = documento.value = telefono.value = correo.value = ''
   calidad.value = 'tenedor'
   responsable.value = false
   intentado.value = false
@@ -112,6 +134,24 @@ async function confirmarTerminar() {
   resultado.value = `${r.persona.nombre} ya no figura como residente.`
 }
 
+function personaGuardada(p: Persona) {
+  lista.value = lista.value.map((r) =>
+    r.persona.id === p.id
+      ? {
+          ...r,
+          persona: {
+            ...r.persona,
+            nombre: p.nombre,
+            documento: p.documento,
+            telefono: p.telefono,
+            correo: p.correo,
+          },
+        }
+      : r,
+  )
+  resultado.value = 'Datos actualizados.'
+}
+
 async function alternarAutorizacion(r: Residencia) {
   elegida.value = r
   const si = !r.autorizado_por
@@ -119,10 +159,6 @@ async function alternarAutorizacion(r: Residencia) {
   lista.value = lista.value.map((x) => (x.id === r.id ? { ...x, autorizado_por: si ? 'administracion' : null } : x))
   resultado.value = si ? `${r.persona.nombre} ya puede reservar zonas comunes.` : `Se retiró la autorización de reservas de ${r.persona.nombre}.`
 }
-
-watch(lista, (l) => {
-  if (!props.bienId) bienes.resolver(l.map((r) => r.bien_privado_id))
-})
 
 async function cargar() {
   estado.value = 'cargando'
@@ -193,9 +229,6 @@ onMounted(cargar)
           <small>Desde {{ fecha(fila.vigente_desde, zona) }}{{ fila.es_responsable ? ' · responsable' : '' }}</small>
         </span>
       </template>
-      <template #celda-bien="{ fila }">
-        {{ bienes.codigo(fila.bien_privado_id) }}
-      </template>
       <template #celda-calidad="{ fila }">
         <span class="celda">
           {{ CALIDAD[fila.calidad] }}
@@ -208,6 +241,13 @@ onMounted(cargar)
         </span>
       </template>
       <template #celda-acciones="{ fila }">
+        <HudBoton
+          v-if="editaPersonas"
+          variante="fantasma"
+          @click="editandoPersona = fila.persona.id"
+        >
+          Editar datos<span class="solo-lector"> de {{ fila.persona.nombre }}</span>
+        </HudBoton>
         <template v-if="editable">
           <HudBoton
             v-if="fila.calidad === 'tenedor'"
@@ -227,17 +267,16 @@ onMounted(cargar)
       </template>
     </HudTabla>
 
+    <EditarPersona
+      v-model:persona="editandoPersona"
+      @guardada="personaGuardada"
+    />
+
     <HudDialogo
       v-model:abierto="registrando"
       titulo="Registrar residente"
     >
       <div class="campos">
-        <SelectorBien
-          v-if="!bienId"
-          v-model="bienElegido"
-          :buscar="buscarBien"
-          :codigo-elegido="bienElegido ? bienes.codigo(bienElegido) : null"
-        />
         <form
           id="formulario-residente"
           class="campos"
@@ -258,6 +297,11 @@ onMounted(cargar)
             v-model="telefono"
             etiqueta="Teléfono (opcional)"
             tipo="tel"
+          />
+          <HudCampo
+            v-model="correo"
+            etiqueta="Correo (opcional)"
+            tipo="email"
           />
           <HudSelector
             v-model="calidad"
@@ -302,7 +346,8 @@ onMounted(cargar)
       titulo="Terminar la residencia"
     >
       <p>
-        {{ elegida?.persona.nombre }} dejará de figurar como residente desde hoy y perderá el rol de residente.
+        {{ elegida?.persona.nombre }} dejará de figurar como residente desde hoy y perderá el rol de residente. Si no le queda
+        otro vínculo en la copropiedad, se revocan sus credenciales de acceso.
       </p>
       <p
         v-if="terminar.error.value"

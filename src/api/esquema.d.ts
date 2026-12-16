@@ -11093,6 +11093,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/copropiedades/{copropiedad_id}/titulares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Titulares vigentes de **todos** los bienes privados, con nombre, teléfono y correo, para
+         *     identificarlos y buscarlos por su propietario. El representante de cada bien va primero.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Titulares vigentes */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContactoTitularRespuesta"][];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `titulares.ver` (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/copropiedades/{copropiedad_id}/bienes-privados/{bien_privado_id}/titulares": {
         parameters: {
             query?: never;
@@ -33478,6 +33547,703 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/copropiedades/{copropiedad_id}/importaciones/censo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sube y valida una planilla del censo (CSV o XLSX): **una fila por persona y bien privado**
+         *     que ya existe, con `propietario` y `residente` en `si`/`no`, la `calidad` de quien reside y
+         *     una sola persona `principal` por bien. No aplica nada: devuelve la vista previa.
+         * @description El bien se ubica por el `codigo` registrado (sin distinguir mayúsculas; si la fila trae
+         *     además `agrupacion` o `numero`, deben ser los de ese bien) o, sin código, por la agrupación
+         *     y el número registrados. Nunca se calcula un código.
+         *
+         *     La carga solo agrega: no cambia propietarios registrados (se transfiere desde el bien) ni
+         *     reemplaza a la persona principal. Todavía no se puede revertir.
+         */
+        post: {
+            parameters: {
+                query: {
+                    /** @example bienes_privados.xlsx */
+                    nombre: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Contenido del CSV o XLSX */
+            requestBody: {
+                content: {
+                    "application/octet-stream": number[];
+                };
+            };
+            responses: {
+                /** @description Importación registrada (revise `estado` y `errores`) */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VistaPreviaCensoRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `importaciones.ejecutar` (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description No es CSV/XLSX o no se puede leer (`validacion`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/importaciones/mascotas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sube y valida una planilla de mascotas (CSV o XLSX): **una fila por mascota**. El bien se ubica igual
+         *     que en el censo. No aplica nada: devuelve la vista previa. La carga solo agrega.
+         */
+        post: {
+            parameters: {
+                query: {
+                    /** @example bienes_privados.xlsx */
+                    nombre: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Contenido del CSV o XLSX */
+            requestBody: {
+                content: {
+                    "application/octet-stream": number[];
+                };
+            };
+            responses: {
+                /** @description Importación registrada (revise `estado` y `errores`) */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VistaPreviaMascotasRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `importaciones.ejecutar` (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description No es CSV/XLSX o no se puede leer (`validacion`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/importaciones/vehiculos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sube y valida una planilla de vehículos (CSV o XLSX): **una fila por vehículo**. El bien se ubica igual
+         *     que en el censo. No aplica nada: devuelve la vista previa. La carga solo agrega.
+         */
+        post: {
+            parameters: {
+                query: {
+                    /** @example bienes_privados.xlsx */
+                    nombre: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Contenido del CSV o XLSX */
+            requestBody: {
+                content: {
+                    "application/octet-stream": number[];
+                };
+            };
+            responses: {
+                /** @description Importación registrada (revise `estado` y `errores`) */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VistaPreviaVehiculosRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `importaciones.ejecutar` (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description No es CSV/XLSX o no se puede leer (`validacion`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/importaciones/censo/plantilla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plantilla XLSX del censo: la hoja para llenar, con el código en una lista desplegable, la
+         *     hoja «Códigos» con los bienes privados de la copropiedad y la de instrucciones.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Plantilla XLSX */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": number[];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `importaciones.ejecutar` (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/importaciones/censo/{importacion_id}/confirmar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aplica una importación del censo validada, en una sola transacción. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                    /** @description Importación */
+                    importacion_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Aplicada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImportacionRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `importaciones.ejecutar` (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description No existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Ya aplicada, con errores o los datos cambiaron (`conflicto`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/importaciones/mascotas/plantilla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plantilla XLSX de mascotas, con la hoja de códigos de los bienes privados. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Plantilla XLSX */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": number[];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `importaciones.ejecutar` (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/importaciones/mascotas/{importacion_id}/confirmar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aplica una importación de mascotas validada, en una sola transacción. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                    /** @description Importación */
+                    importacion_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Aplicada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImportacionRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `importaciones.ejecutar` (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description No existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Ya aplicada, con errores o los datos cambiaron (`conflicto`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/importaciones/vehiculos/plantilla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plantilla XLSX de vehículos, con la hoja de códigos de los bienes privados. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Plantilla XLSX */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": number[];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `importaciones.ejecutar` (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/importaciones/vehiculos/{importacion_id}/confirmar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aplica una importación de vehículos validada, en una sola transacción. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                    /** @description Importación */
+                    importacion_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Aplicada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImportacionRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `importaciones.ejecutar` (`sin_permiso`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description No existe */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Ya aplicada, con errores o los datos cambiaron (`conflicto`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/copropiedades/{copropiedad_id}/importaciones/bienes-privados/plantilla": {
         parameters: {
             query?: never;
@@ -50068,7 +50834,7 @@ export interface components {
             /** Format: uuid */
             agrupacion_id?: string | null;
             numero?: string | null;
-            /** @description Código propio; si no viene y cambian número o agrupación, se recalcula. */
+            /** @description Código nuevo; si no viene se conserva el actual (nunca se vuelve a calcular). */
             codigo?: string | null;
             /** Format: int32 */
             piso?: number | null;
@@ -51266,6 +52032,18 @@ export interface components {
             persona_id: string;
             nombre: string;
             telefono: string;
+        };
+        /** @description Titular vigente de un bien con sus datos de contacto. */
+        ContactoTitularRespuesta: {
+            /** Format: uuid */
+            bien_privado_id: string;
+            /** Format: uuid */
+            persona_id: string;
+            nombre: string;
+            telefono?: string | null;
+            correo?: string | null;
+            /** @description Representa al bien ante la copropiedad. */
+            es_representante: boolean;
         };
         /** @description Contenido nuevo de una plantilla en borrador. */
         ContenidoPlantillaPeticion: {
@@ -53715,6 +54493,19 @@ export interface components {
             tramos: components["schemas"]["TramoRespuesta"][];
             total: string;
         };
+        /** @description Fila de la vista previa del censo (sin datos personales). */
+        FilaCensoRespuesta: {
+            /** Format: int32 */
+            fila: number;
+            /** @example T3-506 */
+            codigo: string;
+            propietario: boolean;
+            calidad?: components["schemas"]["CalidadResidencia"] | null;
+            /** @description Persona principal (encargada) del bien. */
+            principal: boolean;
+            /** @description La fila agrega un propietario o un residente; si no, ya estaba registrado. */
+            agrega: boolean;
+        };
         /** @description Fila de un certificado de retenciones. */
         FilaCertificadoRespuesta: {
             impuesto: components["schemas"]["ImpuestoRetencion"];
@@ -53741,6 +54532,21 @@ export interface components {
             fila: number;
             codigo: string;
             tipo_contrato: components["schemas"]["TipoContratoLaboral"];
+        };
+        /** @description Fila de la vista previa de mascotas. */
+        FilaMascotaImportadaRespuesta: {
+            /** Format: int32 */
+            fila: number;
+            /**
+             * @description Código del bien privado al que va.
+             * @example T3-506
+             */
+            codigo: string;
+            especie: components["schemas"]["EspecieMascota"];
+            /** @description Nombre de la mascota. */
+            nombre: string;
+            /** @description `false` si ya estaba registrado. */
+            agrega: boolean;
         };
         /** @description Fila válida de la vista previa. */
         FilaNovedadPreviaRespuesta: {
@@ -53797,6 +54603,19 @@ export interface components {
             fila: number;
             /** @example contador */
             rol: string;
+        };
+        /** @description Fila de la vista previa de vehículos. */
+        FilaVehiculoImportadoRespuesta: {
+            /** Format: int32 */
+            fila: number;
+            /**
+             * @description Código del bien privado al que va.
+             * @example T3-506
+             */
+            codigo: string;
+            tipo: components["schemas"]["TipoVehiculo"];
+            /** @description `false` si ya estaba registrado. */
+            agrega: boolean;
         };
         /** @description Fila de la vista previa (sin datos personales). */
         FilaVistaPreviaRespuesta: {
@@ -59109,6 +59928,21 @@ export interface components {
              * @description Importación de novedades de nómina: novedades de la planilla.
              */
             novedades: number;
+            /**
+             * Format: int32
+             * @description Importación del censo: residencias nuevas.
+             */
+            residentes: number;
+            /**
+             * Format: int32
+             * @description Importación de mascotas: mascotas nuevas.
+             */
+            mascotas: number;
+            /**
+             * Format: int32
+             * @description Importación de vehículos: vehículos nuevos.
+             */
+            vehiculos: number;
         };
         /** @description Retenciones de un impuesto, concepto y tarifa. */
         ResumenRetencionRespuesta: {
@@ -60713,6 +61547,11 @@ export interface components {
             /** @description Advertencias que no impiden liquidar. */
             avisos: string[];
         };
+        /** @description Importación del censo con su vista previa. */
+        VistaPreviaCensoRespuesta: {
+            importacion: components["schemas"]["ImportacionRespuesta"];
+            filas: components["schemas"]["FilaCensoRespuesta"][];
+        };
         /** @description Importación de empleados con su vista previa. */
         VistaPreviaEmpleadosRespuesta: {
             importacion: components["schemas"]["ImportacionRespuesta"];
@@ -60722,6 +61561,11 @@ export interface components {
         VistaPreviaExtractoRespuesta: {
             movimientos: components["schemas"]["MovimientoLeidoRespuesta"][];
             errores: components["schemas"]["ErrorLecturaRespuesta"][];
+        };
+        /** @description Importación de mascotas con su vista previa. */
+        VistaPreviaMascotasRespuesta: {
+            importacion: components["schemas"]["ImportacionRespuesta"];
+            filas: components["schemas"]["FilaMascotaImportadaRespuesta"][];
         };
         /** @description Importación de novedades con su vista previa. */
         VistaPreviaNovedadesRespuesta: {
@@ -60737,6 +61581,11 @@ export interface components {
         VistaPreviaUsuariosRespuesta: {
             importacion: components["schemas"]["ImportacionRespuesta"];
             filas: components["schemas"]["FilaUsuarioPreviaRespuesta"][];
+        };
+        /** @description Importación de vehículos con su vista previa. */
+        VistaPreviaVehiculosRespuesta: {
+            importacion: components["schemas"]["ImportacionRespuesta"];
+            filas: components["schemas"]["FilaVehiculoImportadoRespuesta"][];
         };
         /** @description Una fila del detalle nominal (bien → opción). */
         VotoActa: {

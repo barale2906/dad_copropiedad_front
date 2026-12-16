@@ -493,7 +493,7 @@ function importacionDe(errores: { fila: number; columna?: string | null; mensaje
     total_filas: total,
     filas_validas: total - new Set(errores.map((e) => e.fila)).size,
     errores,
-    resumen: { bienes_privados: 0, agrupaciones_nuevas: 0, titulares: 0, personas_nuevas: empleados, coeficientes: 0, usuarios: 0, cuentas_nuevas: 0, empleados, novedades },
+    resumen: { bienes_privados: 0, agrupaciones_nuevas: 0, titulares: 0, personas_nuevas: empleados, coeficientes: 0, usuarios: 0, cuentas_nuevas: 0, empleados, novedades, residentes: 0, mascotas: 0, vehiculos: 0 },
     creada_en: ahora(),
   }
 }

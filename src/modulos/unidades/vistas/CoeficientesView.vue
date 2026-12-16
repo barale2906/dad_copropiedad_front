@@ -175,6 +175,13 @@ onMounted(cargar)
         >
           <IVolver aria-hidden="true" /> Todos los cuadros
         </RouterLink>
+        <RouterLink
+          v-else
+          :to="{ name: 'modulo', params: { ...$route.params, accion: 'bienes', id: '' } }"
+          class="volver"
+        >
+          <IVolver aria-hidden="true" /> Bienes privados
+        </RouterLink>
         <h1 id="titulo-coeficientes">
           Coeficientes
         </h1>

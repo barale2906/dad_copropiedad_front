@@ -10,6 +10,7 @@ import type {
   CambiosMascota,
   CambiosPersona,
   CampanaCenso,
+  ContactoTitular,
   Cuadro,
   DetalleCuadro,
   EstadoCambioCenso,
@@ -35,6 +36,9 @@ import type {
   Titular,
   Vehiculo,
   VistaPreviaBienes,
+  VistaPreviaCenso,
+  VistaPreviaMascotas,
+  VistaPreviaVehiculos,
 } from '@/api/tipos'
 
 const ph = (id: string) => ({ path: { copropiedad_id: id } })
@@ -130,6 +134,11 @@ export async function terminarUsoExclusivo(id: string, bienId: string, usoId: st
 }
 
 // Titulares ---------------------------------------------------------------------------------
+
+/** Titulares vigentes de todos los bienes con su contacto; el representante de cada bien va primero. */
+export function contactosTitulares(id: string): Promise<ContactoTitular[]> {
+  return exigir(api().GET('/api/v1/copropiedades/{copropiedad_id}/titulares', { params: ph(id) }))
+}
 
 /** Historial de titulares del bien (vigentes primero), con nombre y contacto. */
 export function titulares(id: string, bienId: string): Promise<Titular[]> {
@@ -433,5 +442,128 @@ export function revertirImportacion(id: string, importacionId: string, motivo: s
       body: { motivo },
       headers: idempotencia(clave),
     }),
+  )
+}
+
+// Importación del censo ----------------------------------------------------------------------
+
+export function descargarPlantillaCenso(id: string) {
+  return descargar(
+    api().GET('/api/v1/copropiedades/{copropiedad_id}/importaciones/censo/plantilla', {
+      params: ph(id),
+      parseAs: 'blob',
+    }),
+    'censo.xlsx',
+  )
+}
+
+/** Sube la planilla del censo y devuelve la vista previa; no aplica nada. */
+export function importarCenso(id: string, archivo: File): Promise<VistaPreviaCenso> {
+  return exigir(
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/importaciones/censo', {
+      params: { ...ph(id), query: { nombre: archivo.name } },
+      body: [],
+      bodySerializer: () => archivo,
+      headers: { 'Content-Type': 'application/octet-stream' },
+    }),
+  )
+}
+
+/** Aplica el censo validado (todo o nada): propietarios, residentes y persona principal. */
+export function confirmarImportacionCenso(
+  id: string,
+  importacionId: string,
+  clave: string,
+): Promise<Importacion> {
+  return exigir(
+    api().POST(
+      '/api/v1/copropiedades/{copropiedad_id}/importaciones/censo/{importacion_id}/confirmar',
+      {
+        params: { path: { copropiedad_id: id, importacion_id: importacionId } },
+        headers: idempotencia(clave),
+      },
+    ),
+  )
+}
+
+// Importación de mascotas -----------------------------------------------------------------
+
+export function descargarPlantillaMascotas(id: string) {
+  return descargar(
+    api().GET('/api/v1/copropiedades/{copropiedad_id}/importaciones/mascotas/plantilla', {
+      params: ph(id),
+      parseAs: 'blob',
+    }),
+    'mascotas.xlsx',
+  )
+}
+
+/** Sube la planilla de mascotas y devuelve la vista previa; no aplica nada. */
+export function importarMascotas(id: string, archivo: File): Promise<VistaPreviaMascotas> {
+  return exigir(
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/importaciones/mascotas', {
+      params: { ...ph(id), query: { nombre: archivo.name } },
+      body: [],
+      bodySerializer: () => archivo,
+      headers: { 'Content-Type': 'application/octet-stream' },
+    }),
+  )
+}
+
+/** Aplica la carga de mascotas validada (todo o nada). */
+export function confirmarImportacionMascotas(
+  id: string,
+  importacionId: string,
+  clave: string,
+): Promise<Importacion> {
+  return exigir(
+    api().POST(
+      '/api/v1/copropiedades/{copropiedad_id}/importaciones/mascotas/{importacion_id}/confirmar',
+      {
+        params: { path: { copropiedad_id: id, importacion_id: importacionId } },
+        headers: idempotencia(clave),
+      },
+    ),
+  )
+}
+
+// Importación de vehículos -----------------------------------------------------------------
+
+export function descargarPlantillaVehiculos(id: string) {
+  return descargar(
+    api().GET('/api/v1/copropiedades/{copropiedad_id}/importaciones/vehiculos/plantilla', {
+      params: ph(id),
+      parseAs: 'blob',
+    }),
+    'vehiculos.xlsx',
+  )
+}
+
+/** Sube la planilla de vehículos y devuelve la vista previa; no aplica nada. */
+export function importarVehiculos(id: string, archivo: File): Promise<VistaPreviaVehiculos> {
+  return exigir(
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/importaciones/vehiculos', {
+      params: { ...ph(id), query: { nombre: archivo.name } },
+      body: [],
+      bodySerializer: () => archivo,
+      headers: { 'Content-Type': 'application/octet-stream' },
+    }),
+  )
+}
+
+/** Aplica la carga de vehículos validada (todo o nada). */
+export function confirmarImportacionVehiculos(
+  id: string,
+  importacionId: string,
+  clave: string,
+): Promise<Importacion> {
+  return exigir(
+    api().POST(
+      '/api/v1/copropiedades/{copropiedad_id}/importaciones/vehiculos/{importacion_id}/confirmar',
+      {
+        params: { path: { copropiedad_id: id, importacion_id: importacionId } },
+        headers: idempotencia(clave),
+      },
+    ),
   )
 }

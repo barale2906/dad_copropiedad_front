@@ -99,7 +99,7 @@ test.describe('unidades y residentes', () => {
 
   test('transfiere un bien desde su ficha y valida los porcentajes', async ({ page }) => {
     await abrir(page, 'bienes')
-    await page.getByRole('link', { name: /^T1-201/ }).click()
+    await page.getByRole('link', { name: /^Código T1-201/ }).click()
     await expect(page.getByRole('heading', { name: 'T1-201' })).toBeVisible()
     await page.getByRole('link', { name: 'Titulares' }).click()
     await page.getByRole('button', { name: 'Registrar transferencia' }).click()
@@ -115,13 +115,39 @@ test.describe('unidades y residentes', () => {
     await expect(page.getByRole('list', { name: 'Titulares vigentes de T1-201' })).toContainText('Carmen Ruiz')
   })
 
+  test('busca un bien por su propietario y edita sus datos desde el detalle', async ({ page }) => {
+    await abrir(page, 'bienes')
+    await page.getByLabel(/Buscar por código, propietario/).fill('titular.t1-103@')
+    await page.getByRole('link', { name: /^Código T1-103/ }).click()
+    await expect(page.getByText('Apartamento · Torre 1')).toBeVisible()
+    await page.getByRole('link', { name: 'Titulares' }).click()
+    await page.getByRole('button', { name: 'Editar datos de Titular T1-103' }).click()
+    const dialogo = page.getByRole('dialog', { name: 'Datos de la persona' })
+    await dialogo.getByLabel('Teléfono', { exact: true }).fill('3205550000')
+    await dialogo.getByRole('button', { name: 'Guardar' }).click()
+    await expect(page.getByRole('list', { name: 'Titulares vigentes de T1-103' })).toContainText('3205550000')
+  })
+
+  test('importa el censo de un bien que ya existe', async ({ page }) => {
+    await abrir(page, 'importar')
+    await page.getByRole('link', { name: 'Censo', exact: true }).click()
+    await page.getByLabel('Planilla del censo (CSV o XLSX)').setInputFiles({
+      name: 'censo.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('codigo;nombre;documento;propietario;residente;calidad;principal\nT1-104;Eva Ruiz;333;no;si;familiar;si\n'),
+    })
+    await page.getByRole('button', { name: 'Ver vista previa' }).click()
+    await expect(page.getByRole('table', { name: 'Censo que se registrará' })).toContainText('T1-104')
+    await page.getByRole('button', { name: 'Registrar el censo' }).click()
+    await expect(page.getByText(/se registraron 0 propietarios y 1 residentes/)).toBeVisible()
+  })
+
   test('una placa repetida se avisa en el campo', async ({ page }) => {
-    await abrir(page, 'censo')
+    await abrir(page, 'bienes')
+    await page.getByRole('link', { name: /^Código T1-102/ }).click()
     await page.getByRole('link', { name: 'Vehículos' }).click()
     await page.getByRole('button', { name: 'Registrar vehículo' }).click()
     const dialogo = page.getByRole('dialog', { name: 'Registrar vehículo' })
-    await dialogo.getByLabel(/Buscar bien/).fill('T1-102')
-    await dialogo.getByRole('button', { name: 'T1-102' }).click()
     await dialogo.getByLabel('Placa').fill('abc-123')
     await dialogo.getByRole('button', { name: 'Registrar' }).click()
     await expect(dialogo.getByText('La placa ABC123 ya está registrada')).toBeVisible()

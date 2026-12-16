@@ -115,7 +115,7 @@ test.describe('maqueta del conjunto (PH)', () => {
     await page.getByRole('button', { name: /Lista/ }).click()
     await expect(page.getByRole('heading', { name: '¿Qué necesita hacer?' })).toBeVisible()
     await page.getByPlaceholder(/Buscar/).fill('censo')
-    await expect(page.getByRole('link', { name: 'Censo', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Importar planillas', exact: true })).toBeVisible()
     await page.reload()
     await expect(page.getByRole('heading', { name: '¿Qué necesita hacer?' })).toBeVisible()
   })

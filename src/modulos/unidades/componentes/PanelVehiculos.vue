@@ -1,6 +1,6 @@
 <script setup lang="ts">
-/** Vehículos (de un bien o de toda la PH): buscar por placa, registrar y retirar (`censo.editar`). */
-import { computed, onMounted, ref, watch } from 'vue'
+/** Vehículos de un bien: registrar y retirar (`censo.editar`). */
+import { computed, onMounted, ref } from 'vue'
 import { ErrorApi, mensajeDeError } from '@/api/errores'
 import type { TipoVehiculo, Vehiculo } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
@@ -10,53 +10,40 @@ import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudSelector from '@/hud/componentes/HudSelector.vue'
 import HudTabla from '@/hud/componentes/HudTabla.vue'
-import SelectorBien from '@/hud/componentes/SelectorBien.vue'
-import { useBienes } from '@/stores/bienes'
 import { useEntidad } from '@/stores/entidad'
 import IMas from '~icons/tabler/plus'
 import { registrarVehiculo, retirarVehiculo, vehiculos } from '../api'
 import { normalizarPlaca, TIPO_VEHICULO } from '../censo'
 
-const props = defineProps<{ bienId?: string }>()
+const props = defineProps<{ bienId: string }>()
 
 const entidad = useEntidad()
-const bienes = useBienes()
 const id = computed(() => entidad.activa?.entidad_id ?? '')
 const editable = computed(() => entidad.tienePermiso('censo.editar'))
 
 const estado = ref<'cargando' | 'listo' | 'error'>('cargando')
 const error = ref<string | null>(null)
 const lista = ref<Vehiculo[]>([])
-const placaBuscada = ref('')
 const resultado = ref<string | null>(null)
 
-const visibles = computed(() => {
-  const p = normalizarPlaca(placaBuscada.value)
-  return p ? lista.value.filter((v) => (v.placa ?? '').includes(p)) : lista.value
-})
-const columnas = computed(() => [
+const columnas = [
   { clave: 'placa', titulo: 'Vehículo' },
-  ...(props.bienId ? [] : [{ clave: 'bien', titulo: 'Bien' }]),
   { clave: 'acciones', titulo: 'Acciones', alinear: 'fin' as const },
-])
+]
 const opcionesTipo = (Object.keys(TIPO_VEHICULO) as TipoVehiculo[]).map((valor) => ({ valor, etiqueta: TIPO_VEHICULO[valor] }))
-const buscarBien = async (q: string) => (await bienes.buscar(q)).datos
 
 // Registrar
 const registrando = ref(false)
-const bienElegido = ref('')
 const tipo = ref<TipoVehiculo>('carro')
 const placa = ref('')
 const marca = ref('')
 const color = ref('')
-const intentado = ref(false)
 const errorPlaca = ref<string | null>(null)
-const errorForm = computed(() => (intentado.value && !props.bienId && !bienElegido.value ? 'Elija el bien.' : null))
 const registrar = useAccion((clave) =>
   registrarVehiculo(
     id.value,
     {
-      bien_privado_id: props.bienId ?? bienElegido.value,
+      bien_privado_id: props.bienId,
       tipo: tipo.value,
       placa: placa.value ? normalizarPlaca(placa.value) : null,
       marca: marca.value.trim() || null,
@@ -67,18 +54,16 @@ const registrar = useAccion((clave) =>
 )
 
 function abrirRegistro() {
-  bienElegido.value = placa.value = marca.value = color.value = ''
+  placa.value = marca.value = color.value = ''
   tipo.value = 'carro'
-  intentado.value = false
   errorPlaca.value = null
   registrar.reiniciar()
   registrando.value = true
 }
 
 async function enviar() {
-  intentado.value = true
   errorPlaca.value = tipo.value !== 'bicicleta' && !placa.value.trim() ? 'Escriba la placa.' : null
-  if (errorForm.value || errorPlaca.value) return
+  if (errorPlaca.value) return
   const r = await registrar.ejecutar()
   if (!r.ok) {
     // Placa repetida: el mensaje va en el campo.
@@ -109,10 +94,6 @@ async function confirmarRetiro() {
   resultado.value = `Vehículo ${v.placa ?? ''} retirado: su placa queda libre.`
 }
 
-watch(lista, (l) => {
-  if (!props.bienId) bienes.resolver(l.map((v) => v.bien_privado_id))
-})
-
 async function cargar() {
   estado.value = 'cargando'
   try {
@@ -130,13 +111,6 @@ onMounted(cargar)
 <template>
   <div class="panel-censo">
     <div class="barra">
-      <HudCampo
-        v-if="!bienId"
-        v-model="placaBuscada"
-        etiqueta="Buscar placa"
-        tipo="search"
-        autocompletar="off"
-      />
       <HudBoton
         v-if="editable"
         variante="secundario"
@@ -163,13 +137,13 @@ onMounted(cargar)
       @reintentar="cargar"
     />
     <HudEstado
-      v-else-if="visibles.length === 0"
+      v-else-if="lista.length === 0"
       estado="vacio"
-      :mensaje="placaBuscada ? 'Ningún vehículo con esa placa.' : 'No hay vehículos registrados.'"
+      mensaje="No hay vehículos registrados."
     />
     <HudTabla
       v-else
-      :filas="visibles"
+      :filas="lista"
       :columnas="columnas"
       clave="id"
       titulo="Vehículos"
@@ -179,9 +153,6 @@ onMounted(cargar)
           <strong>{{ fila.placa ?? 'Sin placa' }}</strong>
           <small>{{ TIPO_VEHICULO[fila.tipo] }}{{ fila.marca ? ` · ${fila.marca}` : '' }}{{ fila.color ? ` · ${fila.color}` : '' }}</small>
         </span>
-      </template>
-      <template #celda-bien="{ fila }">
-        {{ bienes.codigo(fila.bien_privado_id) }}
       </template>
       <template #celda-acciones="{ fila }">
         <HudBoton
@@ -199,13 +170,6 @@ onMounted(cargar)
       titulo="Registrar vehículo"
     >
       <div class="campos">
-        <SelectorBien
-          v-if="!bienId"
-          v-model="bienElegido"
-          :buscar="buscarBien"
-          :codigo-elegido="bienElegido ? bienes.codigo(bienElegido) : null"
-          :error="errorForm"
-        />
         <form
           id="formulario-vehiculo"
           class="campos"
@@ -262,7 +226,7 @@ onMounted(cargar)
       v-model:abierto="retirando"
       titulo="Retirar el vehículo"
     >
-      <p>El vehículo {{ elegido?.placa }} dejará de figurar en el censo y su placa quedará libre.</p>
+      <p>El vehículo {{ elegido?.placa }} dejará de figurar en el censo y su placa quedará libre. Sus credenciales de acceso se revocan.</p>
       <p
         v-if="retirar.error.value"
         class="error"

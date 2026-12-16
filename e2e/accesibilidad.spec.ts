@@ -252,11 +252,12 @@ async function revisarUnidades(page: Page, pantallas: [string, string][]) {
   return base
 }
 
-test('unidades: bienes, propietarios y coeficientes', async ({ page }) => {
+test('unidades: bienes, detalle y coeficientes', async ({ page }) => {
   const base = await revisarUnidades(page, [
     ['bienes', 'Bienes privados'],
     ['bienes/01930000-0000-7000-8000-000000007001', 'Bienes privados'],
-    ['titulares?bien=01930000-0000-7000-8000-000000007001', 'Propietarios'],
+    ['bienes/01930000-0000-7000-8000-000000007001?vista=titulares', 'Bienes privados'],
+    ['bienes/01930000-0000-7000-8000-000000007001?vista=cambios', 'Bienes privados'],
     ['coeficientes', 'Coeficientes'],
   ])
   await page.goto(`${base}/coeficientes`)
@@ -265,19 +266,18 @@ test('unidades: bienes, propietarios y coeficientes', async ({ page }) => {
   await revisar(page)
 })
 
-test('unidades: censo, cambios y personas', async ({ page }) => {
+test('unidades: cambios del censo', async ({ page }) => {
   await revisarUnidades(page, [
-    ['censo', 'Censo'],
-    ['censo?vista=alertas', 'Censo'],
-    ['censo?vista=campanas', 'Censo'],
-    ['cambios-censo', 'Aprobar cambios del censo'],
-    ['personas', 'Personas'],
+    ['cambios-censo', 'Cambios del censo'],
+    ['cambios-censo?vista=alertas', 'Cambios del censo'],
+    ['cambios-censo?vista=campanas', 'Cambios del censo'],
   ])
 })
 
 test('unidades: importar y libros', async ({ page }) => {
   await revisarUnidades(page, [
-    ['importar', 'Importar planilla'],
+    ['importar', 'Importar planillas'],
+    ['importar?vista=censo', 'Importar planillas'],
     ['libros', 'Libros art. 51'],
   ])
 })

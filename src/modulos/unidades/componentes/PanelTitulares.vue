@@ -20,6 +20,7 @@ import IMas from '~icons/tabler/plus'
 import IBorrar from '~icons/tabler/trash'
 import { designarRepresentante, registrarTitulares, titulares, transferir } from '../api'
 import { sumasPorClase, TIPO_TITULARIDAD, validarTitulares } from '../titulares'
+import EditarPersona from './EditarPersona.vue'
 
 const props = defineProps<{ bienId: string; codigo: string }>()
 
@@ -27,6 +28,10 @@ const entidad = useEntidad()
 const id = computed(() => entidad.activa?.entidad_id ?? '')
 const zona = computed(() => entidad.zonaHoraria)
 const editable = computed(() => entidad.tienePermiso('titulares.editar'))
+const editaPersonas = computed(
+  () => entidad.tienePermiso('personas.ver') && entidad.tienePermiso('personas.editar'),
+)
+const editandoPersona = ref('')
 
 const estado = ref<'cargando' | 'listo' | 'error'>('cargando')
 const error = ref<string | null>(null)
@@ -42,11 +47,12 @@ interface Fila {
   nombre: string
   documento: string
   telefono: string
+  correo: string
   tipo: TipoTitularidad
   porcentaje: string
   es_representante: boolean
 }
-const filaNueva = (): Fila => ({ nombre: '', documento: '', telefono: '', tipo: 'propietario', porcentaje: '100', es_representante: true })
+const filaNueva = (): Fila => ({ nombre: '', documento: '', telefono: '', correo: '', tipo: 'propietario', porcentaje: '100', es_representante: true })
 const abierto = ref(false)
 const filas = ref<Fila[]>([])
 const intentado = ref(false)
@@ -60,7 +66,7 @@ const sumas = computed(() => sumasPorClase(filas.value))
 
 const guardar = useAccion((clave) => {
   const lista = filas.value.map((f) => ({
-    persona: { nombre: f.nombre.trim(), documento: f.documento.trim(), telefono: f.telefono.trim() || null },
+    persona: { nombre: f.nombre.trim(), documento: f.documento.trim(), telefono: f.telefono.trim() || null, correo: f.correo.trim() || null },
     tipo: f.tipo,
     porcentaje: f.porcentaje.trim().replace(',', '.'),
     es_representante: f.es_representante,
@@ -110,6 +116,11 @@ async function guardarRepresentante() {
 }
 
 watch(actual, (a) => (representante.value = a), { immediate: true })
+
+async function personaGuardada() {
+  resultado.value = 'Datos actualizados.'
+  await cargar()
+}
 
 async function cargar() {
   estado.value = 'cargando'
@@ -162,13 +173,20 @@ onMounted(cargar)
         >
           <strong>{{ t.nombre }}</strong>
           <span>{{ TIPO_TITULARIDAD[t.titularidad.tipo] }} · {{ t.titularidad.porcentaje.replace('.', ',') }} %</span>
-          <small>{{ t.documento ?? '' }}{{ t.telefono ? ` · ${t.telefono}` : '' }} · desde {{ fecha(t.titularidad.vigente_desde, zona) }}</small>
+          <small>{{ [t.documento, t.telefono, t.correo].filter(Boolean).join(' · ') }} · desde {{ fecha(t.titularidad.vigente_desde, zona) }}</small>
           <HudInsignia
             v-if="t.titularidad.es_representante"
             tono="info"
           >
             Representante
           </HudInsignia>
+          <HudBoton
+            v-if="editaPersonas"
+            variante="fantasma"
+            @click="editandoPersona = t.titularidad.persona_id"
+          >
+            Editar datos<span class="solo-lector"> de {{ t.nombre }}</span>
+          </HudBoton>
         </li>
       </ul>
 
@@ -215,6 +233,8 @@ onMounted(cargar)
       </details>
     </template>
 
+    <EditarPersona v-model:persona="editandoPersona" @guardada="personaGuardada" />
+
     <HudDialogo
       v-model:abierto="abierto"
       :titulo="esTransferencia ? `Transferencia de ${codigo}` : `Titulares de ${codigo}`"
@@ -229,7 +249,8 @@ onMounted(cargar)
           v-if="esTransferencia"
           class="aviso"
         >
-          Los titulares actuales dejarán de serlo (y perderán el rol de propietario) y quedarán estos.
+          Los titulares actuales dejarán de serlo y quedarán estos. Quien salga pierde el rol de propietario y su residencia
+          como propietario y, si no le queda otro vínculo en la copropiedad, se revocan sus credenciales de acceso.
         </p>
         <fieldset
           v-for="(f, i) in filas"
@@ -251,6 +272,11 @@ onMounted(cargar)
             v-model="f.telefono"
             etiqueta="Teléfono (opcional)"
             tipo="tel"
+          />
+          <HudCampo
+            v-model="f.correo"
+            etiqueta="Correo (opcional)"
+            tipo="email"
           />
           <HudSelector
             v-model="f.tipo"
