@@ -1183,6 +1183,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plataforma/asambleas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asambleas pasadas, en curso y próximas de todos los clientes. Solo lista: gestionarlas
+         *     exige permisos en cada copropiedad.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Fragmento del nombre de la copropiedad. */
+                    q?: string;
+                    /** @description `en_curso`, `proximas` o `pasadas`; sin él, todas. */
+                    grupo?: "en_curso" | "proximas" | "pasadas";
+                    /**
+                     * @description Elementos por página (1–200; 50 si se omite).
+                     * @example 50
+                     */
+                    limite?: number;
+                    /** @description Cursor: el valor `siguiente` de la página anterior. Se omite para la primera página. */
+                    despues?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Asambleas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaginaRespuesta_AsambleaPlataformaRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `plataforma.copropiedades.ver` (`sin_permiso`) o sin segundo factor (`segundo_factor_requerido`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plataforma/entidades/{entidad_id}": {
         parameters: {
             query?: never;
@@ -25864,8 +25933,8 @@ export interface paths {
         put?: never;
         /**
          * Convoca: fija el padrón (cuadro de coeficientes vigente y representantes) y envía la
-         *     convocatoria por WhatsApp y correo con constancia. Ordinarias de primera convocatoria: al
-         *     menos 15 días calendario de antelación (art. 39).
+         *     convocatoria por WhatsApp y correo con constancia. La antelación legal de las ordinarias
+         *     (15 días calendario, art. 39) no bloquea: queda en la auditoría cuántos días hubo.
          */
         post: {
             parameters: {
@@ -25930,7 +25999,97 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Antelación, orden del día o coeficientes (`validacion`) */
+                /** @description Fecha pasada, orden del día o coeficientes (`validacion`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/convocatoria/reenvio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Vuelve a enviar la convocatoria a los representantes del padrón y deja nuevas constancias. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                    /** @description Reunión */
+                    reunion_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConvocarPeticion"];
+                };
+            };
+            responses: {
+                /** @description Reenviada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConvocatoriaRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `asambleas.convocar` (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description No está convocada o ya se instaló (`conflicto`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin canal elegido (`validacion`) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -28435,6 +28594,83 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/planilla-firmas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Planilla de firmas de asistencia (PDF): el padrón de la reunión, con espacio para firmar. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                    /** @description Reunión */
+                    reunion_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description PDF */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": number[];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `asambleas.registrar` (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin convocar o cancelada (`conflicto`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -50312,6 +50548,27 @@ export interface components {
             /** Format: date-time */
             creado_en: string;
         };
+        /** @description Asamblea de un cliente, para seguirla desde el centro de operación. */
+        AsambleaPlataformaRespuesta: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Copropiedad: para gestionar la asamblea se entra a ella.
+             */
+            entidad_id: string;
+            entidad: string;
+            /** @description Zona IANA en que se muestra la fecha. */
+            zona_horaria: string;
+            titulo: string;
+            tipo: components["schemas"]["TipoReunion"];
+            modalidad: components["schemas"]["Modalidad"];
+            convocatoria: components["schemas"]["Convocatoria"];
+            estado: components["schemas"]["EstadoReunion"];
+            acta_estado: components["schemas"]["EstadoActa"];
+            /** Format: date-time */
+            fecha_programada: string;
+        };
         /** @description Asiento validado (previsualización). */
         AsientoRespuesta: {
             total: string;
@@ -57146,6 +57403,35 @@ export interface components {
                 clasificacion: components["schemas"]["ClasificacionArchivo"];
                 /** Format: date-time */
                 creado_en: string;
+            }[];
+            /**
+             * Format: uuid
+             * @description Cursor para pedir la página siguiente (`despues=<siguiente>`); `null` si es la última.
+             */
+            siguiente?: string | null;
+        };
+        /** @description Página de resultados de un listado. */
+        PaginaRespuesta_AsambleaPlataformaRespuesta: {
+            /** @description Elementos de esta página. */
+            datos: {
+                /** Format: uuid */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Copropiedad: para gestionar la asamblea se entra a ella.
+                 */
+                entidad_id: string;
+                entidad: string;
+                /** @description Zona IANA en que se muestra la fecha. */
+                zona_horaria: string;
+                titulo: string;
+                tipo: components["schemas"]["TipoReunion"];
+                modalidad: components["schemas"]["Modalidad"];
+                convocatoria: components["schemas"]["Convocatoria"];
+                estado: components["schemas"]["EstadoReunion"];
+                acta_estado: components["schemas"]["EstadoActa"];
+                /** Format: date-time */
+                fecha_programada: string;
             }[];
             /**
              * Format: uuid

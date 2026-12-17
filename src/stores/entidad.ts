@@ -69,13 +69,15 @@ export const useEntidad = defineStore('entidad', () => {
    */
   async function entrar(entidadId: string): Promise<void> {
     if (activa.value?.entidad_id === entidadId && capacidades.value) return
-    const e = useSesion().entidades.find((x) => x.entidad_id === entidadId)
-    if (!e) throw new Error('La cuenta no tiene acceso a esa entidad')
+    let e = useSesion().entidades.find((x) => x.entidad_id === entidadId)
     const cap = await exigir(
       api().GET('/api/v1/entidades/{entidad_id}/capacidades', {
         params: { path: { entidad_id: entidadId } },
       }),
-    )
+    ).catch(() => {
+      throw new Error('La cuenta no tiene acceso a esa entidad')
+    })
+    e ??= await ajena(entidadId, cap)
     activa.value = e
     capacidades.value = cap
     ficha.value = await cargarFicha(entidadId, cap)
@@ -84,6 +86,20 @@ export const useEntidad = defineStore('entidad', () => {
     } catch {
       /* sin almacenamiento */
     }
+  }
+
+  /**
+   * Entidad sin roles de la cuenta que aun así puede abrir: el superusuario o quien tiene un
+   * acceso de soporte vigente. Se toma de la consola de la plataforma (también tras recargar).
+   */
+  async function ajena(entidadId: string, cap: Capacidades): Promise<EntidadDeLaCuenta> {
+    const c = await exigir(
+      api().GET('/api/v1/plataforma/entidades/{entidad_id}', { params: { path: { entidad_id: entidadId } } }),
+    )
+    const e = { entidad_id: c.id, nombre: c.nombre, nit: c.nit ?? null, tipo: c.tipo, estado: c.estado, roles: [] }
+    if (cap.modo_soporte) useSesion().agregarSoporte(e)
+    else useSesion().agregarEntidad(e)
+    return useSesion().entidades.find((x) => x.entidad_id === entidadId)!
   }
 
   async function cargarFicha(entidadId: string, cap: Capacidades): Promise<FichaEntidad | null> {

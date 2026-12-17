@@ -49,7 +49,7 @@ test.describe('asambleas', () => {
     await page.getByLabel('Buscar en el padrón').fill('T1-401')
     const coincidencias = page.getByRole('list', { name: 'Coincidencias en el padrón' })
     await coincidencias.getByRole('button', { name: /Registrar a Titular T1-401/ }).click()
-    await expect(page.getByRole('status')).toContainText('Titular T1-401 registrado con 1 bien(es)')
+    await expect(page.getByRole('status').filter({ hasText: 'Titular T1-401 registrado con 1 bien(es)' })).toBeVisible()
     const papeleta = page.getByRole('dialog', { name: 'Papeleta de Titular T1-401' })
     await expect(papeleta).toContainText('una sola vez')
     await expect(papeleta.getByRole('link', { name: 'Enviar por WhatsApp' })).toHaveAttribute('href', /papeleta%2F/)
@@ -69,9 +69,9 @@ test.describe('asambleas', () => {
     const asistentes = page.getByRole('list', { name: 'Asistentes' })
     await asistentes.getByRole('button', { name: 'Salida de Titular T1-101' }).click()
     await page.getByRole('dialog', { name: 'Salida de Titular T1-101' }).getByRole('button', { name: 'Registrar salida' }).click()
-    await expect(page.getByRole('status')).toContainText('Salida de Titular T1-101 registrada')
+    await expect(page.getByRole('status').filter({ hasText: 'Salida de Titular T1-101 registrada' })).toBeVisible()
     await asistentes.getByRole('button', { name: 'Reingreso de Titular T1-101' }).click()
-    await expect(page.getByRole('status')).toContainText('volvió a la sala')
+    await expect(page.getByRole('status').filter({ hasText: 'volvió a la sala' })).toBeVisible()
   })
 
   test('sin quórum no se instala; con quórum se conduce el orden del día', async ({ page }) => {
@@ -169,14 +169,27 @@ test.describe('asambleas', () => {
     await expect(page.getByText('$ 2.380,00 COP')).toBeVisible()
   })
 
-  test('las reuniones se listan por estado con sus actas', async ({ page }) => {
-    await abrir(page, 'reuniones')
-    const lista = page.getByRole('list', { name: 'Reuniones' })
-    await expect(lista.getByRole('listitem')).toHaveCount(7)
-    await expect(page.getByRole('list', { name: 'Actas publicadas' })).toContainText('Asamblea ordinaria 2025')
-    await lista.getByRole('link', { name: 'Asamblea extraordinaria: fachada' }).click()
-    await expect(page.getByRole('link', { name: 'Constancias y morosos' })).toBeVisible()
-    await page.getByRole('link', { name: 'Constancias y morosos' }).click()
+  test('cada asamblea del listado se gestiona con los iconos de su estado', async ({ page }) => {
+    await abrir(page, '')
+    await expect(page.getByRole('heading', { name: 'Asambleas', level: 1 })).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Asambleas: en curso' })).toContainText('Asamblea ordinaria de mitad de año')
+    await expect(page.getByRole('list', { name: 'Asambleas: anteriores' })).toContainText('Asamblea ordinaria 2025')
+
+    const gestion = page.getByRole('navigation', { name: 'Gestión de «Asamblea extraordinaria: fachada»' })
+    await expect(gestion.getByRole('link', { name: 'Mesa de registro' })).toHaveCount(0)
+    await gestion.getByRole('link', { name: 'Convocatoria y reenvío' }).click()
     await expect(page.getByRole('list', { name: 'Constancias de envío' })).toContainText('Leído')
+    await page.getByRole('button', { name: 'Reenviar', exact: true }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Reenviada:' })).toBeVisible()
+
+    await page.getByRole('navigation', { name: 'Ruta' }).getByRole('link', { name: 'Asambleas' }).click()
+    const descarga = page.waitForEvent('download')
+    await gestion.getByRole('button', { name: 'Planilla de firmas' }).click()
+    expect((await descarga).suggestedFilename()).toBe('planilla-firmas.pdf')
+
+    await gestion.getByRole('button', { name: 'Iniciar la asamblea' }).click()
+    await expect(page.getByRole('meter', { name: 'Quórum por coeficiente' })).toBeVisible()
+    await page.getByRole('button', { name: 'Registrar el quórum para el acta' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Quórum registrado para el acta' })).toBeVisible()
   })
 })

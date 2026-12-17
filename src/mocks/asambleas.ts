@@ -368,6 +368,9 @@ function bienOcupado(r: ReunionDemo, bienId: string) {
   return r.asistentes.some((a) => a.bienes.some((b) => b.bien_privado_id === bienId))
 }
 
+/** Las reuniones de la demo, para el seguimiento desde el centro de operación. */
+export const reunionesDemo = () => reuniones.map((r) => r.reunion)
+
 export const asambleas: Manejador = async (req, ruta) => {
   const m = req.method
   const b = ruta.match(/^\/copropiedades\/[^/]+\/asambleas(\/.*)?$/)
@@ -385,7 +388,6 @@ export const asambleas: Manejador = async (req, ruta) => {
       return json(r.reunion, 201)
     }
   }
-  if (m === 'GET' && resto === '/actas') return json(reuniones.map((r) => r.reunion).filter((r) => r.acta_estado === 'publicada'))
   if (m === 'POST' && resto === '/rotulos') {
     const d = await cuerpo<{ prefijo: string; cantidad: number }>(req)
     if (!d.prefijo?.trim() || d.cantidad < 1 || d.cantidad > 500) return error(422, 'validacion', 'La cantidad va de 1 a 500.')
@@ -485,15 +487,21 @@ export const asambleas: Manejador = async (req, ruta) => {
     }
     if (reu.estado !== 'borrador') return error(409, 'conflicto_estado', 'La reunión no está en preparación.')
     if (!r.puntos.length) return error(422, 'validacion', 'El orden del día necesita al menos un punto.')
-    if (reu.tipo === 'ordinaria' && Date.parse(reu.fecha_programada) < Date.now() + 15 * DIA - DIA / 2) {
-      return error(422, 'validacion', 'Una asamblea ordinaria se convoca con al menos 15 días calendario de anticipación (art. 39).')
-    }
+    if (Date.parse(reu.fecha_programada) < Date.now() - DIA / 2) return error(422, 'validacion', 'La fecha de la reunión ya pasó.')
     reu.estado = 'convocada'
     reu.convocada_en = ahora()
     r.constancias = bienesDemo().slice(0, 5).map((_, i) => ({ persona_id: titular(i).persona, nombre: titular(i).nombre, canal: 'whatsapp' as const, estado_envio: 'enviado', acuse: 'sent', enviado_en: ahora() }))
     return json({ reunion: reu, bienes_padron: 40, envios_whatsapp: 34, envios_correo: 38, sin_contacto: 2 })
   }
   if (m === 'GET' && sub === '/convocatoria/constancias') return json(r.constancias)
+  if (m === 'POST' && sub === '/convocatoria/reenvio') {
+    if (!['convocada', 'en_registro'].includes(reu.estado)) return error(409, 'conflicto', 'La reunión no está convocada.')
+    return json({ reunion: reu, bienes_padron: 40, envios_whatsapp: 34, envios_correo: 38, sin_contacto: 2 })
+  }
+  if (m === 'GET' && sub === '/planilla-firmas') {
+    if (reu.estado === 'borrador' || reu.estado === 'cancelada') return error(409, 'conflicto', 'Convoque primero la reunión.')
+    return new Response('%PDF-1.4 planilla demo', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="planilla-firmas.pdf"' } })
+  }
   if (m === 'PUT' && sub === '/morosos') {
     if (['instalada', 'suspendida', 'cerrada'].includes(reu.estado)) return error(409, 'conflicto', 'La reunión ya se instaló.')
     const { codigos } = await cuerpo<{ codigos: string[] }>(req)

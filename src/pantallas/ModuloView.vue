@@ -6,7 +6,9 @@
  */
 import { computed, defineAsyncComponent, inject, ref, watch } from 'vue'
 import { type RouteLocationNamedRaw, useRoute } from 'vue-router'
-import { TEXTO_ESTADO } from '@/escena/mapa-modulos'
+import { SECCIONES, TEXTO_ESTADO } from '@/escena/mapa-modulos'
+import { useEntidad } from '@/stores/entidad'
+import { useSesion } from '@/stores/sesion'
 import HudPanel from '@/hud/componentes/HudPanel.vue'
 import IVolver from '~icons/tabler/arrow-left'
 import ICandado from '~icons/tabler/lock'
@@ -23,13 +25,23 @@ const nav = useNavegacion()
 const menuAbierto = ref(false)
 
 const slug = computed(() => String(route.params.seccion ?? ''))
+/** La acción de la ruta o, sin ella, la de entrada de la sección (si la tiene). */
+const accionId = computed(() => String(route.params.accion ?? '') || SECCIONES[slug.value]?.inicio || '')
 const vista = computed(() => nav.vistaSeccion(slug.value))
 /** Estado de la sección y, si hay acción en la ruta, de esa acción para el rol. */
-const estado = computed(() => nav.estadoDeAccion(slug.value, String(route.params.accion ?? '')))
-const accion = computed(() => {
-  const id = String(route.params.accion ?? '')
-  // Las ocultas no se listan, pero su ruta sí abre.
-  return vista.value?.seccion.acciones.find((a) => a.id === id) ?? null
+const estado = computed(() => nav.estadoDeAccion(slug.value, accionId.value))
+// Las ocultas no se listan, pero su ruta sí abre.
+const accion = computed(() => vista.value?.seccion.acciones.find((a) => a.id === accionId.value) ?? null)
+/** La acción de entrada no se repite en las migas: es la sección misma. */
+const enInicio = computed(() => !!accion.value && accion.value.id === vista.value?.seccion.inicio)
+
+/** Vuelta al centro de operación cuando se entró a un cliente desde allí. */
+const sesion = useSesion()
+const entidad = useEntidad()
+const volverAOperacion = computed(() => {
+  const origen = sesion.operacionDesde
+  if (!origen || origen === entidad.activa?.entidad_id) return null
+  return { name: 'modulo', params: { entidadId: origen, seccion: 'plataforma', accion: 'asambleas' } }
 })
 const origen = computed(() => (typeof route.query.origen === 'string' ? route.query.origen : undefined))
 const zonaPre = computed(() => {
@@ -81,6 +93,13 @@ watch(() => route.fullPath, () => (menuAbierto.value = false))
         >
           <IVolver aria-hidden="true" /> Volver a la maqueta
         </RouterLink>
+        <RouterLink
+          v-if="volverAOperacion"
+          :to="volverAOperacion"
+          class="volver"
+        >
+          <IVolver aria-hidden="true" /> Centro de operación
+        </RouterLink>
         <ul>
           <li
             v-for="s in lateral"
@@ -123,6 +142,13 @@ watch(() => route.fullPath, () => (menuAbierto.value = false))
         >
           <IVolver aria-hidden="true" /> Volver a la maqueta
         </RouterLink>
+        <RouterLink
+          v-if="volverAOperacion"
+          :to="volverAOperacion"
+          class="volver solo-movil"
+        >
+          <IVolver aria-hidden="true" /> Centro de operación
+        </RouterLink>
         <nav
           class="migas"
           aria-label="Ruta"
@@ -132,7 +158,7 @@ watch(() => route.fullPath, () => (menuAbierto.value = false))
           </RouterLink>
           <span aria-hidden="true">/</span>
           <RouterLink
-            v-if="vista && accion"
+            v-if="vista && accion && (!enInicio || route.params.id)"
             :to="nav.rutaAccion(slug)"
           >
             {{ vista.seccion.nombre }}
@@ -141,7 +167,7 @@ watch(() => route.fullPath, () => (menuAbierto.value = false))
             v-else
             aria-current="page"
           >{{ vista?.seccion.nombre ?? 'Módulo' }}</span>
-          <template v-if="accion">
+          <template v-if="accion && !enInicio">
             <span aria-hidden="true">/</span>
             <span aria-current="page">{{ accion.etiqueta }}</span>
           </template>

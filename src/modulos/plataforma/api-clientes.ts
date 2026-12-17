@@ -5,6 +5,7 @@
 import { api, exigir, idempotencia, siExiste } from '@/api/cliente'
 import type {
   AccesoSoporte,
+  AsambleaPlataforma,
   AsignacionPlataforma,
   CuentaPlataforma,
   EntidadPlataforma,
@@ -19,6 +20,7 @@ import type {
   UsuarioPlataformaCreado,
 } from '@/api/tipos'
 import type { Pagina } from '@/composables/useListado'
+import type { GrupoDeReunion } from '@/modulos/asambleas/reglas'
 
 const en = (id: string) => ({ path: { entidad_id: id } })
 
@@ -38,6 +40,18 @@ export function listarEntidades(despues: string | undefined, f: FiltrosEntidades
 }
 
 /** Un cliente por su id (la ficha); `null` si no existe. */
+/** Asambleas de todos los clientes (solo lista: gestionarlas es entrar a cada copropiedad). */
+export function listarAsambleas(
+  despues: string | undefined,
+  f: { q?: string; grupo?: GrupoDeReunion | '' } = {},
+): Promise<Pagina<AsambleaPlataforma>> {
+  return exigir(
+    api().GET('/api/v1/plataforma/asambleas', {
+      params: { query: { despues, q: f.q?.trim() || undefined, grupo: f.grupo || undefined } },
+    }),
+  )
+}
+
 export function entidadPlataforma(entidadId: string): Promise<EntidadPlataforma | null> {
   return siExiste(exigir(api().GET('/api/v1/plataforma/entidades/{entidad_id}', { params: en(entidadId) })))
 }

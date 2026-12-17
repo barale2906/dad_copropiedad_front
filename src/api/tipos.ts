@@ -534,6 +534,7 @@ export type EventoPublicidad = S['EventoDto']
 export type CuponPublicidad = S['CuponRespuesta']
 // Consola de la plataforma (plan 15)
 export type EntidadPlataforma = S['EntidadPlataformaRespuesta']
+export type AsambleaPlataforma = S['AsambleaPlataformaRespuesta']
 /** Asignación de un rol de plataforma (vigente o histórica): su `id` es el que se quita. */
 export type AsignacionPlataforma = S['AsignacionPlataformaDetalleRespuesta']
 export type NuevaCopropiedad = S['NuevaCopropiedadPeticion']

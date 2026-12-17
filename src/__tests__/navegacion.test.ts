@@ -59,7 +59,7 @@ describe('useNavegacion', () => {
     expect(nav.estadosZonas.value['centro-operacion']).toBe('sin_acceso')
     cuenta.perfil = { id: 'c', nombre: 'Ana', correo_verificado: true, segundo_factor_activo: false, es_superusuario: false, permisos_plataforma: ['plataforma.copropiedades.ver'] }
     expect(nav.estadosZonas.value['centro-operacion']).toBe('activa')
-    expect(nav.vistaSeccion('plataforma')!.acciones.map((a) => a.id)).toEqual(['clientes'])
+    expect(nav.vistaSeccion('plataforma')!.acciones.map((a) => a.id)).toEqual(['clientes', 'asambleas'])
   })
 
   it('la empresa no tiene centro de operación aunque la cuenta tenga permisos de plataforma', () => {

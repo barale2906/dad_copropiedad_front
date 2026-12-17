@@ -52,10 +52,6 @@ export function listarReuniones(id: string, despues: string | undefined, f: { es
 }
 
 /** Reuniones cerradas con acta publicada. */
-export function actasPublicadas(id: string): Promise<Reunion[]> {
-  return exigir(api().GET('/api/v1/copropiedades/{copropiedad_id}/asambleas/actas', { params: ph(id) }))
-}
-
 export function crearReunion(id: string, datos: NuevaReunion, clave: string): Promise<Reunion> {
   return exigir(api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas', { params: ph(id), body: datos, headers: idempotencia(clave) }))
 }
@@ -247,6 +243,20 @@ export function revisarPoder(id: string, reunion: string, poderId: string, estad
 }
 
 /** Hoja de rótulos Code 128 en PDF para recortar (`PREFIJO-0001`…). */
+/** Planilla de firmas de asistencia en PDF, con el padrón fijado al convocar. */
+export function descargarPlanillaFirmas(id: string, reunion: string) {
+  return descargar(
+    api().GET('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/planilla-firmas', { params: r(id, reunion), parseAs: 'blob' }),
+    'planilla-firmas.pdf',
+  )
+}
+
+export function reenviarConvocatoria(id: string, reunion: string, canales: { whatsapp: boolean; correo: boolean }): Promise<ResultadoConvocatoria> {
+  return exigir(
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/convocatoria/reenvio', { params: r(id, reunion), body: canales }),
+  )
+}
+
 export function imprimirRotulos(id: string, prefijo: string, desde: number, cantidad: number) {
   return descargar(
     api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/rotulos', { params: ph(id), body: { prefijo, desde, cantidad }, parseAs: 'blob' }),

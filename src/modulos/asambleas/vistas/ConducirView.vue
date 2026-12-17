@@ -5,7 +5,7 @@
  * suspender, reanudar y cerrar; segunda convocatoria si no hubo quórum (art. 41); foto del
  * quórum para el acta, avance del orden del día y las votaciones.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { mensajeDeError } from '@/api/errores'
 import type { AccionReunion, DetalleReunion, EstadoPunto, Pregunta, PuntoOrdenDia } from '@/api/tipos'
@@ -110,6 +110,16 @@ async function cargar() {
     errorDetalle.value = mensajeDeError(e)
   }
 }
+
+// El listado enlaza directo al orden del día o a las votaciones: baja cuando ya hay datos.
+watch(
+  () => [estado.value === 'listo', route.hash] as const,
+  async ([listo, hash]) => {
+    if (!listo || !hash) return
+    await nextTick()
+    document.getElementById(hash.slice(1))?.scrollIntoView?.({ behavior: 'smooth' })
+  },
+)
 
 watch(reunionId, () => {
   detalle.value = null
@@ -238,7 +248,10 @@ watch(reunionId, () => {
           </HudBoton>
         </HudPanel>
 
-        <HudPanel etiqueta="Orden del día">
+        <HudPanel
+          id="orden-del-dia"
+          etiqueta="Orden del día"
+        >
           <p
             v-if="vivo.punto_en_curso"
             class="texto-2"
@@ -291,6 +304,7 @@ watch(reunionId, () => {
 
         <HudPanel
           v-if="r.estado !== 'convocada'"
+          id="votaciones"
           etiqueta="Votaciones"
         >
           <PreguntasReunion

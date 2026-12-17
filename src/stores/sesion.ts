@@ -10,6 +10,8 @@ export const useSesion = defineStore('sesion', () => {
   const estado = ref<EstadoSesion>('desconocido')
   const entidades = ref<EntidadDeLaCuenta[]>([])
   const desafio = ref<{ id: string; expira: number } | null>(null)
+  /** Entidad de la plataforma desde la que se entró a gestionar un cliente. */
+  const operacionDesde = ref<string | null>(null)
 
   function entrar(lista: EntidadDeLaCuenta[] | null | undefined): void {
     entidades.value = [...(lista ?? [])].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
@@ -117,11 +119,26 @@ export const useSesion = defineStore('sesion', () => {
     entidades.value = [...entidades.value, { ...e, roles: ['soporte'] }]
   }
 
+  /**
+   * Agrega una entidad que la cuenta puede abrir sin tener roles en ella (el superusuario desde
+   * el centro de operación).
+   */
+  function agregarEntidad(e: EntidadDeLaCuenta): void {
+    if (entidades.value.some((x) => x.entidad_id === e.entidad_id)) return
+    entidades.value = [...entidades.value, e]
+  }
+
+  /** Recuerda desde dónde se entró, para ofrecer la vuelta. */
+  function entrarDesdeOperacion(entidadId: string): void {
+    operacionDesde.value = entidadId
+  }
+
   /** Limpia el estado local (también cuando la sesión vence o se cierra en otra pestaña). */
   function alTerminar(): void {
     estado.value = 'anonimo'
     entidades.value = []
     desafio.value = null
+    operacionDesde.value = null
   }
 
   return {
@@ -137,5 +154,8 @@ export const useSesion = defineStore('sesion', () => {
     cerrar,
     alTerminar,
     agregarSoporte,
+    agregarEntidad,
+    operacionDesde,
+    entrarDesdeOperacion,
   }
 })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Después de convocar: constancias de envío con su acuse (prueba de la convocatoria) y los bienes
- * en mora (por códigos o planilla), que se pueden marcar hasta que la asamblea se instale.
+ * Después de convocar: constancias de envío con su acuse (prueba de la convocatoria), reenvío
+ * y bienes en mora (por códigos o planilla), que se pueden marcar hasta que se instale.
  */
 import { computed, onMounted, ref } from 'vue'
 import { mensajeDeError } from '@/api/errores'
@@ -14,10 +14,10 @@ import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudPanel from '@/hud/componentes/HudPanel.vue'
 import { useEntidad } from '@/stores/entidad'
-import { constancias, marcarMorosos } from '../api'
+import { constancias, marcarMorosos, reenviarConvocatoria } from '../api'
 import { constanciaEntregada, estadoConstancia } from '../reglas'
 
-const props = defineProps<{ entidadId: string; reunionId: string; moraEditable: boolean }>()
+const props = defineProps<{ entidadId: string; reunionId: string; moraEditable: boolean; reenviable?: boolean }>()
 
 const entidad = useEntidad()
 const zona = computed(() => entidad.zonaHoraria)
@@ -27,6 +27,19 @@ const lista = ref<Constancia[]>([])
 const codigos = ref('')
 const resultado = ref<ResultadoMorosos | null>(null)
 const entregadas = computed(() => lista.value.filter(constanciaEntregada).length)
+
+const whatsapp = ref(true)
+const correo = ref(true)
+const reenviado = ref<string | null>(null)
+const reenvio = useAccion(() => reenviarConvocatoria(props.entidadId, props.reunionId, { whatsapp: whatsapp.value, correo: correo.value }))
+
+async function reenviar() {
+  reenviado.value = null
+  const r = await reenvio.ejecutar()
+  if (!r.ok) return
+  reenviado.value = `Reenviada: ${r.valor.envios_whatsapp} por WhatsApp, ${r.valor.envios_correo} por correo y ${r.valor.sin_contacto} sin contacto.`
+  await cargar()
+}
 
 const morosos = useAccion(() =>
   marcarMorosos(
@@ -88,6 +101,52 @@ onMounted(cargar)
         </li>
       </ul>
     </template>
+  </HudPanel>
+
+  <HudPanel
+    v-if="reenviable"
+    etiqueta="Reenviar la convocatoria"
+  >
+    <form
+      class="campos"
+      @submit.prevent="reenviar"
+    >
+      <p class="texto-2">
+        Se envía de nuevo a los representantes del padrón. Útil si un mensaje no llegó o se corrigió un teléfono o un correo.
+      </p>
+      <label class="casilla"><input
+        v-model="whatsapp"
+        type="checkbox"
+      > WhatsApp</label>
+      <label class="casilla"><input
+        v-model="correo"
+        type="checkbox"
+      > Correo electrónico</label>
+      <p
+        v-if="reenviado"
+        class="ok"
+        role="status"
+      >
+        {{ reenviado }}
+      </p>
+      <p
+        v-if="reenvio.error.value"
+        class="error"
+        role="alert"
+      >
+        {{ reenvio.error.value }}
+      </p>
+      <div class="botones">
+        <HudBoton
+          tipo="submit"
+          variante="secundario"
+          :cargando="reenvio.cargando.value"
+          :deshabilitado="!whatsapp && !correo"
+        >
+          Reenviar
+        </HudBoton>
+      </div>
+    </form>
   </HudPanel>
 
   <HudPanel

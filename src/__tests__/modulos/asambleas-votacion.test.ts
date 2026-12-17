@@ -240,7 +240,6 @@ describe('votaciones contra el demo', { timeout: 25_000 }, () => {
     expect((await a.avanzarActa(PH, P, 'aprobar')).acta_estado).toBe('aprobada')
     await expect(a.generarActa(PH, P)).rejects.toMatchObject({ estado: 409 })
     expect((await a.avanzarActa(PH, P, 'publicar')).acta_estado).toBe('publicada')
-    expect((await a.actasPublicadas(PH)).map((r) => r.id)).toContain(P)
     await expect(a.generarActa(PH, I)).rejects.toMatchObject({ estado: 409 })
   })
 

@@ -116,6 +116,31 @@ test.describe('consola de la plataforma', () => {
     await expect(page.getByRole('banner')).toContainText('Conjunto Residencial Los Robles')
   })
 
+  test('sigue las asambleas de los clientes y entra a gestionarlas', async ({ page }) => {
+    const titulo = 'Asamblea extraordinaria: fachada'
+    await abrir(page, 'asambleas')
+    const lista = page.getByRole('list', { name: 'Asambleas de los clientes' })
+    await expect(lista).toContainText('Conjunto Residencial Los Robles')
+    await lista.getByRole('button', { name: `Gestionar «${titulo}»` }).click()
+    await expect(page.getByRole('alert')).toContainText('No tiene permisos en Conjunto Residencial Los Robles')
+
+    await page.getByRole('link', { name: /Abra un acceso de soporte/ }).click()
+    await page.getByRole('button', { name: 'Ver como soporte' }).click()
+    const dialogo = page.getByRole('dialog', { name: 'Ver como soporte' })
+    await dialogo.getByLabel('Motivo').fill('Acompañar la asamblea')
+    await dialogo.getByRole('button', { name: 'Abrir en solo lectura' }).click()
+    await expect(page).toHaveURL(new RegExp(`/e/${ROBLES}`))
+
+    // Sin recargar, para que la demo conserve el acceso: atrás hasta la consola.
+    await page.goBack()
+    await page.getByRole('navigation', { name: 'Ruta' }).getByRole('link', { name: 'Centro de operación' }).click()
+    await page.getByRole('main').getByRole('link', { name: /^Asambleas/ }).click()
+    await lista.getByRole('button', { name: `Gestionar «${titulo}»` }).click()
+    await expect(page).toHaveURL(new RegExp(`/e/${ROBLES}/asambleas/reuniones/`))
+    await expect(page.getByRole('heading', { name: titulo })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Centro de operación' })).toBeAttached()
+  })
+
   test('moderación con cuatro ojos: lo propio lo modera otra cuenta', async ({ page }) => {
     await abrir(page, 'moderacion')
     await page.getByRole('button', { name: 'Aprobar Uniformes listos en una semana' }).click()

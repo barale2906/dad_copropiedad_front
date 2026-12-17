@@ -121,10 +121,10 @@ export const preparable = (e: EstadoReunion) => e === 'borrador'
 /** Mesa de registro abierta: se registran asistentes desde que se abre el registro hasta el cierre. */
 export const mesaAbierta = (e: EstadoReunion) => e === 'en_registro' || e === 'instalada' || e === 'suspendida'
 
-/** Días mínimos de antelación al convocar (art. 39): 15 en ordinarias; las extraordinarias, el reglamento. */
+/** Antelación legal (art. 39): 15 días en ordinarias. Es informativa: no impide convocar. */
 export const ANTELACION_ORDINARIA_DIAS = 15
 
-/** ¿Convocar hoy respeta la antelación legal? Fechas `YYYY-MM-DD` en la zona de la entidad. */
+/** ¿Convocar hoy cumple la antelación legal? Fechas `YYYY-MM-DD` en la zona de la entidad. */
 export function antelacionSuficiente(tipo: TipoReunion, hoy: string, fechaReunion: string): boolean {
   return tipo === 'ordinaria' ? fechaReunion >= sumarDias(hoy, ANTELACION_ORDINARIA_DIAS) : fechaReunion >= hoy
 }
@@ -372,4 +372,82 @@ export function pasosActa(r: { estado: EstadoReunion; acta_estado: EstadoActa; a
   if (r.acta_estado === 'generada') return r.acta_firmada_archivo_id ? ['aprobar', 'firmada', 'generar'] : ['firmada', 'generar']
   if (r.acta_estado === 'aprobada') return ['publicar']
   return []
+}
+
+// Listado y pasos de cada asamblea -----------------------------------------------------------
+
+export type GrupoDeReunion = 'en_curso' | 'proximas' | 'pasadas'
+
+export const GRUPO_REUNION: Record<GrupoDeReunion, string> = { en_curso: 'En curso', proximas: 'Próximas', pasadas: 'Anteriores' }
+
+export function grupoReunion(estado: EstadoReunion): GrupoDeReunion {
+  if (mesaAbierta(estado)) return 'en_curso'
+  return estado === 'borrador' || estado === 'convocada' ? 'proximas' : 'pasadas'
+}
+
+export type IdPaso =
+  | 'preparar'
+  | 'convocatoria'
+  | 'planilla'
+  | 'iniciar'
+  | 'mesa'
+  | 'tablero'
+  | 'orden'
+  | 'votaciones'
+  | 'voto-presencial'
+  | 'proyeccion'
+  | 'resultados'
+  | 'acta'
+  | 'reportes'
+  | 'cancelar'
+
+export interface PermisosReunion extends QuienConduce {
+  ver: boolean
+  registrar: boolean
+  votar: boolean
+}
+
+export interface PasoReunion {
+  id: IdPaso
+  etiqueta: string
+  /** El paso que sigue en el flujo de la asamblea. */
+  siguiente: boolean
+}
+
+/**
+ * Lo que se puede hacer con una asamblea según su estado y los permisos, en el orden del flujo:
+ * preparar → convocar → planilla de firmas → iniciar → mesa → tablero, orden del día y
+ * votaciones → resultados, acta y reportes.
+ */
+export function pasosReunion(r: { estado: EstadoReunion; modalidad: Modalidad }, q: PermisosReunion): PasoReunion[] {
+  const e = r.estado
+  const escrita = r.modalidad === 'escrita'
+  const sesion = e === 'instalada' || e === 'suspendida'
+  const abierta = mesaAbierta(e)
+  const conducir = q.conducir || q.ver
+  const todos: [IdPaso, string, boolean][] = [
+    ['preparar', 'Preparar y convocar', e === 'borrador' && q.convocar],
+    ['convocatoria', 'Convocatoria y reenvío', e !== 'borrador' && e !== 'cancelada' && q.convocar],
+    ['planilla', 'Planilla de firmas', !escrita && (e === 'convocada' || abierta) && q.registrar],
+    ['iniciar', 'Iniciar la asamblea', !escrita && e === 'convocada' && q.conducir],
+    ['mesa', 'Mesa de registro', abierta && q.registrar],
+    ['tablero', 'Tablero en vivo', abierta && conducir],
+    ['orden', 'Orden del día', sesion && conducir],
+    ['votaciones', 'Votaciones', sesion && conducir],
+    ['voto-presencial', 'Voto presencial', sesion && q.votar],
+    ['proyeccion', 'Proyectar en sala', abierta && q.ver],
+    ['resultados', 'Resultados', (sesion || e === 'cerrada') && q.ver],
+    ['acta', 'Acta', e === 'cerrada' && q.ver],
+    ['reportes', 'Reportes', (abierta || e === 'cerrada') && q.ver],
+    ['cancelar', 'Cancelar la reunión', (e === 'borrador' || e === 'convocada' || e === 'en_registro') && q.convocar],
+  ]
+  const siguiente: Partial<Record<EstadoReunion, IdPaso>> = {
+    borrador: 'preparar',
+    convocada: escrita ? 'convocatoria' : 'iniciar',
+    en_registro: 'mesa',
+    instalada: 'tablero',
+    suspendida: 'tablero',
+    cerrada: 'acta',
+  }
+  return todos.filter(([, , visible]) => visible).map(([id, etiqueta]) => ({ id, etiqueta, siguiente: siguiente[e] === id }))
 }

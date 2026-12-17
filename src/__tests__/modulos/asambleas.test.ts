@@ -11,6 +11,8 @@ import {
   constanciaEntregada,
   estadoConstancia,
   mesaAbierta,
+  grupoReunion,
+  pasosReunion,
   porcentajeUnidades,
   preparable,
   resumenBienes,
@@ -45,7 +47,28 @@ describe('reglas de las asambleas', () => {
     expect(mesaAbierta('convocada')).toBe(false)
   })
 
-  it('las ordinarias exigen 15 días de antelación (art. 39)', () => {
+  it('cada asamblea ofrece solo los pasos de su estado, con el siguiente resaltado', () => {
+    const todo = { ver: true, convocar: true, registrar: true, conducir: true, votar: true }
+    const pasos = (estado: Parameters<typeof pasosReunion>[0]['estado'], q = todo) =>
+      pasosReunion({ estado, modalidad: 'presencial' }, q)
+    const ids = (estado: Parameters<typeof pasosReunion>[0]['estado']) => pasos(estado).map((p) => p.id)
+
+    expect(ids('borrador')).toEqual(['preparar', 'cancelar'])
+    expect(ids('convocada')).toEqual(['convocatoria', 'planilla', 'iniciar', 'cancelar'])
+    expect(ids('en_registro')).toEqual(['convocatoria', 'planilla', 'mesa', 'tablero', 'proyeccion', 'reportes', 'cancelar'])
+    expect(ids('instalada')).toEqual(['convocatoria', 'planilla', 'mesa', 'tablero', 'orden', 'votaciones', 'voto-presencial', 'proyeccion', 'resultados', 'reportes'])
+    expect(ids('cerrada')).toEqual(['convocatoria', 'resultados', 'acta', 'reportes'])
+    expect(ids('cancelada')).toEqual([])
+    expect(pasos('convocada').filter((p) => p.siguiente).map((p) => p.id)).toEqual(['iniciar'])
+    // Sin permisos de gestión solo queda consultar.
+    const lector = { ver: true, convocar: false, registrar: false, conducir: false, votar: false }
+    expect(pasos('cerrada', lector).map((p) => p.id)).toEqual(['resultados', 'acta', 'reportes'])
+    // La consulta por escrito no tiene sala.
+    expect(pasosReunion({ estado: 'convocada', modalidad: 'escrita' }, todo).map((p) => p.id)).toEqual(['convocatoria', 'cancelar'])
+    expect([grupoReunion('suspendida'), grupoReunion('convocada'), grupoReunion('cancelada')]).toEqual(['en_curso', 'proximas', 'pasadas'])
+  })
+
+  it('las ordinarias piden 15 días de antelación (art. 39), como aviso', () => {
     expect(antelacionSuficiente('ordinaria', '2026-11-17', '2026-12-02')).toBe(true)
     expect(antelacionSuficiente('ordinaria', '2026-11-17', '2026-12-01')).toBe(false)
     expect(antelacionSuficiente('extraordinaria', '2026-11-17', '2026-11-18')).toBe(true)
@@ -97,14 +120,18 @@ describe('asambleas contra el demo', { timeout: 25_000 }, () => {
     await useEntidad().entrar(PH)
   })
 
-  it('prepara y convoca: orden del día obligatorio y 15 días de antelación', async () => {
+  it('convoca con poca antelación; solo exige orden del día y una fecha que no haya pasado', async () => {
     const pronto = new Date(Date.now() + 5 * 86_400_000).toISOString()
     const r = await a.crearReunion(PH, { titulo: 'Ordinaria 2028', tipo: 'ordinaria', modalidad: 'presencial', fecha_programada: pronto }, 'k1')
     await expect(a.convocar(PH, r.id, { whatsapp: true, correo: true })).rejects.toMatchObject({ estado: 422 })
     const p = await a.crearPunto(PH, r.id, 1, 'Quórum', null)
     await expect(a.crearPunto(PH, r.id, 1, 'Repetido', null)).rejects.toMatchObject({ estado: 409 })
+    const ayer = new Date(Date.now() - 2 * 86_400_000).toISOString()
+    await a.editarReunion(PH, r.id, { datos: { titulo: 'Ordinaria 2028', tipo: 'ordinaria', modalidad: 'presencial', fecha_programada: ayer } })
     await expect(a.convocar(PH, r.id, { whatsapp: true, correo: true })).rejects.toMatchObject({ estado: 422 })
-    const lejos = new Date(Date.now() + 30 * 86_400_000).toISOString()
+    await expect(a.reenviarConvocatoria(PH, r.id, { whatsapp: true, correo: true })).rejects.toMatchObject({ estado: 409 })
+    await expect(a.descargarPlanillaFirmas(PH, r.id)).rejects.toMatchObject({ estado: 409 })
+    const lejos = pronto
     await a.editarReunion(PH, r.id, { datos: { titulo: 'Ordinaria 2028', tipo: 'ordinaria', modalidad: 'presencial', fecha_programada: lejos } })
     expect((await a.editarPunto(PH, r.id, { ...p, titulo: 'Verificación del quórum' })).titulo).toBe('Verificación del quórum')
     const c = await a.convocar(PH, r.id, { whatsapp: true, correo: false })
@@ -113,6 +140,7 @@ describe('asambleas contra el demo', { timeout: 25_000 }, () => {
     await expect(a.editarReunion(PH, r.id, { datos: { titulo: 'X', tipo: 'ordinaria', modalidad: 'virtual', fecha_programada: lejos } })).rejects.toMatchObject({ estado: 409 })
     await expect(a.crearPunto(PH, r.id, 2, 'Tarde', null)).rejects.toMatchObject({ estado: 409 })
     expect((await a.constancias(PH, r.id)).length).toBeGreaterThan(0)
+    expect((await a.reenviarConvocatoria(PH, r.id, { whatsapp: true, correo: false })).envios_whatsapp).toBeGreaterThan(0)
   })
 
   it('la mesa registra en un toque y no deja un bien en dos asistentes', async () => {
@@ -177,7 +205,6 @@ describe('asambleas contra el demo', { timeout: 25_000 }, () => {
     await a.quitarDocumento(PH, C, vid(8))
     expect((await a.detalleReunion(PH, C)).documentos).toEqual([])
     expect((await a.listarReuniones(PH, undefined, { estado: 'instalada' })).datos.map((r) => r.id)).toEqual([vid(4004)])
-    expect((await a.actasPublicadas(PH)).map((r) => r.titulo)).toEqual(['Asamblea ordinaria 2025'])
     expect((await a.transicionReunion(PH, C, 'abrir_registro')).estado).toBe('en_registro')
     expect((await a.quorum(PH, C)).unidades_total).toBe(40)
     const B = vid(4001)

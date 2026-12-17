@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * Datos y configuración de una asamblea: tipo, modalidad, fecha y lugar; poderes por apoderado,
- * soporte de los poderes, efecto de la mora, base de cómputo y temporizador de votación. Avisa
- * si una ordinaria no tiene los 15 días de antelación (art. 39).
+ * soporte de los poderes, efecto de la mora, base de cómputo y temporizador de votación. Si una
+ * ordinaria tiene menos de 15 días de antelación (art. 39) deja solo una nota discreta: no
+ * bloquea ni advierte, porque a veces se contrata el servicio con poco tiempo.
  */
 import { computed, ref } from 'vue'
 import type { BaseComputo, EfectoMora, Modalidad, NuevaReunion, Reunion, TipoReunion } from '@/api/tipos'
@@ -47,11 +48,10 @@ const errores = computed(() => ({
   maxBienes: maxBienes.value && !/^[1-9]\d*$/.test(maxBienes.value) ? 'Un número entero mayor que cero.' : null,
   temporizador: temporizador.value && !/^[1-9]\d*$/.test(temporizador.value) ? 'Segundos, un número entero.' : null,
 }))
-const avisoAntelacion = computed(() =>
-  fecha.value && !antelacionSuficiente(tipo.value, hoyEn(zona.value), fecha.value.slice(0, 10))
-    ? tipo.value === 'ordinaria'
-      ? `Una asamblea ordinaria se convoca con al menos ${ANTELACION_ORDINARIA_DIAS} días calendario de anticipación (art. 39): con esta fecha el sistema no la dejará convocar hoy.`
-      : 'La fecha ya pasó.'
+const fechaPasada = computed(() => !!fecha.value && fecha.value.slice(0, 10) < hoyEn(zona.value))
+const notaAntelacion = computed(() =>
+  fecha.value && !fechaPasada.value && !antelacionSuficiente(tipo.value, hoyEn(zona.value), fecha.value.slice(0, 10))
+    ? `Referencia: el art. 39 prevé al menos ${ANTELACION_ORDINARIA_DIAS} días calendario de anticipación en las ordinarias.`
     : null,
 )
 
@@ -107,11 +107,15 @@ function enviar() {
       />
     </div>
     <p
-      v-if="avisoAntelacion"
+      v-if="fechaPasada"
       class="aviso"
     >
-      {{ avisoAntelacion }}
+      La fecha ya pasó.
     </p>
+    <small
+      v-else-if="notaAntelacion"
+      class="nota-antelacion"
+    >{{ notaAntelacion }}</small>
     <HudCampo
       v-if="modalidad !== 'virtual' && modalidad !== 'escrita'"
       v-model="lugar"
@@ -185,6 +189,11 @@ function enviar() {
 
 <style scoped src="../vistas/asambleas.css"></style>
 <style scoped>
+.nota-antelacion {
+  color: var(--texto-3);
+  font-size: 12px;
+}
+
 .config {
   display: grid;
   gap: 12px;

@@ -438,9 +438,9 @@ const reunionDemo = (n: number) => `01930000-0000-7000-8000-${String(n).padStart
 
 test('asambleas: reuniones, detalle y preparación', async ({ page }) => {
   await entrarAAsambleas(page, 'reuniones')
-  await expect(page.getByRole('list', { name: 'Reuniones' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Asambleas: en curso' })).toBeVisible()
   await revisar(page)
-  await page.getByRole('link', { name: 'Asamblea ordinaria de mitad de año' }).click()
+  await page.getByRole('link', { name: 'Asamblea ordinaria de mitad de año', exact: true }).click()
   await expect(page.getByRole('list', { name: 'Orden del día' })).toBeVisible()
   await revisar(page)
   await page.goto(page.url().replace(/reuniones.*$/, `convocar/${reunionDemo(4001)}`))

@@ -97,7 +97,7 @@ watch(reunionId, () => void cargar(), { immediate: true })
       :to="reunionId ? ruta('reuniones', reunionId) : ruta('reuniones')"
       class="volver"
     >
-      <IVolver aria-hidden="true" /> {{ reunionId ? 'La reunión' : 'Reuniones' }}
+      <IVolver aria-hidden="true" /> {{ reunionId ? 'La reunión' : 'Asambleas' }}
     </RouterLink>
     <p
       v-if="guardado"
@@ -210,6 +210,7 @@ watch(reunionId, () => void cargar(), { immediate: true })
         :entidad-id="id"
         :reunion-id="reunion.id"
         :mora-editable="['convocada', 'en_registro'].includes(reunion.estado)"
+        :reenviable="reunion.modalidad !== 'escrita' && ['convocada', 'en_registro'].includes(reunion.estado)"
       />
     </template>
   </section>

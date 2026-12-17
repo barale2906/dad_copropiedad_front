@@ -1,16 +1,16 @@
 <script setup lang="ts">
 /**
  * Convocar en dos pasos: elegir los canales y revisar (el padrón queda fijo con el cuadro de
- * coeficientes vigente; la antelación y el orden del día se validan en el backend) → convocar.
+ * coeficientes vigente; el orden del día se valida en el backend) → convocar.
  */
 import { computed, ref } from 'vue'
 import type { DetalleReunion, ResultadoConvocatoria } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
-import { fechaHora, hoyEn } from '@/formato/fechas'
+import { fechaHora } from '@/formato/fechas'
 import FlujoDosPasos, { type PasoFlujo } from '@/hud/componentes/FlujoDosPasos.vue'
 import { useEntidad } from '@/stores/entidad'
 import { convocar } from '../api'
-import { antelacionSuficiente, MODALIDAD, TIPO_REUNION } from '../reglas'
+import { MODALIDAD, TIPO_REUNION } from '../reglas'
 
 const props = defineProps<{ entidadId: string; detalle: DetalleReunion }>()
 const emit = defineEmits<{ convocada: [r: ResultadoConvocatoria] }>()
@@ -22,7 +22,6 @@ const whatsapp = ref(true)
 const correo = ref(true)
 const r = computed(() => props.detalle.reunion)
 const fechaLocal = computed(() => fechaHora(r.value.fecha_programada, zona.value))
-const antelacionOk = computed(() => antelacionSuficiente(r.value.tipo, hoyEn(zona.value), r.value.fecha_programada.slice(0, 10)))
 const bloqueado = computed(() => props.detalle.puntos.length === 0 || (!whatsapp.value && !correo.value))
 
 const accion = useAccion(() => convocar(props.entidadId, r.value.id, { whatsapp: whatsapp.value, correo: correo.value }))
@@ -81,13 +80,6 @@ async function confirmar() {
           <div><dt>Anexos</dt><dd>{{ detalle.documentos.length }}</dd></div>
           <div><dt>Canales</dt><dd>{{ [whatsapp ? 'WhatsApp' : '', correo ? 'correo' : ''].filter(Boolean).join(' y ') }}</dd></div>
         </dl>
-        <p
-          v-if="!antelacionOk"
-          class="error"
-          role="alert"
-        >
-          La fecha no cumple la antelación legal: el sistema rechazará la convocatoria.
-        </p>
         <p
           v-if="accion.error.value"
           class="error"

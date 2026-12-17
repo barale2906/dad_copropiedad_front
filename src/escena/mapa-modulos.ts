@@ -49,6 +49,8 @@ export interface Seccion {
    * con los permisos de plataforma de la cuenta (`GET /yo`).
    */
   plataforma?: boolean
+  /** Acción que se abre al entrar a la sección, en lugar de las tarjetas. */
+  inicio?: string
   acciones: Accion[]
 }
 
@@ -144,16 +146,18 @@ export const SECCIONES: Record<string, Seccion> = {
     resumen: 'Convocatorias, quórum, votaciones y actas.',
     modulos: ['asambleas'],
     soloPH: true,
+    // Todo se gestiona desde cada asamblea del listado; las demás pantallas se abren desde ahí.
+    inicio: 'reuniones',
     acciones: [
-      a('reuniones', 'Reuniones y actas', 'Asambleas programadas y realizadas.', ['asambleas.ver']),
-      a('convocar', 'Convocar', 'Nueva convocatoria y orden del día.', ['asambleas.convocar']),
-      a('en-vivo', 'Tablero en vivo', 'Quórum y resultados en tiempo real.', ['asambleas.conducir', 'asambleas.ver']),
-      a('registro', 'Mesa de registro', 'Ingreso de asistentes y poderes.', ['asambleas.registrar']),
-      a('voto-presencial', 'Voto presencial', 'Registrar votos en la sala.', ['asambleas.votos.registrar']),
-      a('resultados', 'Resultados', 'Escrutinio de cada votación.', ['asambleas.ver']),
-      a('proyeccion', 'Proyección en sala', 'Quórum y votaciones en pantalla grande.', ['asambleas.ver']),
-      a('acta', 'Actas', 'Generar, firmar, aprobar y publicar el acta.', ['asambleas.ver']),
-      a('reportes', 'Reportes', 'Asistencia, votos por canal y costo de WhatsApp.', ['asambleas.ver']),
+      a('reuniones', 'Asambleas', 'En curso, próximas y anteriores.', ['asambleas.ver']),
+      a('convocar', 'Convocar', 'Nueva convocatoria y orden del día.', ['asambleas.convocar'], OCULTA),
+      a('en-vivo', 'Tablero en vivo', 'Quórum y resultados en tiempo real.', ['asambleas.conducir', 'asambleas.ver'], OCULTA),
+      a('registro', 'Mesa de registro', 'Ingreso de asistentes y poderes.', ['asambleas.registrar'], OCULTA),
+      a('voto-presencial', 'Voto presencial', 'Registrar votos en la sala.', ['asambleas.votos.registrar'], OCULTA),
+      a('resultados', 'Resultados', 'Escrutinio de cada votación.', ['asambleas.ver'], OCULTA),
+      a('proyeccion', 'Proyección en sala', 'Quórum y votaciones en pantalla grande.', ['asambleas.ver'], OCULTA),
+      a('acta', 'Actas', 'Generar, firmar, aprobar y publicar el acta.', ['asambleas.ver'], OCULTA),
+      a('reportes', 'Reportes', 'Asistencia, votos por canal y costo de WhatsApp.', ['asambleas.ver'], OCULTA),
     ],
   },
   administracion: {
@@ -316,6 +320,7 @@ export const SECCIONES: Record<string, Seccion> = {
         'plataforma.cuentas.ver', 'plataforma.cuentas.crear', 'plataforma.cuentas.bloquear',
         'plataforma.roles.gestionar', 'plataforma.roles.asignar',
       ]),
+      a('asambleas', 'Asambleas', 'En curso, próximas y anteriores de todos los clientes.', ['plataforma.copropiedades.ver']),
       a('organizaciones', 'Organizaciones', 'Reclamaciones de fichas y sus miembros.', ['plataforma.organizaciones.revisar']),
       a('normativa', 'Normativa', 'PUC, retenciones, UVT, IVA, ICA, exógena, tasas, plantillas y catálogo laboral.', [
         'plataforma.normativa.gestionar', 'plataforma.plantillas_contables.publicar',

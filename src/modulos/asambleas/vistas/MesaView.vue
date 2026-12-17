@@ -1,14 +1,15 @@
 <script setup lang="ts">
 /**
- * Mesa de registro (tableta): buscar en el padrón y registrar en un toque, apoderados con su
- * soporte, salidas y reingresos, rótulos Code 128 y poderes por revisar. Sin `:id` lista las
+ * Mesa de registro (tableta): el quórum del momento (y dejarlo para el acta), buscar en el
+ * padrón y registrar en un toque, apoderados con su soporte, salidas y reingresos, rótulos
+ * Code 128 y poderes por revisar. Sin `:id` lista las
  * reuniones con el registro abierto.
  */
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { enlacePublico } from '@/api/enlaces'
 import { mensajeDeError } from '@/api/errores'
-import type { Asistente, DetalleReunion, RegistroAsistente } from '@/api/tipos'
+import type { Asistente, DetalleReunion, RegistroAsistente, TableroReunion } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { useListado } from '@/composables/useListado'
 import { useRefresco } from '@/composables/useRefresco'
@@ -19,14 +20,15 @@ import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudPanel from '@/hud/componentes/HudPanel.vue'
+import MedidorQuorum from '@/hud/componentes/MedidorQuorum.vue'
 import QrCompartir from '@/hud/componentes/QrCompartir.vue'
 import { useEntidad } from '@/stores/entidad'
 import IImprimir from '~icons/tabler/printer'
-import { asistentes, detalleReunion, imprimirRotulos, listarReuniones } from '../api'
+import { asistentes, detalleReunion, fotoQuorum, imprimirRotulos, listarReuniones, tablero } from '../api'
 import BuscadorMesa from '../componentes/BuscadorMesa.vue'
 import ListaAsistentes from '../componentes/ListaAsistentes.vue'
 import PoderesPendientes from '../componentes/PoderesPendientes.vue'
-import { ESTADO_REUNION, mesaAbierta } from '../reglas'
+import { ESTADO_REUNION, mesaAbierta, umbralQuorum } from '../reglas'
 
 const route = useRoute()
 const entidad = useEntidad()
@@ -53,6 +55,19 @@ const verPapeleta = ref(false)
 const poderesRef = ref<InstanceType<typeof PoderesPendientes> | null>(null)
 const reunion = computed(() => detalle.value?.reunion ?? null)
 const codigos = computed(() => Object.fromEntries(lista.value.flatMap((a) => a.bienes.map((b) => [b.bien_privado_id, b.codigo]))))
+
+// Quórum: el backend lo calcula; la foto lo deja para el acta.
+const quorum = ref<TableroReunion | null>(null)
+const registrarQuorum = useAccion(() => fotoQuorum(id.value, reunionId.value))
+
+async function recargarQuorum() {
+  quorum.value = await tablero(id.value, reunionId.value).catch(() => quorum.value)
+}
+
+async function dejarEnElActa() {
+  const r = await registrarQuorum.ejecutar()
+  if (r.ok) resultado.value = `Quórum registrado para el acta: ${r.valor.porcentaje_coeficiente} % del coeficiente.`
+}
 
 // Rótulos
 const imprimiendo = ref(false)
@@ -82,6 +97,7 @@ async function imprimir() {
 }
 
 async function recargarAsistentes() {
+  void recargarQuorum()
   try {
     lista.value = await asistentes(id.value, reunionId.value)
   } catch (e) {
@@ -96,6 +112,7 @@ async function cargar() {
     detalle.value = d
     lista.value = a
     estado.value = 'listo'
+    await recargarQuorum()
   } catch (e) {
     error.value = mensajeDeError(e)
     estado.value = 'error'
@@ -105,6 +122,7 @@ async function cargar() {
 // Varias mesas registran a la vez: la lista se refresca sola.
 useRefresco(() => (reunionId.value && estado.value === 'listo' ? recargarAsistentes() : undefined), { cada: 20_000 })
 watch(reunionId, () => {
+  quorum.value = null
   estado.value = 'cargando'
   resultado.value = null
   void cargar()
@@ -148,7 +166,7 @@ watch(reunionId, () => {
           v-if="!mesaAbierta(reunion.estado)"
           class="aviso"
         >
-          El registro no está abierto: se abre desde «Conducir» cuando empieza la asamblea.
+          El registro no está abierto: se abre con «Iniciar la asamblea» en el listado.
         </p>
         <p
           v-if="resultado"
@@ -170,6 +188,44 @@ watch(reunionId, () => {
             {{ a }}
           </li>
         </ul>
+
+        <HudPanel
+          v-if="quorum && mesaAbierta(reunion.estado)"
+          etiqueta="Quórum"
+          :resaltado="quorum.hay_quorum"
+        >
+          <MedidorQuorum
+            :porcentaje-coeficiente="quorum.quorum.porcentaje_coeficiente"
+            :unidades-presentes="quorum.quorum.unidades_presentes"
+            :unidades-total="quorum.quorum.unidades_total"
+            :asistentes="quorum.quorum.asistentes"
+            :hay-quorum="quorum.hay_quorum"
+            :umbral="umbralQuorum(reunion.convocatoria)"
+          />
+          <p
+            v-if="registrarQuorum.error.value"
+            class="error"
+            role="alert"
+          >
+            {{ registrarQuorum.error.value }}
+          </p>
+          <div class="botones">
+            <HudBoton
+              v-if="entidad.tienePermiso('asambleas.conducir')"
+              variante="secundario"
+              :cargando="registrarQuorum.cargando.value"
+              @click="dejarEnElActa"
+            >
+              Registrar el quórum para el acta
+            </HudBoton>
+            <HudBoton
+              variante="fantasma"
+              :a="ruta('en-vivo', reunion.id)"
+            >
+              Ir al tablero en vivo
+            </HudBoton>
+          </div>
+        </HudPanel>
 
         <HudPanel
           v-if="mesaAbierta(reunion.estado)"

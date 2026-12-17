@@ -39,10 +39,12 @@ import type {
   TasaReferencia,
   Uvt,
 } from '@/api/tipos'
+import { reunionesDemo } from './asambleas'
 import { cuentaDemoId } from './cuenta'
 import { CATEGORIAS, piezasDemo } from './directorio'
 import { entidad } from './entidad'
 import { cuerpo, error, fechaDemo, json, type Manejador, sinContenido } from './http'
+import { type GrupoDeReunion, grupoReunion } from '@/modulos/asambleas/reglas'
 
 const id = (n: number) => `01930000-0000-7000-8000-${String(n).padStart(12, '0')}`
 const DIA = 86_400_000
@@ -269,6 +271,20 @@ function pagina<T>(lista: T[], url: URL, clave: (x: T) => string) {
 /** Cuatro ojos: quien cargó o editó no modera. */
 const propio = (recursoId: string) => autores.get(recursoId) === cuentaSesion
 
+/** En la demo solo la primera PH tiene asambleas. */
+function asambleasDeClientes(url: URL): Response {
+  const ph = clientes[0]
+  const q = (url.searchParams.get('q') ?? '').toLowerCase()
+  const grupo = url.searchParams.get('grupo') as GrupoDeReunion | null
+  const lista = !ph || !ph.nombre.toLowerCase().includes(q) ? [] : reunionesDemo()
+    .filter((r) => !grupo || grupoReunion(r.estado) === grupo)
+    .map((r) => ({
+      id: r.id, entidad_id: ph.id, entidad: ph.nombre, zona_horaria: 'America/Bogota', titulo: r.titulo, tipo: r.tipo,
+      modalidad: r.modalidad, convocatoria: r.convocatoria, estado: r.estado, acta_estado: r.acta_estado, fecha_programada: r.fecha_programada,
+    }))
+  return pagina(lista, url, (a) => a.id)
+}
+
 async function atenderClientes(req: Request, ruta: string, url: URL): Promise<Response | null> {
   const m = req.method
   if (m === 'GET' && ruta === '/plataforma/entidades') {
@@ -280,6 +296,7 @@ async function atenderClientes(req: Request, ruta: string, url: URL): Promise<Re
       (!q || c.nombre.toLowerCase().includes(q) || (c.nit ?? '').includes(q)) && (!tipo || c.tipo === tipo) && (!estado || c.estado === estado)
     return pagina(clientes.filter(coincide), url, porId)
   }
+  if (m === 'GET' && ruta === '/plataforma/asambleas') return asambleasDeClientes(url)
   const una = ruta.match(/^\/plataforma\/entidades\/([^/]+)$/)
   if (m === 'GET' && una) {
     const c = clientes.find((x) => x.id === una[1])

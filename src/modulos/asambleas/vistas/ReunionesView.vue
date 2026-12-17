@@ -1,13 +1,14 @@
 <script setup lang="ts">
-/** Reuniones por estado, actas publicadas y el detalle de una reunión (`:id`) con sus siguientes pasos. */
-import { computed, onMounted, ref, watch } from 'vue'
+/**
+ * Asambleas de la copropiedad (en curso, próximas y anteriores), cada una con los iconos de su
+ * gestión, y el detalle de una (`:id`).
+ */
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { mensajeDeError } from '@/api/errores'
-import type { DetalleReunion, EstadoReunion, Reunion } from '@/api/tipos'
-import { useAccion } from '@/composables/useAccion'
+import type { DetalleReunion, EstadoReunion } from '@/api/tipos'
 import { useListado } from '@/composables/useListado'
 import { fechaHora } from '@/formato/fechas'
-import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCargarMas from '@/hud/componentes/HudCargarMas.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -17,11 +18,12 @@ import HudSelector from '@/hud/componentes/HudSelector.vue'
 import { useEntidad } from '@/stores/entidad'
 import IVolver from '~icons/tabler/arrow-left'
 import IMas from '~icons/tabler/plus'
-import { actasPublicadas, detalleReunion, listarReuniones, transicionReunion } from '../api'
+import { detalleReunion, listarReuniones } from '../api'
 import AnexosReunion from '../componentes/AnexosReunion.vue'
 import OrdenDelDia from '../componentes/OrdenDelDia.vue'
+import PasosReunion from '../componentes/PasosReunion.vue'
 import ResumenReunion from '../componentes/ResumenReunion.vue'
-import { accionesReunion, ESTADO_ACTA, ESTADO_REUNION, mesaAbierta, preparable } from '../reglas'
+import { ESTADO_ACTA, ESTADO_REUNION, GRUPO_REUNION, type GrupoDeReunion, grupoReunion } from '../reglas'
 
 const route = useRoute()
 const entidad = useEntidad()
@@ -36,27 +38,22 @@ const filtroEstado = ref<EstadoReunion | ''>('')
 const filtros = computed(() => ({ estado: filtroEstado.value || undefined }))
 const opcionesEstado = (Object.keys(ESTADO_REUNION) as EstadoReunion[]).map((valor) => ({ valor, etiqueta: ESTADO_REUNION[valor].texto }))
 const listado = useListado((despues, f: { estado?: EstadoReunion }) => listarReuniones(id.value, despues, f), { filtros, retardo: 0 })
-const actas = ref<Reunion[]>([])
+const grupos = computed(() =>
+  (Object.keys(GRUPO_REUNION) as GrupoDeReunion[])
+    .map((g) => ({ id: g, titulo: GRUPO_REUNION[g], filas: listado.filas.value.filter((r) => grupoReunion(r.estado) === g) }))
+    .filter((g) => g.filas.length),
+)
 
 // Detalle
 const estado = ref<'cargando' | 'listo' | 'error'>('cargando')
 const error = ref<string | null>(null)
 const detalle = ref<DetalleReunion | null>(null)
-const cancelando = ref(false)
 const resultado = ref<string | null>(null)
 const reunion = computed(() => detalle.value?.reunion ?? null)
-const puedeCancelar = computed(() => !!reunion.value && accionesReunion(reunion.value.estado, { convocar: puede('asambleas.convocar'), conducir: false }).includes('cancelar'))
-const puedeConducir = computed(() =>
-  !!reunion.value && ['convocada', 'en_registro', 'instalada', 'suspendida'].includes(reunion.value.estado) && (puede('asambleas.conducir') || puede('asambleas.ver')),
-)
-const cancelar = useAccion((_c, motivo: string) => transicionReunion(id.value, reunionId.value, 'cancelar', motivo), { alConflicto: () => cargar() })
 
-async function confirmarCancelacion(motivo: string) {
-  const r = await cancelar.ejecutar(motivo)
-  if (!r.ok) return
-  cancelando.value = false
-  resultado.value = 'Reunión cancelada.'
-  await cargar()
+async function cambiado(mensaje: string) {
+  resultado.value = mensaje
+  await (reunionId.value ? cargar() : listado.recargar())
 }
 
 async function cargar() {
@@ -75,9 +72,6 @@ watch(reunionId, () => {
   resultado.value = null
   void cargar()
 }, { immediate: true })
-onMounted(async () => {
-  actas.value = await actasPublicadas(id.value).catch(() => [])
-})
 </script>
 
 <template>
@@ -87,7 +81,7 @@ onMounted(async () => {
         :to="ruta('reuniones')"
         class="volver"
       >
-        <IVolver aria-hidden="true" /> Reuniones
+        <IVolver aria-hidden="true" /> Asambleas
       </RouterLink>
       <HudEstado
         v-if="estado === 'cargando'"
@@ -121,62 +115,11 @@ onMounted(async () => {
         >
           {{ resultado }}
         </p>
-        <div class="botones">
-          <HudBoton
-            v-if="preparable(reunion.estado) && puede('asambleas.convocar')"
-            :a="ruta('convocar', reunion.id)"
-          >
-            Preparar y convocar
-          </HudBoton>
-          <HudBoton
-            v-if="reunion.estado === 'convocada' && puede('asambleas.convocar')"
-            variante="secundario"
-            :a="ruta('convocar', reunion.id)"
-          >
-            Constancias y morosos
-          </HudBoton>
-          <HudBoton
-            v-if="mesaAbierta(reunion.estado) && puede('asambleas.registrar')"
-            :a="ruta('registro', reunion.id)"
-          >
-            Mesa de registro
-          </HudBoton>
-          <HudBoton
-            v-if="puedeConducir"
-            variante="secundario"
-            :a="ruta('en-vivo', reunion.id)"
-          >
-            Conducir
-          </HudBoton>
-          <HudBoton
-            v-if="['instalada', 'suspendida', 'cerrada'].includes(reunion.estado) && puede('asambleas.ver')"
-            variante="secundario"
-            :a="ruta('resultados', reunion.id)"
-          >
-            Resultados
-          </HudBoton>
-          <HudBoton
-            v-if="reunion.estado === 'cerrada' && puede('asambleas.ver')"
-            variante="secundario"
-            :a="ruta('acta', reunion.id)"
-          >
-            Acta
-          </HudBoton>
-          <HudBoton
-            v-if="['en_registro', 'instalada', 'suspendida', 'cerrada'].includes(reunion.estado) && puede('asambleas.ver')"
-            variante="fantasma"
-            :a="ruta('reportes', reunion.id)"
-          >
-            Reportes
-          </HudBoton>
-          <HudBoton
-            v-if="puedeCancelar"
-            variante="fantasma"
-            @click="cancelando = true"
-          >
-            Cancelar la reunión
-          </HudBoton>
-        </div>
+        <PasosReunion
+          :entidad-id="id"
+          :reunion="reunion"
+          @cambio="cambiado"
+        />
         <HudPanel etiqueta="Datos">
           <ResumenReunion :reunion="reunion" />
         </HudPanel>
@@ -196,22 +139,13 @@ onMounted(async () => {
             :editable="false"
           />
         </HudPanel>
-        <ConfirmarConMotivo
-          v-model:abierto="cancelando"
-          titulo="Cancelar la reunión"
-          accion="Cancelar la reunión"
-          descripcion="Se avisa a los convocados. La reunión no se podrá reabrir: para hacerla, prepare una nueva."
-          :cargando="cancelar.cargando.value"
-          :error="cancelar.error.value"
-          @confirmar="confirmarCancelacion"
-        />
       </template>
     </template>
 
     <template v-else>
       <header class="encabezado">
         <h1 id="titulo-reuniones">
-          Reuniones y actas
+          Asambleas
         </h1>
         <HudBoton
           v-if="puede('asambleas.convocar')"
@@ -220,6 +154,13 @@ onMounted(async () => {
           <IMas aria-hidden="true" /> Nueva asamblea
         </HudBoton>
       </header>
+      <p
+        v-if="resultado"
+        class="ok"
+        role="status"
+      >
+        {{ resultado }}
+      </p>
       <HudSelector
         v-model="filtroEstado"
         etiqueta="Estado"
@@ -242,54 +183,43 @@ onMounted(async () => {
         mensaje="No hay reuniones con ese filtro."
       />
       <template v-else>
-        <ul
-          class="lista"
-          aria-label="Reuniones"
+        <template
+          v-for="g in grupos"
+          :key="g.id"
         >
-          <li
-            v-for="r in listado.filas.value"
-            :key="r.id"
+          <h2>{{ g.titulo }}</h2>
+          <ul
+            class="lista"
+            :aria-label="`Asambleas: ${g.titulo.toLowerCase()}`"
           >
-            <HudInsignia :tono="ESTADO_REUNION[r.estado].tono">
-              {{ ESTADO_REUNION[r.estado].texto }}
-            </HudInsignia>
-            <span class="crece">
-              <RouterLink
-                :to="ruta('reuniones', r.id)"
-                class="fila"
-              ><strong>{{ r.titulo }}</strong></RouterLink>
-              <small>{{ fechaHora(r.fecha_programada, zona) }}</small>
-            </span>
-          </li>
-        </ul>
+            <li
+              v-for="r in g.filas"
+              :key="r.id"
+            >
+              <HudInsignia :tono="ESTADO_REUNION[r.estado].tono">
+                {{ ESTADO_REUNION[r.estado].texto }}
+              </HudInsignia>
+              <span class="crece">
+                <RouterLink
+                  :to="ruta('reuniones', r.id)"
+                  class="fila"
+                ><strong>{{ r.titulo }}</strong></RouterLink>
+                <small>{{ fechaHora(r.fecha_programada, zona) }}</small>
+              </span>
+              <PasosReunion
+                :entidad-id="id"
+                :reunion="r"
+                @cambio="cambiado"
+              />
+            </li>
+          </ul>
+        </template>
         <HudCargarMas
           :hay-mas="listado.hayMas.value"
           :cargando="listado.cargando.value"
           @cargar="listado.cargarMas()"
         />
       </template>
-      <HudPanel
-        v-if="actas.length"
-        etiqueta="Actas publicadas"
-      >
-        <ul
-          class="lista"
-          aria-label="Actas publicadas"
-        >
-          <li
-            v-for="a in actas"
-            :key="a.id"
-          >
-            <span class="crece">
-              <RouterLink
-                :to="ruta('reuniones', a.id)"
-                class="fila"
-              ><strong>{{ a.titulo }}</strong></RouterLink>
-              <small>{{ fechaHora(a.fecha_programada, zona) }}</small>
-            </span>
-          </li>
-        </ul>
-      </HudPanel>
     </template>
   </section>
 </template>

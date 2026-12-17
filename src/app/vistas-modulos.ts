@@ -17,6 +17,7 @@ export const VISTAS_MODULOS: VistasModulo = {
   'directorio/busco': () => import('@/modulos/directorio/vistas/BuscoView.vue'),
   'directorio/enlace': () => import('@/modulos/directorio/vistas/EnlaceView.vue'),
   'plataforma/clientes': () => import('@/modulos/plataforma/vistas/ClientesView.vue'),
+  'plataforma/asambleas': () => import('@/modulos/plataforma/vistas/AsambleasView.vue'),
   'plataforma/usuarios': () => import('@/modulos/plataforma/vistas/UsuariosView.vue'),
   'plataforma/organizaciones': () => import('@/modulos/plataforma/vistas/OrganizacionesView.vue'),
   'plataforma/normativa': () => import('@/modulos/plataforma/vistas/NormativaView.vue'),
