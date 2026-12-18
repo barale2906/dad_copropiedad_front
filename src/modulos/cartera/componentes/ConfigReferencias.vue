@@ -12,6 +12,7 @@ import HudCampo from '@/hud/componentes/HudCampo.vue'
 import { useEntidad } from '@/stores/entidad'
 import { guardarDatosPago } from '../api'
 import { useCartera } from '../store'
+import { compararCodigos } from '@/formato/codigos'
 
 const entidad = useEntidad()
 const cartera = useCartera()
@@ -20,7 +21,7 @@ const soloSin = ref(true)
 const editando = ref<Record<string, string>>({})
 const resultado = ref<string | null>(null)
 
-const ordenados = computed(() => [...cartera.bienes].sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true })))
+const ordenados = computed(() => [...cartera.bienes].sort((a, b) => compararCodigos(a.codigo, b.codigo)))
 const sinReferencia = computed(() => ordenados.value.filter((b) => !b.referencia_pago))
 const visibles = computed(() => (soloSin.value ? sinReferencia.value : ordenados.value))
 const valor = (b: BienCartera) => editando.value[b.id] ?? b.referencia_pago ?? ''

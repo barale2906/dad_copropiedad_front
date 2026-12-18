@@ -52,6 +52,12 @@ export function listarAsambleas(
   )
 }
 
+/** Permisos de la cuenta en un cliente, sin entrar a él (403 si no tiene ningún vínculo con el cliente). */
+export async function permisosEn(entidadId: string): Promise<Permiso[]> {
+  const c = await exigir(api().GET('/api/v1/entidades/{entidad_id}/capacidades', { params: en(entidadId) }))
+  return c.permisos
+}
+
 export function entidadPlataforma(entidadId: string): Promise<EntidadPlataforma | null> {
   return siExiste(exigir(api().GET('/api/v1/plataforma/entidades/{entidad_id}', { params: en(entidadId) })))
 }

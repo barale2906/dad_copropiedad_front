@@ -42,6 +42,7 @@ import { cuentaDemoId } from './cuenta'
 import { cuerpo, error, fechaDemo, json, type Manejador, sinContenido } from './http'
 import { reciboTesoreria } from './tesoreria'
 import { bienesDemo } from './unidades'
+import { compararCodigos } from '@/formato/codigos'
 
 const id = (n: number) => `01930000-0000-7000-8000-${String(n).padStart(12, '0')}`
 const CUENTA_BANCO = id(30001)
@@ -227,7 +228,7 @@ function edadesDe(corte: string) {
   const bienes = [...porBien.entries()].map(([b, e]) => {
     for (const k of Object.keys(total) as (keyof typeof total)[]) total[k] += e[k]
     return { bien_privado_id: b, codigo: codigoBien(b), deudor_persona_id: deudor(b), ...fila(e) }
-  }).sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }))
+  }).sort((a, b) => compararCodigos(a.codigo, b.codigo))
   return { corte, bienes, total: { codigo: 'Total', ...fila(total) } }
 }
 

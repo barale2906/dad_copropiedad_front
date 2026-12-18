@@ -156,8 +156,13 @@ export function bienesDelRepresentante(c: CoincidenciaMesa, conocidas: Coinciden
 /** Coeficiente total que representa un asistente (suma decimal exacta de sus bienes). */
 export const coeficienteDe = (a: Pick<Asistente, 'bienes'>): string => sumar('0', ...a.bienes.map((b) => b.coeficiente))
 
-/** Estado de una constancia de envío: el acuse de WhatsApp (Meta) manda sobre el estado del envío. */
-export function estadoConstancia(c: { estado_envio: string; acuse?: string | null }): { texto: string; tono: Tono } {
+/**
+ * Estado de una constancia de envío. En WhatsApp el acuse de Meta manda sobre el estado del
+ * envío. El correo no tiene acuse de lectura: queda «Enviado» y pasa a «Recibido» cuando la
+ * persona confirma con el enlace de su correo (`recibido_en`).
+ */
+export function estadoConstancia(c: { estado_envio: string; acuse?: string | null; recibido_en?: string | null }): { texto: string; tono: Tono } {
+  if (c.recibido_en) return { texto: 'Recibido', tono: 'exito' }
   const acuse: Record<string, { texto: string; tono: Tono }> = {
     read: { texto: 'Leído', tono: 'exito' },
     delivered: { texto: 'Entregado', tono: 'exito' },
@@ -165,15 +170,16 @@ export function estadoConstancia(c: { estado_envio: string; acuse?: string | nul
     failed: { texto: 'No llegó', tono: 'peligro' },
   }
   const envio: Record<string, { texto: string; tono: Tono }> = {
-    pendiente: { texto: 'Pendiente', tono: 'neutro' },
+    pendiente: { texto: 'En cola', tono: 'neutro' },
     enviado: { texto: 'Enviado', tono: 'info' },
     fallido: { texto: 'No se pudo enviar', tono: 'peligro' },
   }
   return (c.acuse ? acuse[c.acuse] : undefined) ?? envio[c.estado_envio] ?? { texto: c.estado_envio, tono: 'neutro' }
 }
 
-/** ¿El envío llegó (entregado o leído)? */
-export const constanciaEntregada = (c: { acuse?: string | null }) => c.acuse === 'delivered' || c.acuse === 'read'
+/** ¿La persona confirmó la convocatoria? WhatsApp entregado o leído, o correo con su enlace confirmado. */
+export const constanciaEntregada = (c: { acuse?: string | null; recibido_en?: string | null }) =>
+  !!c.recibido_en || c.acuse === 'delivered' || c.acuse === 'read'
 
 /** «T1-101, T1-102 (poder), T2-302 (mora)»: los bienes que representa un asistente. */
 export const resumenBienes = (a: Pick<Asistente, 'bienes'>) =>
@@ -450,4 +456,27 @@ export function pasosReunion(r: { estado: EstadoReunion; modalidad: Modalidad },
     cerrada: 'acta',
   }
   return todos.filter(([, , visible]) => visible).map(([id, etiqueta]) => ({ id, etiqueta, siguiente: siguiente[e] === id }))
+}
+
+/** Límites de la hoja de rótulos (los mismos del backend). */
+export const MAX_ROTULOS = 1000
+export const MAX_COPIAS_ROTULO = 20
+export const MAX_ETIQUETAS = 5000
+export const MAX_ROTULOS_POR_FILA = 6
+
+/**
+ * Ejemplares sugeridos de cada rótulo: uno por pregunta, para que cada persona entregue un
+ * ejemplar al votar cada una en papel. Sin preguntas aún, uno.
+ */
+export const copiasSugeridas = (preguntas: number): number => Math.min(Math.max(preguntas, 1), MAX_COPIAS_ROTULO)
+
+/** Qué corregir antes de pedir los rótulos (`null` si el paquete es válido). */
+export function problemaRotulos(p: { prefijo: string; desde: number; cantidad: number; copias: number; porFila: number }): string | null {
+  if (!p.prefijo.trim()) return 'Escriba el prefijo (por ejemplo ASM).'
+  if (!Number.isInteger(p.desde) || p.desde < 0) return 'El número inicial debe ser un entero desde 0.'
+  if (!Number.isInteger(p.cantidad) || p.cantidad < 1 || p.cantidad > MAX_ROTULOS) return `La cantidad va de 1 a ${MAX_ROTULOS}.`
+  if (!Number.isInteger(p.copias) || p.copias < 1 || p.copias > MAX_COPIAS_ROTULO) return `Los ejemplares de cada rótulo van de 1 a ${MAX_COPIAS_ROTULO}.`
+  if (!Number.isInteger(p.porFila) || p.porFila < 1 || p.porFila > MAX_ROTULOS_POR_FILA) return `Los rótulos por línea van de 1 a ${MAX_ROTULOS_POR_FILA}.`
+  if (p.cantidad * p.copias > MAX_ETIQUETAS) return `Son más de ${MAX_ETIQUETAS} rótulos (${p.cantidad} × ${p.copias}): imprima por partes.`
+  return null
 }

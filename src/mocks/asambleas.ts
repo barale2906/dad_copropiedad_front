@@ -27,6 +27,7 @@ import type {
   Reunion,
   Voto,
 } from '@/api/tipos'
+import { compararCodigos } from '@/formato/codigos'
 import { cuerpo, error, json, type Manejador, sinContenido } from './http'
 import { bienesDemo } from './unidades'
 
@@ -139,10 +140,13 @@ export function iniciarAsambleas(): void {
   preparacion.puntos = [punto(4011, 1, 'Verificación del quórum'), punto(4012, 2, 'Aprobación del presupuesto 2027')]
   const convocada = base(reunion(4002, 'Asamblea extraordinaria: fachada', 'convocada', { tipo: 'extraordinaria', fecha_programada: enDias(8), convocada_en: enDias(-7) }))
   convocada.puntos = [punto(4021, 1, 'Cuota extraordinaria para la fachada')]
+  const codigosDe = (i: number) => [bienesDemo()[i]?.codigo ?? '']
   convocada.constancias = [
-    { persona_id: titular(0).persona, nombre: titular(0).nombre, canal: 'whatsapp', estado_envio: 'enviado', acuse: 'read', enviado_en: enDias(-7) },
-    { persona_id: titular(1).persona, nombre: titular(1).nombre, canal: 'whatsapp', estado_envio: 'enviado', acuse: 'delivered', enviado_en: enDias(-7) },
-    { persona_id: titular(2).persona, nombre: titular(2).nombre, canal: 'correo', estado_envio: 'fallido', enviado_en: enDias(-7) },
+    { persona_id: titular(0).persona, nombre: titular(0).nombre, codigos_bienes: codigosDe(0), canal: 'whatsapp', estado_envio: 'enviado', acuse: 'read', enviado_en: enDias(-7) },
+    { persona_id: titular(1).persona, nombre: titular(1).nombre, codigos_bienes: codigosDe(1), canal: 'whatsapp', estado_envio: 'enviado', acuse: 'delivered', enviado_en: enDias(-7) },
+    { persona_id: titular(2).persona, nombre: titular(2).nombre, codigos_bienes: codigosDe(2), canal: 'correo', estado_envio: 'fallido', enviado_en: enDias(-7) },
+    { persona_id: titular(3).persona, nombre: titular(3).nombre, codigos_bienes: codigosDe(3), canal: 'correo', estado_envio: 'enviado', enviado_en: enDias(-7), recibido_en: enDias(-6) },
+    { persona_id: titular(4).persona, nombre: titular(4).nombre, codigos_bienes: codigosDe(4), canal: 'correo', estado_envio: 'enviado', enviado_en: enDias(-7) },
   ]
   const registro = base(reunion(4003, 'Asamblea ordinaria 2026', 'en_registro', { fecha_programada: enDias(0, 13), convocada_en: enDias(-20), modalidad: 'mixta', enlace_video: 'https://meet.google.com/dad-demo-2026' }))
   registro.puntos = [punto(4031, 1, 'Verificación del quórum'), punto(4032, 2, 'Informe de gestión'), punto(4033, 3, 'Elección del consejo')]
@@ -326,6 +330,27 @@ function emitirVoto(req: Request, r: ReunionDemo, x: PreguntaDemo, a: Asistente 
   return json(voto, 201)
 }
 
+/** Token demo del recibo de la convocatoria: el prefijo más el id de la reunión (el real es opaco). */
+export const PREFIJO_RECIBO = 'demo-recibo-'
+
+/** Quién confirmó ya en el demo (por token): la primera fecha se conserva. */
+const recibidos = new Map<string, string>()
+
+/**
+ * Enlace del correo de la convocatoria sin sesión (`X-Recibo`): ver la reunión no confirma nada;
+ * el POST confirma una sola vez.
+ */
+export const reciboDemo: Manejador = async (req, ruta) => {
+  if (!/^\/copropiedades\/[^/]+\/recibo-convocatoria$/.test(ruta)) return null
+  const token = req.headers.get('X-Recibo') ?? ''
+  const reunionId = token.startsWith(PREFIJO_RECIBO) ? token.slice(PREFIJO_RECIBO.length) : ''
+  const r = reuniones.find((x) => x.reunion.id === reunionId)
+  if (!r) return error(401, 'no_autenticado', 'El enlace no es válido.')
+  if (req.method === 'POST' && !recibidos.has(token)) recibidos.set(token, ahora())
+  const { titulo, tipo, modalidad, fecha_programada, lugar, enlace_video } = r.reunion
+  return json({ copropiedad: 'Conjunto Demo', titulo, tipo, modalidad, fecha_programada, lugar, enlace_video, recibido_en: recibidos.get(token) ?? null })
+}
+
 /** Token demo de la papeleta: el prefijo más el id del asistente (el real es opaco). */
 export const PREFIJO_PAPELETA = 'demo-papeleta-'
 
@@ -389,8 +414,9 @@ export const asambleas: Manejador = async (req, ruta) => {
     }
   }
   if (m === 'POST' && resto === '/rotulos') {
-    const d = await cuerpo<{ prefijo: string; cantidad: number }>(req)
-    if (!d.prefijo?.trim() || d.cantidad < 1 || d.cantidad > 500) return error(422, 'validacion', 'La cantidad va de 1 a 500.')
+    const d = await cuerpo<{ prefijo: string; cantidad: number; copias?: number }>(req)
+    if (!d.prefijo?.trim() || d.cantidad < 1 || d.cantidad > 1000) return error(422, 'validacion', 'La cantidad va de 1 a 1000.')
+    if ((d.copias ?? 1) < 1 || (d.copias ?? 1) > 20) return error(422, 'validacion', 'Los ejemplares de cada rótulo van de 1 a 20.')
     return new Response('%PDF-1.4 rotulos demo', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="rotulos.pdf"' } })
   }
 
@@ -490,10 +516,10 @@ export const asambleas: Manejador = async (req, ruta) => {
     if (Date.parse(reu.fecha_programada) < Date.now() - DIA / 2) return error(422, 'validacion', 'La fecha de la reunión ya pasó.')
     reu.estado = 'convocada'
     reu.convocada_en = ahora()
-    r.constancias = bienesDemo().slice(0, 5).map((_, i) => ({ persona_id: titular(i).persona, nombre: titular(i).nombre, canal: 'whatsapp' as const, estado_envio: 'enviado', acuse: 'sent', enviado_en: ahora() }))
+    r.constancias = bienesDemo().slice(0, 5).map((b, i) => ({ persona_id: titular(i).persona, nombre: titular(i).nombre, codigos_bienes: [b.codigo], canal: i % 2 ? ('correo' as const) : ('whatsapp' as const), estado_envio: 'enviado', ...(i % 2 ? {} : { acuse: 'sent' }), enviado_en: ahora() }))
     return json({ reunion: reu, bienes_padron: 40, envios_whatsapp: 34, envios_correo: 38, sin_contacto: 2 })
   }
-  if (m === 'GET' && sub === '/convocatoria/constancias') return json(r.constancias)
+  if (m === 'GET' && sub === '/convocatoria/constancias') return json([...r.constancias].sort((a, b) => compararCodigos(a.codigos_bienes[0] ?? '~', b.codigos_bienes[0] ?? '~')))
   if (m === 'POST' && sub === '/convocatoria/reenvio') {
     if (!['convocada', 'en_registro'].includes(reu.estado)) return error(409, 'conflicto', 'La reunión no está convocada.')
     return json({ reunion: reu, bienes_padron: 40, envios_whatsapp: 34, envios_correo: 38, sin_contacto: 2 })
@@ -561,6 +587,12 @@ export const asambleas: Manejador = async (req, ruta) => {
         ],
       }
       poderes.forEach((x) => r.poderes.push({ id: id(++consecutivo), bien_privado_id: x.bien_privado_id, apoderado_persona_id: nuevo.persona_id, soporte_archivo_id: x.soporte_archivo_id, estado: 'pendiente', registrado_en: ahora() }))
+      // Como el backend: una persona es un solo asistente; registrarla de nuevo le suma los bienes.
+      const existente = d.persona_id ? r.asistentes.find((x) => x.persona_id === d.persona_id) : undefined
+      if (existente) {
+        existente.bienes.push(...nuevo.bienes)
+        return json({ asistente: existente, token_papeleta: `${PREFIJO_PAPELETA}${existente.id}`, avisos: [] }, 201)
+      }
       r.asistentes.push(nuevo)
       const avisos = nuevo.bienes.filter((x) => x.moroso).map((x) => `${x.codigo} está en mora: ${reu.configuracion.efecto_mora === 'informativo' ? 'vota igual' : 'no vota'}.`)
       return json({ asistente: nuevo, token_papeleta: `${PREFIJO_PAPELETA}${nuevo.id}`, avisos }, 201)

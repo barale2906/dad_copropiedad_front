@@ -257,9 +257,20 @@ export function reenviarConvocatoria(id: string, reunion: string, canales: { wha
   )
 }
 
-export function imprimirRotulos(id: string, prefijo: string, desde: number, cantidad: number) {
+/** Paquete de rótulos: la serie, los ejemplares de cada número y cuántos van por línea. */
+export interface PaqueteRotulos {
+  prefijo: string
+  desde: number
+  cantidad: number
+  /** Ejemplares idénticos de cada número (uno por pregunta que se vote en papel). */
+  copias: number
+  /** Rótulos por línea; cada número empieza en una línea nueva. */
+  porFila: number
+}
+
+export function imprimirRotulos(id: string, p: PaqueteRotulos) {
   return descargar(
-    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/rotulos', { params: ph(id), body: { prefijo, desde, cantidad }, parseAs: 'blob' }),
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/rotulos', { params: ph(id), body: { prefijo: p.prefijo, desde: p.desde, cantidad: p.cantidad, copias: p.copias, por_fila: p.porFila }, parseAs: 'blob' }),
     'rotulos.pdf',
   )
 }

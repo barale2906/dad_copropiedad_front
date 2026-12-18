@@ -91,6 +91,7 @@ la copropiedad de la primera PH del demo es `01930000-0000-7000-8000-00000000000
 | Pantalla del lobby | `/pantalla/01930000-0000-7000-8000-000000000001#t=demo-pantalla-ROBLES` |
 | Comercio (cupones) | `/comercio#t=demo-cupones-ROSA` (cupón `ROSA10`; `VENCIDO1` vencido) |
 | Papeleta de asamblea | `/papeleta/01930000-0000-7000-8000-000000000001#t=demo-papeleta-<id del asistente>` (asistentes 4409 presente sin votar, 4401 ya votó, 4303 ausente; sus ids están en `src/mocks/asambleas.ts`) |
+| Recibo de la convocatoria (enlace del correo) | `/recibido/01930000-0000-7000-8000-000000000001#t=demo-recibo-01930000-0000-7000-8000-000000004002` (la asamblea extraordinaria convocada; abrir no confirma, el botón sí) |
 | Verificar un certificado | `/verificar/01930000-0000-7000-8000-000000000001` (códigos `PYS-…`/`DEU-…`; 429 tras 5 fallidos) |
 
 **Sin WebGL**: si el navegador no soporta WebGL, la maqueta 3D se reemplaza por el menú alterno.

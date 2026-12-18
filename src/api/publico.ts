@@ -1,6 +1,7 @@
 /**
  * Llamadas de las páginas públicas (sin sesión de persona): papeleta de la asamblea, directorio
- * público, pantalla del lobby, redención de cupones y verificación de certificados. La credencial
+ * público, pantalla del lobby, redención de cupones, verificación de certificados y recibo de la
+ * convocatoria (enlace del correo). La credencial
  * va en su cabecera (`credencial-externa.ts`).
  */
 import { api, exigir, idempotencia } from './cliente'
@@ -12,6 +13,7 @@ import type {
   Papeleta,
   PiezaPublicidad,
   RedencionCupon,
+  ReciboConvocatoria,
   VerificacionCertificado,
   Voto,
 } from './tipos'
@@ -43,6 +45,18 @@ export function votarPapeleta(id: string, preguntaId: string, opciones: string[]
       body: { pregunta_id: preguntaId, opciones },
     }),
   )
+}
+
+// Recibo de la convocatoria ----------------------------------------------------------------
+
+/** La convocatoria del enlace del correo y si ya se confirmó (abrirlo no confirma nada). */
+export function reciboConvocatoria(id: string): Promise<ReciboConvocatoria> {
+  return exigir(api().GET('/api/v1/copropiedades/{copropiedad_id}/recibo-convocatoria', { params: { path: ph(id), header: cabeceraDe('recibo') } }))
+}
+
+/** Confirma que recibió la convocatoria (idempotente: conserva la primera fecha). */
+export function confirmarReciboConvocatoria(id: string): Promise<ReciboConvocatoria> {
+  return exigir(api().POST('/api/v1/copropiedades/{copropiedad_id}/recibo-convocatoria', { params: { path: ph(id), header: cabeceraDe('recibo') } }))
 }
 
 // Directorio y publicidad ------------------------------------------------------------------

@@ -606,6 +606,7 @@ export type LineaCorte = S['LineaCorteDto']
 export type LadoExogena = S['LadoExogena']
 // Accesos sin sesión (plan 16)
 export type Papeleta = S['PapeletaRespuesta']
+export type ReciboConvocatoria = S['ReciboConvocatoriaRespuesta']
 export type PreguntaPapeleta = S['PreguntaPapeletaRespuesta']
 export type DirectorioPublico = S['DirectorioPublicoRespuesta']
 export type RedencionCupon = S['RedencionRespuesta']

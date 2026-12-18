@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CoincidenciaMesa } from '@/api/tipos'
 import { limpiar } from '@/api/tokens'
 import { bienesDemo } from '@/mocks/unidades'
@@ -9,11 +9,13 @@ import {
   bienesDelRepresentante,
   coeficienteDe,
   constanciaEntregada,
+  copiasSugeridas,
   estadoConstancia,
   mesaAbierta,
   grupoReunion,
   pasosReunion,
   porcentajeUnidades,
+  problemaRotulos,
   preparable,
   resumenBienes,
   superaUmbral,
@@ -109,6 +111,14 @@ describe('reglas de las asambleas', () => {
     expect(estadoConstancia({ estado_envio: 'raro' }).texto).toBe('raro')
     expect(constanciaEntregada({ acuse: 'delivered' })).toBe(true)
     expect(constanciaEntregada({ acuse: 'sent' })).toBe(false)
+  })
+
+  it('el correo no tiene acuse: queda «Enviado» hasta que la persona confirma con su enlace', () => {
+    expect(estadoConstancia({ estado_envio: 'enviado' })).toEqual({ texto: 'Enviado', tono: 'info' })
+    expect(estadoConstancia({ estado_envio: 'enviado', recibido_en: '2027-02-01T10:00:00Z' })).toEqual({ texto: 'Recibido', tono: 'exito' })
+    expect(estadoConstancia({ estado_envio: 'pendiente' }).texto).toBe('En cola')
+    expect(constanciaEntregada({ recibido_en: '2027-02-01T10:00:00Z' })).toBe(true)
+    expect(constanciaEntregada({})).toBe(false)
   })
 })
 
@@ -210,5 +220,35 @@ describe('asambleas contra el demo', { timeout: 25_000 }, () => {
     const B = vid(4001)
     await a.borrarPunto(PH, B, vid(4012))
     expect((await a.detalleReunion(PH, B)).puntos.map((p) => p.titulo)).toEqual(['Verificación del quórum'])
+  })
+})
+
+describe('rótulos para votar en papel', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('sugiere un ejemplar por pregunta, entre 1 y el máximo', () => {
+    expect(copiasSugeridas(0)).toBe(1)
+    expect(copiasSugeridas(6)).toBe(6)
+    expect(copiasSugeridas(99)).toBe(20)
+  })
+
+  it('valida el paquete igual que el backend', () => {
+    const bueno = { prefijo: 'ASM', desde: 1, cantidad: 100, copias: 4, porFila: 4 }
+    expect(problemaRotulos(bueno)).toBeNull()
+    expect(problemaRotulos({ ...bueno, prefijo: ' ' })).toContain('prefijo')
+    expect(problemaRotulos({ ...bueno, cantidad: 1001 })).toContain('1 a 1000')
+    expect(problemaRotulos({ ...bueno, copias: 0 })).toContain('1 a 20')
+    expect(problemaRotulos({ ...bueno, copias: 21 })).toContain('1 a 20')
+    expect(problemaRotulos({ ...bueno, cantidad: 1000, copias: 6 })).toContain('imprima por partes')
+    expect(problemaRotulos({ ...bueno, desde: Number.NaN })).toContain('entero')
+    expect(problemaRotulos({ ...bueno, porFila: 7 })).toContain('1 a 6')
+    expect(problemaRotulos({ ...bueno, porFila: 0 })).toContain('1 a 6')
+  })
+
+  it('el backend de demostración rechaza ejemplares fuera de rango y acepta cuántos por línea', async () => {
+    const base = { prefijo: 'ASM', desde: 1, cantidad: 10, copias: 3, porFila: 3 }
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }))
+    await expect(a.imprimirRotulos(PH, base)).resolves.toMatchObject({ nombre: 'rotulos.pdf' })
+    await expect(a.imprimirRotulos(PH, { ...base, copias: 0 })).rejects.toMatchObject({ estado: 422 })
   })
 })

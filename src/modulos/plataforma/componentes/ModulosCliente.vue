@@ -1,5 +1,9 @@
 <script setup lang="ts">
-/** Módulos contratados de un cliente: encender o apagar cada uno desde ahora (venta por módulo). */
+/**
+ * Módulos contratados de un cliente: encender o apagar cada uno desde ahora (venta por módulo).
+ * El de asambleas no se apaga con una asamblea programada o en curso (409 `conflicto`): el
+ * mensaje del backend se muestra con un enlace a la lista de asambleas para cerrarla o cancelarla.
+ */
 import { computed, ref } from 'vue'
 import type { EntidadPlataforma, Modulo } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
@@ -12,6 +16,8 @@ const props = defineProps<{ cliente: EntidadPlataforma; puedeGestionar: boolean 
 const emit = defineEmits<{ cambio: [modulos: Modulo[]] }>()
 
 const enCurso = ref<Modulo | null>(null)
+/** Último módulo que se intentó cambiar (el aviso de un conflicto depende de cuál fue). */
+const intentado = ref<Modulo | null>(null)
 const resultado = ref<string | null>(null)
 const modulos = computed(() => modulosDe(props.cliente.tipo))
 const activo = (m: Modulo) => props.cliente.modulos.includes(m)
@@ -27,6 +33,7 @@ const cambiar = useAccion(async (_clave, m: Modulo) => {
 
 async function alternar(m: Modulo) {
   enCurso.value = m
+  intentado.value = m
   resultado.value = null
   const r = await cambiar.ejecutar(m)
   enCurso.value = null
@@ -74,6 +81,12 @@ async function alternar(m: Modulo) {
     role="alert"
   >
     {{ cambiar.error.value }}
+    <RouterLink
+      v-if="cambiar.codigo.value === 'conflicto' && intentado === 'asambleas'"
+      :to="{ name: 'modulo', params: { ...$route.params, seccion: 'plataforma', accion: 'asambleas', id: '' } }"
+    >
+      Ver las asambleas de los clientes
+    </RouterLink>
   </p>
 </template>
 

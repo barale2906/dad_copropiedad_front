@@ -383,7 +383,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Termina un módulo en una copropiedad desde ahora; el historial de periodos se conserva. */
+        /**
+         * Termina un módulo en una copropiedad desde ahora; el historial de periodos se conserva.
+         *     El de asambleas no termina con una reunión convocada, en registro, instalada o suspendida.
+         */
         delete: {
             parameters: {
                 query?: never;
@@ -418,6 +421,15 @@ export interface paths {
                 };
                 /** @description Sin `plataforma.modulos.gestionar` */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Asambleas con una reunión programada o en curso: se cierra o cancela antes (`conflicto`) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -25271,7 +25283,12 @@ export interface paths {
             };
         };
         put?: never;
-        /** Crea una reunión en borrador con su configuración (poderes, mora, base de cómputo). */
+        /**
+         * Crea una reunión en borrador con su configuración (poderes, mora, base de cómputo).
+         * @description Una asamblea **ordinaria** que se reúne (no la consulta por escrito) nace con el orden del día
+         *     habitual de 15 puntos, con los años según su fecha; se edita mientras esté en borrador.
+         *     La extraordinaria nace sin puntos.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -28530,7 +28547,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Hoja de rótulos genéricos numerados en Code 128 (PDF para imprimir). */
+        /**
+         * Hoja de rótulos genéricos numerados en Code 128 (PDF para imprimir), con los ejemplares de
+         *     cada número y los que quepan por línea. No depende del estado de la reunión.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -28583,7 +28603,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Cantidad o prefijo inválidos (`validacion`) */
+                /** @description Cantidad, ejemplares, rótulos por línea, total o prefijo inválidos (o barras demasiado finas para tantos por línea) (`validacion`) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -29200,6 +29220,110 @@ export interface paths {
                 };
                 /** @description Ya votó (`ya_voto`) o la pregunta cerró (`conflicto_estado`) */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Demasiadas peticiones desde esta IP (`demasiadas_peticiones`, cabecera `Retry-After`) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/recibo-convocatoria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** La convocatoria a la que corresponde el enlace del correo y si ya se confirmó. */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Token del enlace personal del correo */
+                    "X-Recibo": string;
+                };
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Convocatoria del enlace */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReciboConvocatoriaRespuesta"];
+                    };
+                };
+                /** @description Token inválido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Demasiadas peticiones desde esta IP (`demasiadas_peticiones`, cabecera `Retry-After`) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Confirma que la persona recibió la convocatoria. Idempotente: conserva la primera fecha. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Token del enlace personal del correo */
+                    "X-Recibo": string;
+                };
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Recibo confirmado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReciboConvocatoriaRespuesta"];
+                    };
+                };
+                /** @description Token inválido (`no_autenticado`) */
+                401: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -52237,14 +52361,32 @@ export interface components {
             /** Format: uuid */
             persona_id: string;
             nombre: string;
+            /**
+             * @description Códigos de los bienes privados que representa la persona en el padrón (por ejemplo
+             *     `T1-101`), para identificarla sin depender del nombre.
+             * @example [
+             *       "T1-101",
+             *       "T1-102"
+             *     ]
+             */
+            codigos_bienes: string[];
             /** @description `whatsapp` o `correo`. */
             canal: components["schemas"]["CanalConvocatoria"];
-            /** @description `pendiente`, `enviado` o `fallido`. */
+            /**
+             * @description `pendiente` (en cola), `enviado` (el servidor de correo o WhatsApp lo aceptó) o
+             *     `fallido`. El correo no tiene acuse de lectura: su prueba es `enviado` con `enviado_en`.
+             */
             estado_envio: string;
             /** @description Último acuse de WhatsApp: `sent`, `delivered`, `read` o `failed`. */
             acuse?: string | null;
             /** Format: date-time */
             enviado_en?: string | null;
+            /**
+             * Format: date-time
+             * @description Solo en correo: cuándo la persona confirmó con el enlace del correo que recibió la
+             *     convocatoria; `null` si todavía no (o si el correo salió sin enlace).
+             */
+            recibido_en?: string | null;
         };
         /** @description Documentos electrónicos de una entidad y un tipo en el periodo. */
         ConsumoDocumentosRespuesta: {
@@ -59503,6 +59645,24 @@ export interface components {
             /** @example La placa no corresponde a la tarjeta de propiedad */
             motivo: string;
         };
+        /** @description Lo que ve la persona al abrir el enlace del correo. */
+        ReciboConvocatoriaRespuesta: {
+            /** @description Copropiedad que convoca. */
+            copropiedad: string;
+            titulo: string;
+            tipo: components["schemas"]["TipoReunion"];
+            modalidad: components["schemas"]["Modalidad"];
+            /** Format: date-time */
+            fecha_programada: string;
+            lugar?: string | null;
+            /** @description Enlace de la reunión virtual, si la hay. */
+            enlace_video?: string | null;
+            /**
+             * Format: date-time
+             * @description Cuándo confirmó que recibió la convocatoria; `null` si todavía no.
+             */
+            recibido_en?: string | null;
+        };
         /** @description Recibo no identificado desde un crédito del extracto. */
         ReciboNoIdentificadoPeticion: {
             /** @example Consignación por identificar */
@@ -60418,6 +60578,20 @@ export interface components {
              * @example 300
              */
             cantidad: number;
+            /**
+             * Format: int32
+             * @description Ejemplares idénticos de cada número, uno por pregunta que se vote en papel (1 a 20; por
+             *     omisión 1). Salen juntos: se recorta la tira de cada persona.
+             * @example 4
+             */
+            copias?: number | null;
+            /**
+             * Format: int32
+             * @description Rótulos por línea (1 a 6; por omisión, los ejemplares de cada número: una línea por
+             *     número). De ello depende el ancho de las barras. Cada número empieza en una línea nueva.
+             * @example 6
+             */
+            por_fila?: number | null;
         };
         /** @description Rubro de un estado financiero. */
         RubroDto: {

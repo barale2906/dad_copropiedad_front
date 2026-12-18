@@ -141,6 +141,40 @@ test.describe('consola de la plataforma', () => {
     await expect(page.getByRole('link', { name: 'Centro de operación' })).toBeAttached()
   })
 
+  test('crear una asamblea elige el cliente y respeta sus permisos', async ({ page }) => {
+    await abrir(page, 'asambleas')
+    await page.getByRole('button', { name: 'Nueva asamblea' }).click()
+    const dialogo = page.getByRole('dialog', { name: /Nueva asamblea/ })
+    // Solo copropiedades activas con asambleas contratadas.
+    await expect(dialogo.getByRole('button', { name: /Conjunto Residencial Los Robles/ })).toBeVisible()
+    await expect(dialogo.getByRole('button', { name: /Torres del Parque/ })).toHaveCount(0)
+    await dialogo.getByRole('button', { name: /Conjunto Residencial Los Robles/ }).click()
+    await expect(page.getByRole('alert')).toContainText('No tiene permisos en Conjunto Residencial Los Robles')
+
+    // Con un acceso de soporte (solo lectura) no puede convocar: se avisa y no se sale de la consola.
+    await page.getByRole('link', { name: /Abra un acceso de soporte/ }).click()
+    await page.getByRole('button', { name: 'Ver como soporte' }).click()
+    await page.getByRole('dialog', { name: 'Ver como soporte' }).getByLabel('Motivo').fill('Revisar si puede crear')
+    await page.getByRole('dialog', { name: 'Ver como soporte' }).getByRole('button', { name: 'Abrir en solo lectura' }).click()
+    await expect(page).toHaveURL(new RegExp(`/e/${ROBLES}`))
+    await page.goBack()
+    await page.getByRole('navigation', { name: 'Ruta' }).getByRole('link', { name: 'Centro de operación' }).click()
+    await page.getByRole('main').getByRole('link', { name: /^Asambleas/ }).click()
+    await page.getByRole('button', { name: 'Nueva asamblea' }).click()
+    await page.getByRole('dialog', { name: /Nueva asamblea/ }).getByRole('button', { name: /Conjunto Residencial Los Robles/ }).click()
+    await expect(page.getByRole('alert')).toContainText('no puede crear asambleas en Conjunto Residencial Los Robles')
+    await expect(page).toHaveURL(/plataforma\/asambleas/)
+  })
+
+  test('no apaga asambleas con una asamblea programada o en curso', async ({ page }) => {
+    await abrir(page, `clientes/${ROBLES}`)
+    await page.getByRole('button', { name: /^Apagar Asambleas/ }).click()
+    await expect(page.getByRole('alert')).toContainText('asambleas programadas o en curso')
+    await expect(page.getByRole('button', { name: /^Apagar Asambleas/ })).toBeVisible()
+    await page.getByRole('alert').getByRole('link', { name: 'Ver las asambleas de los clientes' }).click()
+    await expect(page).toHaveURL(/plataforma\/asambleas/)
+  })
+
   test('moderación con cuatro ojos: lo propio lo modera otra cuenta', async ({ page }) => {
     await abrir(page, 'moderacion')
     await page.getByRole('button', { name: 'Aprobar Uniformes listos en una semana' }).click()

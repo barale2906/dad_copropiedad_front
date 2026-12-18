@@ -21,6 +21,7 @@ import type {
 } from '@/api/tipos'
 import { puedeAprobar } from '@/composables/reglas'
 import { comparar, esDecimal, sumar } from '@/formato/decimales'
+import { compararCodigos } from '@/formato/codigos'
 
 type Tono = 'exito' | 'aviso' | 'peligro' | 'info' | 'neutro'
 
@@ -127,7 +128,7 @@ export function cobrosPorBien(cobros: CobroPrevisto[]): { bienId: string; codigo
     if (!actual.conceptos.includes(c.concepto_codigo)) actual.conceptos.push(c.concepto_codigo)
     porBien.set(c.bien_privado_id, actual)
   }
-  return [...porBien.values()].sort((a, b) => comparar(b.total, a.total) || a.codigo.localeCompare(b.codigo, 'es', { numeric: true }))
+  return [...porBien.values()].sort((a, b) => comparar(b.total, a.total) || compararCodigos(a.codigo, b.codigo))
 }
 
 // Recaudos -------------------------------------------------------------------------------------

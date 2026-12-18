@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { BienCartera, ConceptoCobro } from '@/api/tipos'
 import { bienes as pedirBienes, conceptos as pedirConceptos } from './api'
+import { compararCodigos } from '@/formato/codigos'
 
 /**
  * Unidades (con su referencia de pago) y conceptos de cobro de la PH activa, que comparten las
@@ -13,7 +14,7 @@ export const useCartera = defineStore('cartera', () => {
   const conceptos = ref<ConceptoCobro[]>([])
   let pendiente: Promise<void> | null = null
 
-  const porCodigo = (a: BienCartera, b: BienCartera) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true })
+  const porCodigo = (a: BienCartera, b: BienCartera) => compararCodigos(a.codigo, b.codigo)
   const opcionesBien = computed(() => [...bienes.value].sort(porCodigo).map((b) => ({ valor: b.id, etiqueta: b.codigo })))
 
   async function recargar(id: string): Promise<void> {

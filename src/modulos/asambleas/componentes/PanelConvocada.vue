@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /**
- * Después de convocar: constancias de envío con su acuse (prueba de la convocatoria), reenvío
- * y bienes en mora (por códigos o planilla), que se pueden marcar hasta que se instale.
+ * Después de convocar: el reenvío de la convocatoria (arriba), las constancias de envío con su
+ * acuse (prueba de la convocatoria; una tarjeta por persona, en el orden de los bienes), la
+ * impresión de rótulos y los bienes en mora (por códigos o planilla), que se pueden marcar hasta
+ * que se instale.
  */
 import { computed, onMounted, ref } from 'vue'
 import { mensajeDeError } from '@/api/errores'
@@ -14,7 +16,9 @@ import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudPanel from '@/hud/componentes/HudPanel.vue'
 import { useEntidad } from '@/stores/entidad'
+import IImprimir from '~icons/tabler/printer'
 import { constancias, marcarMorosos, reenviarConvocatoria } from '../api'
+import ImprimirRotulos from './ImprimirRotulos.vue'
 import { constanciaEntregada, estadoConstancia } from '../reglas'
 
 const props = defineProps<{ entidadId: string; reunionId: string; moraEditable: boolean; reenviable?: boolean }>()
@@ -26,6 +30,7 @@ const error = ref<string | null>(null)
 const lista = ref<Constancia[]>([])
 const codigos = ref('')
 const resultado = ref<ResultadoMorosos | null>(null)
+const imprimiendo = ref(false)
 const entregadas = computed(() => lista.value.filter(constanciaEntregada).length)
 
 const whatsapp = ref(true)
@@ -80,48 +85,37 @@ onMounted(cargar)
       @reintentar="cargar"
     />
     <template v-else>
-      <p class="texto-2">
-        {{ entregadas }} de {{ lista.length }} envíos con acuse de entrega.
-      </p>
-      <ul
-        class="lista"
-        aria-label="Constancias de envío"
+      <form
+        v-if="reenviable"
+        class="reenvio"
+        aria-label="Reenviar la convocatoria"
+        @submit.prevent="reenviar"
       >
-        <li
-          v-for="(c, i) in lista"
-          :key="i"
+        <span class="texto-2">Reenviar a los representantes del padrón:</span>
+        <label class="casilla"><input
+          v-model="whatsapp"
+          type="checkbox"
+        > WhatsApp</label>
+        <label class="casilla"><input
+          v-model="correo"
+          type="checkbox"
+        > Correo</label>
+        <HudBoton
+          tipo="submit"
+          variante="secundario"
+          :cargando="reenvio.cargando.value"
+          :deshabilitado="!whatsapp && !correo"
         >
-          <span class="crece">
-            <strong>{{ c.nombre }}</strong>
-            <small>{{ c.canal === 'whatsapp' ? 'WhatsApp' : 'Correo' }}{{ c.enviado_en ? ` · ${fechaHora(c.enviado_en, zona)}` : '' }}</small>
-          </span>
-          <HudInsignia :tono="estadoConstancia(c).tono">
-            {{ estadoConstancia(c).texto }}
-          </HudInsignia>
-        </li>
-      </ul>
-    </template>
-  </HudPanel>
-
-  <HudPanel
-    v-if="reenviable"
-    etiqueta="Reenviar la convocatoria"
-  >
-    <form
-      class="campos"
-      @submit.prevent="reenviar"
-    >
-      <p class="texto-2">
-        Se envía de nuevo a los representantes del padrón. Útil si un mensaje no llegó o se corrigió un teléfono o un correo.
-      </p>
-      <label class="casilla"><input
-        v-model="whatsapp"
-        type="checkbox"
-      > WhatsApp</label>
-      <label class="casilla"><input
-        v-model="correo"
-        type="checkbox"
-      > Correo electrónico</label>
+          Reenviar la convocatoria
+        </HudBoton>
+        <HudBoton
+          v-if="entidad.tienePermiso('asambleas.registrar')"
+          variante="fantasma"
+          @click="imprimiendo = true"
+        >
+          <IImprimir aria-hidden="true" /> Imprimir rótulos
+        </HudBoton>
+      </form>
       <p
         v-if="reenviado"
         class="ok"
@@ -136,18 +130,43 @@ onMounted(cargar)
       >
         {{ reenvio.error.value }}
       </p>
-      <div class="botones">
-        <HudBoton
-          tipo="submit"
-          variante="secundario"
-          :cargando="reenvio.cargando.value"
-          :deshabilitado="!whatsapp && !correo"
+      <p class="texto-2">
+        {{ entregadas }} de {{ lista.length }} envíos confirmados.
+      </p>
+      <p class="texto-2">
+        WhatsApp se confirma con el acuse de entrega. El correo no tiene acuse de lectura: queda «Enviado» y pasa a «Recibido»
+        cuando la persona abre el enlace de su correo y confirma.
+      </p>
+      <ul
+        class="tarjetas"
+        aria-label="Constancias de envío"
+      >
+        <li
+          v-for="(c, i) in lista"
+          :key="i"
         >
-          Reenviar
-        </HudBoton>
-      </div>
-    </form>
+          <span class="codigo">
+            <span><span class="rotulo-codigo">Código</span> <strong>{{ c.codigos_bienes.join(', ') || 'Sin bienes' }}</strong></span>
+            <HudInsignia :tono="estadoConstancia(c).tono">
+              {{ estadoConstancia(c).texto }}
+            </HudInsignia>
+          </span>
+          <span class="propietario">{{ c.nombre }}</span>
+          <span class="contacto">{{ c.canal === 'whatsapp' ? 'WhatsApp' : 'Correo' }}{{ c.enviado_en ? ` · ${fechaHora(c.enviado_en, zona)}` : '' }}</span>
+          <span
+            v-if="c.recibido_en"
+            class="contacto"
+          >Recibido {{ fechaHora(c.recibido_en, zona) }}</span>
+        </li>
+      </ul>
+    </template>
   </HudPanel>
+
+  <ImprimirRotulos
+    v-model:abierto="imprimiendo"
+    :entidad-id="entidadId"
+    :reunion-id="reunionId"
+  />
 
   <HudPanel
     v-if="moraEditable"
@@ -191,3 +210,52 @@ onMounted(cargar)
 </template>
 
 <style scoped src="../vistas/asambleas.css"></style>
+<style scoped>
+.reenvio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.tarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tarjetas > li {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--linea);
+  background: var(--superficie);
+}
+
+.codigo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.rotulo-codigo {
+  color: var(--texto-2);
+  font-size: 13px;
+}
+
+.propietario,
+.contacto {
+  overflow-wrap: anywhere;
+}
+
+.contacto {
+  color: var(--texto-2);
+  font-size: 13px;
+}
+</style>

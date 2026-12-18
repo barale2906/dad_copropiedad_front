@@ -49,7 +49,7 @@ describe('páginas públicas contra el demo', () => {
     prepararConDemo()
   })
 
-  const con = (tipo: 'papeleta' | 'directorio' | 'pantalla' | 'comercio', token: string) => tomarCredencial(tipo, { nav: nav(`#t=${token}`) })
+  const con = (tipo: 'papeleta' | 'directorio' | 'pantalla' | 'comercio' | 'recibo', token: string) => tomarCredencial(tipo, { nav: nav(`#t=${token}`) })
 
   it('la credencial va en su cabecera y nunca con la sesión de la persona', async () => {
     await useSesion().iniciar('admin', 'x')
@@ -89,6 +89,19 @@ describe('páginas públicas contra el demo', () => {
     expect((await p.ingresoPapeleta(PH)).presente).toBe(true)
     expect((await p.salidaPapeleta(PH)).presente).toBe(false)
     await expect(p.salidaPapeleta(PH)).rejects.toMatchObject({ estado: 409 })
+  })
+
+  it('recibo de la convocatoria: ver no confirma, confirmar conserva la primera fecha y la credencial va en X-Recibo', async () => {
+    olvidarCredencial('recibo')
+    con('recibo', `demo-recibo-${vid(4002)}`)
+    const antes = await p.reciboConvocatoria(PH)
+    expect(antes.titulo).toBe('Asamblea extraordinaria: fachada')
+    expect(antes.recibido_en).toBeNull()
+    const primera = await p.confirmarReciboConvocatoria(PH)
+    expect(primera.recibido_en).not.toBeNull()
+    expect((await p.confirmarReciboConvocatoria(PH)).recibido_en).toBe(primera.recibido_en)
+    con('recibo', 'inventado')
+    expect(p.enlaceNoValido(await p.reciboConvocatoria(PH).catch((x: unknown) => x))).toBe(true)
   })
 
   it('un token que no corresponde es un enlace no válido', async () => {

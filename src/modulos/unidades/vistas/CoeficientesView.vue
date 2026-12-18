@@ -25,6 +25,7 @@ import { activarCuadro, arbol, crearCuadro, cuadros, detalleCuadro, guardarCoefi
 import { aplanarArbol } from '../bienes'
 import { ESTADO_CUADRO, textoDiferencia } from '../coeficientes'
 import EditorCoeficientes from '../componentes/EditorCoeficientes.vue'
+import { compararCodigos } from '@/formato/codigos'
 
 const route = useRoute()
 const router = useRouter()
@@ -129,9 +130,7 @@ async function cargarDetalle() {
     const ids = new Set(activos.map((b) => b.id))
     const sobrantes = d.coeficientes.filter((c) => !ids.has(c.bien_privado_id)).map((c) => c.bien_privado_id)
     await bienes.resolver(sobrantes)
-    filas.value = [...activos.map((b) => ({ id: b.id, codigo: b.codigo })), ...sobrantes.map((s) => ({ id: s, codigo: bienes.codigo(s) }))].sort((x, y) =>
-      x.codigo.localeCompare(y.codigo, 'es', { numeric: true }),
-    )
+    filas.value = [...activos.map((b) => ({ id: b.id, codigo: b.codigo })), ...sobrantes.map((s) => ({ id: s, codigo: bienes.codigo(s) }))].sort((x, y) => compararCodigos(x.codigo, y.codigo))
     valores.value = Object.fromEntries(d.coeficientes.map((c) => [c.bien_privado_id, c.coeficiente]))
     estado.value = 'listo'
   } catch (e) {

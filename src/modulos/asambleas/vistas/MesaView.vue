@@ -15,7 +15,6 @@ import { useListado } from '@/composables/useListado'
 import { useRefresco } from '@/composables/useRefresco'
 import { fechaHora } from '@/formato/fechas'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
-import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -24,8 +23,9 @@ import MedidorQuorum from '@/hud/componentes/MedidorQuorum.vue'
 import QrCompartir from '@/hud/componentes/QrCompartir.vue'
 import { useEntidad } from '@/stores/entidad'
 import IImprimir from '~icons/tabler/printer'
-import { asistentes, detalleReunion, fotoQuorum, imprimirRotulos, listarReuniones, tablero } from '../api'
+import { asistentes, detalleReunion, fotoQuorum, listarReuniones, tablero } from '../api'
 import BuscadorMesa from '../componentes/BuscadorMesa.vue'
+import ImprimirRotulos from '../componentes/ImprimirRotulos.vue'
 import ListaAsistentes from '../componentes/ListaAsistentes.vue'
 import PoderesPendientes from '../componentes/PoderesPendientes.vue'
 import { ESTADO_REUNION, mesaAbierta, umbralQuorum } from '../reglas'
@@ -69,12 +69,7 @@ async function dejarEnElActa() {
   if (r.ok) resultado.value = `Quórum registrado para el acta: ${r.valor.porcentaje_coeficiente} % del coeficiente.`
 }
 
-// Rótulos
 const imprimiendo = ref(false)
-const prefijo = ref('ASM')
-const desde = ref('1')
-const cantidad = ref('50')
-const rotulos = useAccion(() => imprimirRotulos(id.value, prefijo.value.trim().toUpperCase(), parseInt(desde.value, 10), parseInt(cantidad.value, 10)))
 
 async function registrado(r: RegistroAsistente) {
   resultado.value = `${r.asistente.nombre} registrado con ${r.asistente.bienes.length} bien(es).`
@@ -90,10 +85,6 @@ async function cambio(texto: string) {
   resultado.value = texto
   avisos.value = []
   await recargarAsistentes()
-}
-
-async function imprimir() {
-  if ((await rotulos.ejecutar()).ok) imprimiendo.value = false
 }
 
 async function recargarAsistentes() {
@@ -244,6 +235,7 @@ watch(reunionId, () => {
             :entidad-id="id"
             :reunion-id="reunion.id"
             :asistentes="lista"
+            :exige-soporte="reunion.configuracion.exigir_soporte_poder ?? false"
             @cambio="cambio"
           />
         </HudPanel>
@@ -257,59 +249,11 @@ watch(reunionId, () => {
           />
         </HudPanel>
 
-        <HudDialogo
+        <ImprimirRotulos
           v-model:abierto="imprimiendo"
-          titulo="Imprimir rótulos"
-        >
-          <form
-            id="formulario-rotulos"
-            class="campos"
-            @submit.prevent="imprimir"
-          >
-            <p class="texto-2">
-              Hoja en PDF con rótulos Code 128 para recortar y entregar a quienes votan en papel.
-            </p>
-            <HudCampo
-              v-model="prefijo"
-              etiqueta="Prefijo"
-              autocompletar="off"
-            />
-            <div class="filtros">
-              <HudCampo
-                v-model="desde"
-                etiqueta="Desde el número"
-                modo-entrada="numeric"
-              />
-              <HudCampo
-                v-model="cantidad"
-                etiqueta="Cantidad"
-                modo-entrada="numeric"
-              />
-            </div>
-            <p
-              v-if="rotulos.error.value"
-              class="error"
-              role="alert"
-            >
-              {{ rotulos.error.value }}
-            </p>
-          </form>
-          <template #acciones>
-            <HudBoton
-              variante="fantasma"
-              @click="imprimiendo = false"
-            >
-              Cancelar
-            </HudBoton>
-            <HudBoton
-              tipo="submit"
-              form="formulario-rotulos"
-              :cargando="rotulos.cargando.value"
-            >
-              Descargar PDF
-            </HudBoton>
-          </template>
-        </HudDialogo>
+          :entidad-id="id"
+          :reunion-id="reunion.id"
+        />
       </template>
     </template>
 

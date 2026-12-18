@@ -12,9 +12,10 @@ import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudSelector from '@/hud/componentes/HudSelector.vue'
 import LectorQr from '@/hud/componentes/LectorQr.vue'
 import { asignarRotulo, reingreso, salida } from '../api'
+import AgregarBienAsistente from './AgregarBienAsistente.vue'
 import { coeficienteDe, MOTIVO_SALIDA, resumenBienes } from '../reglas'
 
-const props = defineProps<{ entidadId: string; reunionId: string; asistentes: Asistente[] }>()
+const props = defineProps<{ entidadId: string; reunionId: string; asistentes: Asistente[]; exigeSoporte?: boolean }>()
 const emit = defineEmits<{ cambio: [texto: string] }>()
 
 const filtro = ref('')
@@ -31,6 +32,10 @@ const motivo = ref<MotivoSalida>('se_retiro')
 const detalle = ref('')
 const registrarSalida = useAccion(() => salida(props.entidadId, props.reunionId, saliendo.value?.id ?? '', motivo.value, detalle.value))
 const volver = useAccion((_c, a: Asistente) => reingreso(props.entidadId, props.reunionId, a.id))
+
+// Agregar inmuebles al mismo asistente
+const agregando = ref<Asistente | null>(null)
+const abiertoAgregar = computed({ get: () => !!agregando.value, set: (si: boolean) => !si && (agregando.value = null) })
 
 // Rótulo
 const rotulando = ref<Asistente | null>(null)
@@ -130,6 +135,12 @@ function abrirSalida(a: Asistente) {
             Reingreso<span class="solo-lector"> de {{ a.nombre }}</span>
           </HudBoton>
           <HudBoton
+            variante="secundario"
+            @click="agregando = a"
+          >
+            Agregar inmueble<span class="solo-lector"> a {{ a.nombre }}</span>
+          </HudBoton>
+          <HudBoton
             variante="fantasma"
             @click="abrirRotulo(a)"
           >
@@ -226,6 +237,15 @@ function abrirSalida(a: Asistente) {
         </HudBoton>
       </template>
     </HudDialogo>
+
+    <AgregarBienAsistente
+      v-model:abierto="abiertoAgregar"
+      :entidad-id="entidadId"
+      :reunion-id="reunionId"
+      :asistente="agregando"
+      :exige-soporte="exigeSoporte ?? false"
+      @agregado="(t) => emit('cambio', t)"
+    />
   </div>
 </template>
 

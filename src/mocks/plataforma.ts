@@ -337,6 +337,10 @@ async function atenderClientes(req: Request, ruta: string, url: URL): Promise<Re
       return json({ modulo: mod, desde: new Date().toISOString(), hasta: null, linea_suscripcion_id: lineaId }, 201)
     }
     if (m === 'DELETE') {
+      // Igual que el backend: asambleas no termina con una reunión programada o en curso (la demo las tiene en la primera PH).
+      if (modulo[2] === 'asambleas' && c.id === clientes[0]?.id && reunionesDemo().some((r) => ['convocada', 'en_registro', 'instalada', 'suspendida'].includes(r.estado))) {
+        return error(409, 'conflicto', 'hay asambleas programadas o en curso: ciérrelas o cancélelas antes de terminar el módulo')
+      }
       const antes = c.modulos.length
       c.modulos = c.modulos.filter((x) => x !== modulo[2])
       return json({ terminados: antes - c.modulos.length })

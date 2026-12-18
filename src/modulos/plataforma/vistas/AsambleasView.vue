@@ -2,16 +2,19 @@
 /**
  * Seguimiento de las asambleas de todos los clientes. «Gestionar» entra a la copropiedad y abre
  * la asamblea con sus pantallas normales: cada acción queda con sus permisos y su auditoría allí.
- * Sin permisos en el cliente, se ofrece su ficha para abrir un acceso de soporte.
+ * «Nueva asamblea» elige el cliente y abre la pantalla de convocar de esa copropiedad (la misma
+ * de siempre, con sus permisos). Sin permisos en el cliente, se ofrece su ficha para abrir un
+ * acceso de soporte.
  */
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { AsambleaPlataforma } from '@/api/tipos'
+import type { AsambleaPlataforma, EntidadPlataforma, Permiso } from '@/api/tipos'
 import { useListado } from '@/composables/useListado'
 import { fechaHora } from '@/formato/fechas'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCargarMas from '@/hud/componentes/HudCargarMas.vue'
+import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudSelector from '@/hud/componentes/HudSelector.vue'
@@ -19,7 +22,9 @@ import { ESTADO_REUNION, GRUPO_REUNION, type GrupoDeReunion, TIPO_REUNION } from
 import { useEntidad } from '@/stores/entidad'
 import { useSesion } from '@/stores/sesion'
 import IGestionar from '~icons/tabler/arrow-right'
-import { listarAsambleas } from '../api-clientes'
+import IMas from '~icons/tabler/plus'
+import { listarAsambleas, permisosEn } from '../api-clientes'
+import ElegirClienteAsamblea from '../componentes/ElegirClienteAsamblea.vue'
 
 const router = useRouter()
 const sesion = useSesion()
@@ -32,31 +37,55 @@ const opcionesGrupo = [
   ...(Object.keys(GRUPO_REUNION) as GrupoDeReunion[]).map((g) => ({ valor: g, etiqueta: GRUPO_REUNION[g] })),
 ]
 
-const sinAcceso = ref<AsambleaPlataforma | null>(null)
+/** Cliente al que no se pudo entrar o donde la cuenta no puede convocar. */
+const aviso = ref<{ entidadId: string; nombre: string; motivo: 'acceso' | 'convocar' } | null>(null)
 const entrando = ref('')
+const eligiendo = ref(false)
 
-async function gestionar(a: AsambleaPlataforma) {
-  sinAcceso.value = null
-  entrando.value = a.id
+/**
+ * Entra a la copropiedad y abre `destino` en ella. Si la cuenta no tiene acceso, o no tiene
+ * `permiso`, avisa sin salir de la plataforma (el permiso se consulta antes de entrar).
+ */
+async function irA(cliente: { id: string; nombre: string }, destino: Record<string, string>, permiso?: Permiso) {
+  aviso.value = null
+  entrando.value = cliente.id
   const plataforma = entidad.activa?.entidad_id ?? ''
   try {
-    await entidad.entrar(a.entidad_id)
+    if (permiso && !(await permisosEn(cliente.id)).includes(permiso)) {
+      aviso.value = { entidadId: cliente.id, nombre: cliente.nombre, motivo: 'convocar' }
+      return
+    }
+    await entidad.entrar(cliente.id)
   } catch {
-    sinAcceso.value = a
+    aviso.value = { entidadId: cliente.id, nombre: cliente.nombre, motivo: 'acceso' }
     return
   } finally {
     entrando.value = ''
   }
   sesion.entrarDesdeOperacion(plataforma)
-  await router.push({ name: 'modulo', params: { entidadId: a.entidad_id, seccion: 'asambleas', accion: 'reuniones', id: a.id } })
+  await router.push({ name: 'modulo', params: { entidadId: cliente.id, seccion: 'asambleas', ...destino } })
+}
+
+function gestionar(a: AsambleaPlataforma) {
+  return irA({ id: a.entidad_id, nombre: a.entidad }, { accion: 'reuniones', id: a.id })
+}
+
+async function nueva(c: EntidadPlataforma) {
+  eligiendo.value = false
+  await irA(c, { accion: 'convocar' }, 'asambleas.convocar')
 }
 </script>
 
 <template>
   <section aria-labelledby="titulo-asambleas">
-    <h1 id="titulo-asambleas">
-      Asambleas de los clientes
-    </h1>
+    <header>
+      <h1 id="titulo-asambleas">
+        Asambleas de los clientes
+      </h1>
+      <HudBoton @click="eligiendo = true">
+        <IMas aria-hidden="true" /> Nueva asamblea
+      </HudBoton>
+    </header>
     <div class="filtros">
       <HudCampo
         v-model="filtros.q"
@@ -70,14 +99,21 @@ async function gestionar(a: AsambleaPlataforma) {
       />
     </div>
     <p
-      v-if="sinAcceso"
+      v-if="aviso?.motivo === 'acceso'"
       class="aviso"
       role="alert"
     >
-      No tiene permisos en {{ sinAcceso.entidad }}.
-      <RouterLink :to="{ name: 'modulo', params: { ...$route.params, accion: 'clientes', id: sinAcceso.entidad_id } }">
+      No tiene permisos en {{ aviso.nombre }}.
+      <RouterLink :to="{ name: 'modulo', params: { ...$route.params, accion: 'clientes', id: aviso.entidadId } }">
         Abra un acceso de soporte o asígnese un rol en su ficha
       </RouterLink>.
+    </p>
+    <p
+      v-else-if="aviso"
+      class="aviso"
+      role="alert"
+    >
+      Su cuenta no puede crear asambleas en {{ aviso.nombre }}: necesita el permiso para convocarlas.
     </p>
     <HudEstado
       v-if="listado.estado.value === 'cargando'"
@@ -123,6 +159,15 @@ async function gestionar(a: AsambleaPlataforma) {
         @cargar="listado.cargarMas()"
       />
     </template>
+    <HudDialogo
+      v-model:abierto="eligiendo"
+      titulo="Nueva asamblea: elija el cliente"
+    >
+      <ElegirClienteAsamblea
+        v-if="eligiendo"
+        @elegir="nueva"
+      />
+    </HudDialogo>
   </section>
 </template>
 
@@ -130,6 +175,14 @@ async function gestionar(a: AsambleaPlataforma) {
 section {
   display: grid;
   gap: 16px;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 h1 {

@@ -6,13 +6,14 @@ import { limpiar } from '@/api/tokens'
 import EnlaceNoValido from '@/pantallas/publicas/EnlaceNoValido.vue'
 import MarcoPublico from '@/pantallas/publicas/MarcoPublico.vue'
 import PapeletaView from '@/pantallas/publicas/PapeletaView.vue'
+import ReciboConvocatoriaView from '@/pantallas/publicas/ReciboConvocatoriaView.vue'
 import VerificarView from '@/pantallas/publicas/VerificarView.vue'
 import { prepararConDemo } from './ayudantes'
 
 const PH = '01930000-0000-7000-8000-000000000001'
 const vid = (n: number) => `01930000-0000-7000-8000-${String(n).padStart(12, '0')}`
 
-async function montar(componente: typeof PapeletaView | typeof VerificarView, ruta: string, hash = '') {
+async function montar(componente: typeof PapeletaView | typeof VerificarView | typeof ReciboConvocatoriaView, ruta: string, hash = '') {
   window.history.replaceState(null, '', `${ruta}${hash}`)
   const vacia = { template: '<div />' }
   const router = createRouter({
@@ -20,6 +21,7 @@ async function montar(componente: typeof PapeletaView | typeof VerificarView, ru
     routes: [
       { path: '/papeleta/:copropiedadId', component: vacia },
       { path: '/verificar/:copropiedadId', component: vacia },
+      { path: '/recibido/:copropiedadId', component: vacia },
     ],
   })
   await router.push(ruta)
@@ -82,6 +84,40 @@ describe('PapeletaView', () => {
       await flushPromises()
       expect(w.text()).toContain('Salir de la asamblea')
     })
+    w.unmount()
+  })
+})
+
+describe('ReciboConvocatoriaView', () => {
+  beforeEach(() => {
+    limpiar(false)
+    prepararConDemo()
+    olvidarCredencial('recibo')
+  })
+
+  it('sin token avisa que el enlace no es válido', async () => {
+    const w = await montar(ReciboConvocatoriaView, `/recibido/${PH}`)
+    expect(w.text()).toContain('Este enlace ya no es válido.')
+    w.unmount()
+  })
+
+  it('abrir el enlace solo muestra la convocatoria; el botón confirma y deja la fecha', async () => {
+    const w = await montar(ReciboConvocatoriaView, `/recibido/${PH}`, `#t=demo-recibo-${vid(4002)}`)
+    expect(window.location.hash).toBe('')
+    expect(w.text()).toContain('Asamblea extraordinaria: fachada')
+    expect(w.text()).not.toContain('Quedó registrado')
+    await w.findAll('button').find((b) => b.text() === 'Confirmo que recibí la convocatoria')!.trigger('click')
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.text()).toContain('Quedó registrado que recibió la convocatoria')
+    })
+    expect(w.findAll('button')).toHaveLength(0)
+    w.unmount()
+  })
+
+  it('un token que no existe también es un enlace no válido', async () => {
+    const w = await montar(ReciboConvocatoriaView, `/recibido/${PH}`, '#t=demo-recibo-inventado')
+    expect(w.text()).toContain('Este enlace ya no es válido.')
     w.unmount()
   })
 })

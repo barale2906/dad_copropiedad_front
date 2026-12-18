@@ -27,7 +27,7 @@ import { cuenta, cuentaPublica, esDePlataforma, iniciarCuenta } from './cuenta'
 import { entidad, iniciarEntidad, permisos } from './entidad'
 import { ficha, iniciarFicha } from './ficha'
 import { iniciarProteccion, proteccion } from './proteccion'
-import { asambleas, iniciarAsambleas, papeletaDemo } from './asambleas'
+import { asambleas, iniciarAsambleas, papeletaDemo, reciboDemo } from './asambleas'
 import { cartera, iniciarCartera } from './cartera'
 import { contabilidad, iniciarContabilidad } from './contabilidad'
 import { directorio, directorioPublicoDemo, iniciarDirectorio } from './directorio'
@@ -47,7 +47,7 @@ import { error, json, ZONA_DEMO, type Manejador } from './http'
 /** Manejadores que exigen sesión, en orden; el primero que responda gana. */
 const CON_SESION: Manejador[] = [nomina, cuenta, plataforma, archivos, ficha, unidades, mi, directorio, gestion, asambleas, cartera, facturacion, tesoreria, tributario, contabilidad, porteria, proteccion, zonasComunes, entidad, permisos]
 /** Manejadores sin sesión (además del inicio de sesión): definir contraseña y las páginas públicas. */
-const SIN_SESION: Manejador[] = [cuentaPublica, papeletaDemo, directorioPublicoDemo, publicidadPublicaDemo, verificacionDemo]
+const SIN_SESION: Manejador[] = [cuentaPublica, papeletaDemo, reciboDemo, directorioPublicoDemo, publicidadPublicaDemo, verificacionDemo]
 
 const TODOS: Permiso[] = [
   'copropiedad.datos.ver', 'roles.ver', 'roles.gestionar', 'auditoria.ver', 'archivos.ver',

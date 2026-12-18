@@ -1,11 +1,11 @@
 /**
  * Credenciales de los enlaces públicos (acuerdo A1): el token llega en el fragmento de la URL
  * (`#t=…`, también se acepta `#token=…`), se guarda **solo en memoria** y viaja en su cabecera
- * (`X-Papeleta`, `X-Enlace-Directorio`, `X-Pantalla`, `X-Comercio`), nunca en la ruta de la API.
+ * (`X-Papeleta`, `X-Enlace-Directorio`, `X-Pantalla`, `X-Comercio`, `X-Recibo`), nunca en la ruta de la API.
  * No toca la sesión de la persona.
  */
 
-export type TipoCredencial = 'papeleta' | 'directorio' | 'pantalla' | 'comercio'
+export type TipoCredencial = 'papeleta' | 'directorio' | 'pantalla' | 'comercio' | 'recibo'
 
 /** Cabecera en la que el backend espera cada credencial. */
 export const CABECERA = {
@@ -13,6 +13,7 @@ export const CABECERA = {
   directorio: 'X-Enlace-Directorio',
   pantalla: 'X-Pantalla',
   comercio: 'X-Comercio',
+  recibo: 'X-Recibo',
 } as const satisfies Record<TipoCredencial, string>
 
 /** Todas las cabeceras de credencial externa (el cliente no les agrega la sesión). */

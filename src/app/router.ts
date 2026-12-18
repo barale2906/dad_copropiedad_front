@@ -16,7 +16,7 @@ declare module 'vue-router' {
     libre?: boolean
     /**
      * Página pública con su propia credencial (papeleta, directorio, pantalla, comercio,
-     * verificación): no restaura la sesión de la persona ni la entidad.
+     * recibo de la convocatoria, verificación): no restaura la sesión de la persona ni la entidad.
      */
     externa?: boolean
   }
@@ -47,6 +47,12 @@ export const router = createRouter({
       path: '/papeleta/:copropiedadId',
       name: 'papeleta',
       component: () => import('@/pantallas/publicas/PapeletaView.vue'),
+      meta: { externa: true },
+    },
+    {
+      path: '/recibido/:copropiedadId',
+      name: 'recibido',
+      component: () => import('@/pantallas/publicas/ReciboConvocatoriaView.vue'),
       meta: { externa: true },
     },
     {

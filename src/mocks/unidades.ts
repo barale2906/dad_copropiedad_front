@@ -31,6 +31,7 @@ import type {
 } from '@/api/tipos'
 import { comparar, multiplicar } from '@/formato/decimales'
 import { cuerpo, error, json, type Manejador, sinContenido } from './http'
+import { compararCodigos } from '@/formato/codigos'
 
 const id = (n: number) => `01930000-0000-7000-8000-${String(n).padStart(12, '0')}`
 const ahora = () => new Date().toISOString()
@@ -507,7 +508,7 @@ export const unidades: Manejador = async (req, ruta) => {
           (!texto || b.codigo.toLowerCase().includes(texto)) &&
           (!q.get('agrupacion_id') || b.agrupacion_id === q.get('agrupacion_id')) &&
           (!q.get('tipo') || b.tipo === q.get('tipo')),
-      )
+      ).sort((a, b) => compararCodigos(a.codigo, b.codigo))
       const limite = Number(q.get('limite') ?? 50)
       const desde = Number(q.get('despues') ?? 0)
       return json({ datos: lista.slice(desde, desde + limite), siguiente: desde + limite < lista.length ? String(desde + limite) : null })
