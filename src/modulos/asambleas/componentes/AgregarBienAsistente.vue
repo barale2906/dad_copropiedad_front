@@ -2,8 +2,9 @@
 /**
  * Suma bienes a un asistente ya registrado (una persona puede representar varios): se busca el
  * bien en el padrón y, si es de la misma persona, se agrega como propio; si es de otro
- * propietario, se agrega con poder (con el soporte si la asamblea lo exige). El asistente sigue
- * siendo uno solo y vota una vez por todos sus bienes.
+ * propietario, se agrega con poder (con el soporte si la asamblea lo exige, o marcando que se
+ * entregó aparte —en físico o por WhatsApp— para no frenar la fila). El asistente sigue siendo
+ * uno solo y vota una vez por todos sus bienes.
  */
 import { ref, watch } from 'vue'
 import type { Asistente, CoincidenciaMesa } from '@/api/tipos'
@@ -27,6 +28,7 @@ const errorBusqueda = ref<string | null>(null)
 const conPoder = ref<CoincidenciaMesa | null>(null)
 const soporte = useAdjuntos(() => props.entidadId, 'personal')
 const errorSoporte = ref<string | null>(null)
+const soporteAparte = ref(false)
 let temporizador: ReturnType<typeof setTimeout> | undefined
 let turno = 0
 
@@ -41,7 +43,7 @@ const agregarPropio = useAccion((clave, c: CoincidenciaMesa) =>
   ),
 )
 const agregarConPoder = useAccion(() =>
-  agregarPoder(props.entidadId, props.reunionId, props.asistente?.id ?? '', conPoder.value?.bien_privado_id ?? '', soporte.ids()[0] ?? null, props.autorizarTardio ?? false),
+  agregarPoder(props.entidadId, props.reunionId, props.asistente?.id ?? '', conPoder.value?.bien_privado_id ?? '', soporte.ids()[0] ?? null, props.autorizarTardio ?? false, soporteAparte.value),
 )
 
 watch(abierto, (si) => {
@@ -51,6 +53,7 @@ watch(abierto, (si) => {
   errorBusqueda.value = null
   conPoder.value = null
   errorSoporte.value = null
+  soporteAparte.value = false
   soporte.limpiar()
   agregarPropio.reiniciar()
   agregarConPoder.reiniciar()
@@ -88,6 +91,7 @@ async function sumarPropio(c: CoincidenciaMesa) {
 function pedirPoder(c: CoincidenciaMesa) {
   conPoder.value = c
   errorSoporte.value = null
+  soporteAparte.value = false
   soporte.limpiar()
   agregarConPoder.reiniciar()
 }
@@ -95,8 +99,8 @@ function pedirPoder(c: CoincidenciaMesa) {
 async function confirmarPoder() {
   const c = conPoder.value
   if (!c) return
-  if (props.exigeSoporte && !soporte.ids().length) {
-    errorSoporte.value = 'Esta asamblea exige el soporte escrito del poder.'
+  if (props.exigeSoporte && !soporte.ids().length && !soporteAparte.value) {
+    errorSoporte.value = 'Esta asamblea exige el soporte del poder: adjúntelo o marque que se entregó aparte.'
     return
   }
   errorSoporte.value = null
@@ -192,6 +196,13 @@ async function confirmarPoder() {
           @abrir="soporte.abrir"
           @quitar="soporte.quitar"
         />
+        <label class="casilla">
+          <input
+            v-model="soporteAparte"
+            type="checkbox"
+          >
+          El poder se entregó en físico o por WhatsApp (se verifica después)
+        </label>
         <div class="botones">
           <HudBoton
             variante="fantasma"

@@ -54,7 +54,12 @@ const avisos = ref<string[]>([])
 const papeleta = ref<{ nombre: string; enlace: string } | null>(null)
 const verPapeleta = ref(false)
 const poderesRef = ref<InstanceType<typeof PoderesPendientes> | null>(null)
-const remota = computed(() => reunion.value?.modalidad === 'virtual' || reunion.value?.modalidad === 'mixta')
+const listaRef = ref<InstanceType<typeof ListaAsistentes> | null>(null)
+const buscadorRef = ref<InstanceType<typeof BuscadorMesa> | null>(null)
+const registrosRef = ref<InstanceType<typeof RegistrosPorValidar> | null>(null)
+const errorAprobar = ref<string | null>(null)
+/** Toda asamblea con registro (no la consulta por escrito) recibe registros adelantados con código. */
+const conRegistroAdelantado = computed(() => reunion.value?.modalidad !== undefined && reunion.value.modalidad !== 'escrita')
 const reunion = computed(() => detalle.value?.reunion ?? null)
 const codigos = computed(() => Object.fromEntries(lista.value.flatMap((a) => a.bienes.map((b) => [b.bien_privado_id, b.codigo]))))
 
@@ -102,7 +107,9 @@ async function registrado(r: RegistroAsistente) {
 async function cambio(texto: string) {
   resultado.value = texto
   avisos.value = []
-  await recargarAsistentes()
+  errorAprobar.value = null
+  await Promise.all([recargarAsistentes(), poderesRef.value?.cargar()])
+  buscadorRef.value?.repetir()
 }
 
 async function recargarAsistentes() {
@@ -289,15 +296,27 @@ watch(reunionId, () => {
           resaltado
         >
           <BuscadorMesa
+            ref="buscadorRef"
             :entidad-id="id"
             :reunion-id="reunion.id"
+            :modalidad="reunion.modalidad"
             :exige-soporte="reunion.configuracion.exigir_soporte_poder ?? false"
             :autorizar-tardio="cerrado && tardio"
             @registrado="registrado"
+            @agregar-inmueble="(a) => listaRef?.abrirAgregar(a)"
+            @aprobar-pendiente="(a, enSala) => registrosRef?.aprobarPorId(a, enSala)"
           />
+          <p
+            v-if="errorAprobar"
+            class="error"
+            role="alert"
+          >
+            {{ errorAprobar }}
+          </p>
         </HudPanel>
         <HudPanel etiqueta="Asistentes">
           <ListaAsistentes
+            ref="listaRef"
             :entidad-id="id"
             :reunion-id="reunion.id"
             :asistentes="lista"
@@ -307,17 +326,20 @@ watch(reunionId, () => {
           />
         </HudPanel>
         <HudPanel
-          v-if="remota && entidad.tienePermiso('asambleas.registrar')"
+          v-if="conRegistroAdelantado && entidad.tienePermiso('asambleas.registrar')"
           etiqueta="Registros por validar (asistentes remotos)"
           :resaltado="true"
         >
           <RegistrosPorValidar
+            ref="registrosRef"
             :entidad-id="id"
             :reunion-id="reunion.id"
+            :modalidad="reunion.modalidad"
             :exige-soporte="reunion.configuracion.exigir_soporte_poder ?? false"
             :registro-abierto="mesaAbierta(reunion.estado)"
             :autorizar-tardio="cerrado && tardio"
             @cambio="cambio"
+            @fallo="(t) => (errorAprobar = t)"
           />
         </HudPanel>
         <HudPanel etiqueta="Poderes">

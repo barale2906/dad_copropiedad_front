@@ -219,7 +219,7 @@ watch(reunionId, () => void cargar(), { immediate: true })
         :entidad-id="id"
         :reunion-id="reunion.id"
         :mora-editable="['convocada', 'en_registro'].includes(reunion.estado)"
-        :remota="reunion.modalidad === 'virtual' || reunion.modalidad === 'mixta'"
+        :modalidad="reunion.modalidad"
         :exige-soporte="reunion.configuracion.exigir_soporte_poder ?? false"
         :registro-abierto="reunion.estado === 'en_registro'"
         :reenviable="reunion.modalidad !== 'escrita' && ['convocada', 'en_registro'].includes(reunion.estado)"

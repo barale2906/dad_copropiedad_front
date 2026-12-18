@@ -222,6 +222,20 @@ describe('asambleas contra el demo', { timeout: 25_000 }, () => {
     expect((await a.detalleReunion(PH, B)).puntos.map((p) => p.titulo)).toEqual(['Verificación del quórum'])
   })
 
+  it('en la sala, la mesa aprueba al apoderado con el poder aparte y queda presente; sin sala sigue ausente', async () => {
+    const M = vid(4003)
+    const lista = await a.listarAutorregistros(PH, M)
+    const apoderado = lista.find((f) => !f.documento_coincide)!
+    const propietario = lista.find((f) => f.documento_coincide)!
+
+    const r = await a.aprobarAutorregistro(PH, M, apoderado.id, null, { soporteAparte: true, enSala: true })
+    expect(r.asistente.presente).toBe(true)
+    expect(r.asistente.bienes[0]).toMatchObject({ calidad: 'apoderado' })
+    expect((await a.poderes(PH, M)).find((p) => p.bien_privado_id === r.asistente.bienes[0]!.bien_privado_id)).toMatchObject({ soporte_aparte: true, soporte_archivo_id: null })
+    // Quien no está en la sala sigue ausente hasta entrar con su papeleta: el quórum no cuenta lo pendiente.
+    expect((await a.aprobarAutorregistro(PH, M, propietario.id, null)).asistente.presente).toBe(false)
+  })
+
   it('la mesa valida los registros remotos: aprueba como propietario, o como apoderado con soporte, y rechaza', async () => {
     const M = vid(4003)
     const lista = await a.listarAutorregistros(PH, M)

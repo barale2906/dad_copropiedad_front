@@ -2,10 +2,12 @@
 /**
  * Búsqueda en el padrón por código del bien o documento. «Registrar» inscribe **en un toque** al
  * representante con todos sus bienes libres; «Con poder» registra a otra persona como apoderada
- * de ese bien (con el soporte si la asamblea lo exige).
+ * de ese bien (con el soporte si la asamblea lo exige). Si alguien adelantó el registro de ese
+ * inmueble con su código, el resultado lo muestra y la mesa lo aprueba desde aquí («Aprobar en la
+ * sala» cuenta para el quórum en ese momento); la aprobación la hace `RegistrosPorValidar`.
  */
-import { onBeforeUnmount, ref, watch } from 'vue'
-import type { CoincidenciaMesa, RegistroAsistente } from '@/api/tipos'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import type { CoincidenciaMesa, Modalidad, RegistroAsistente } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { useAdjuntos } from '@/composables/useAdjuntos'
 import { coeficiente } from '@/formato/decimales'
@@ -17,8 +19,8 @@ import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { buscarEnMesa, registrarAsistente } from '../api'
 import { bienesDelRepresentante } from '../reglas'
 
-const props = defineProps<{ entidadId: string; reunionId: string; exigeSoporte: boolean; autorizarTardio?: boolean }>()
-const emit = defineEmits<{ registrado: [r: RegistroAsistente] }>()
+const props = defineProps<{ entidadId: string; reunionId: string; modalidad: Modalidad; exigeSoporte: boolean; autorizarTardio?: boolean }>()
+const emit = defineEmits<{ registrado: [r: RegistroAsistente]; agregarInmueble: [asistenteId: string]; aprobarPendiente: [autorregistroId: string, enSala: boolean] }>()
 
 const texto = ref('')
 const coincidencias = ref<CoincidenciaMesa[]>([])
@@ -43,6 +45,7 @@ const abiertoPoder = ref(false)
 const nombre = ref('')
 const documento = ref('')
 const telefono = ref('')
+const soporteAparte = ref(false)
 const soporte = useAdjuntos(() => props.entidadId, 'personal')
 const errorPoder = ref<string | null>(null)
 const registrarPoder = useAccion((clave) =>
@@ -53,7 +56,7 @@ const registrarPoder = useAccion((clave) =>
       nombre: nombre.value.trim(),
       documento: documento.value.trim(),
       telefono: telefono.value.trim() || null,
-      poderes: [{ bien_privado_id: conPoder.value?.bien_privado_id ?? '', soporte_archivo_id: soporte.ids()[0] ?? null }],
+      poderes: [{ bien_privado_id: conPoder.value?.bien_privado_id ?? '', soporte_archivo_id: soporte.ids()[0] ?? null, soporte_aparte: soporteAparte.value && !soporte.ids().length }],
       metodo: 'mesa',
       autorizar_tardio: props.autorizarTardio ?? false,
     },
@@ -61,7 +64,7 @@ const registrarPoder = useAccion((clave) =>
   ),
 )
 
-watch(texto, (t) => {
+function buscar(t: string, espera = 300) {
   clearTimeout(temporizador)
   const n = ++turno
   if (t.trim().length < 2) {
@@ -81,8 +84,18 @@ watch(texto, (t) => {
     } finally {
       if (n === turno) buscando.value = false
     }
-  }, 300)
-})
+  }, espera)
+}
+
+watch(texto, (t) => buscar(t))
+
+/** Repite la búsqueda actual (p. ej. tras aprobar un registro pendiente desde un resultado). */
+function repetir() {
+  buscar(texto.value, 0)
+}
+defineExpose({ repetir })
+
+const enSalaSePuede = computed(() => props.modalidad === 'presencial' || props.modalidad === 'mixta')
 
 async function registrarRepresentante(c: CoincidenciaMesa) {
   const r = await registrar.ejecutar(c)
@@ -94,6 +107,7 @@ async function registrarRepresentante(c: CoincidenciaMesa) {
 function abrirPoder(c: CoincidenciaMesa) {
   conPoder.value = c
   nombre.value = documento.value = telefono.value = ''
+  soporteAparte.value = false
   soporte.limpiar()
   errorPoder.value = null
   registrarPoder.reiniciar()
@@ -103,7 +117,7 @@ function abrirPoder(c: CoincidenciaMesa) {
 async function confirmarPoder() {
   errorPoder.value =
     !nombre.value.trim() || !documento.value.trim() ? 'Escriba el nombre y el documento del apoderado.'
-      : props.exigeSoporte && !soporte.ids().length ? 'Esta asamblea exige el soporte escrito del poder.'
+      : props.exigeSoporte && !soporte.ids().length && !soporteAparte.value ? 'Esta asamblea exige el soporte del poder: adjúntelo o marque que se entregó aparte.'
         : null
   if (errorPoder.value) return
   const r = await registrarPoder.ejecutar()
@@ -159,12 +173,38 @@ onBeforeUnmount(() => clearTimeout(temporizador))
         >
           En mora
         </HudInsignia>
-        <HudInsignia
-          v-if="c.asistente_actual"
-          tono="info"
+        <template v-if="c.asistente_actual">
+          <HudInsignia tono="info">
+            Ya registrado
+          </HudInsignia>
+          <HudBoton
+            variante="secundario"
+            @click="emit('agregarInmueble', c.asistente_actual)"
+          >
+            Agregar inmueble<span class="solo-lector"> al asistente de {{ c.codigo }}</span>
+          </HudBoton>
+        </template>
+        <div
+          v-else-if="c.autorregistro_pendiente_id"
+          class="botones"
         >
-          Ya registrado
-        </HudInsignia>
+          <HudInsignia tono="aviso">
+            Registro adelantado: {{ c.autorregistro_pendiente_nombre }}
+          </HudInsignia>
+          <HudBoton
+            v-if="enSalaSePuede"
+            @click="emit('aprobarPendiente', c.autorregistro_pendiente_id, true)"
+          >
+            Aprobar en la sala<span class="solo-lector"> el registro de {{ c.codigo }}</span>
+          </HudBoton>
+          <HudBoton
+            v-if="modalidad !== 'presencial'"
+            variante="secundario"
+            @click="emit('aprobarPendiente', c.autorregistro_pendiente_id, false)"
+          >
+            Aprobar<span class="solo-lector"> el registro de {{ c.codigo }} (se conecta)</span>
+          </HudBoton>
+        </div>
         <div
           v-else
           class="botones"
@@ -231,6 +271,13 @@ onBeforeUnmount(() => clearTimeout(temporizador))
             @abrir="soporte.abrir"
             @quitar="soporte.quitar"
           />
+          <label class="casilla">
+            <input
+              v-model="soporteAparte"
+              type="checkbox"
+            >
+            El poder se entregó en físico o por WhatsApp (se verifica después)
+          </label>
         </div>
         <p
           v-if="errorPoder || registrarPoder.error.value || soporte.error.value"

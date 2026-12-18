@@ -37,6 +37,12 @@ const volver = useAccion((_c, a: Asistente) => reingreso(props.entidadId, props.
 const agregando = ref<Asistente | null>(null)
 const abiertoAgregar = computed({ get: () => !!agregando.value, set: (si: boolean) => !si && (agregando.value = null) })
 
+/** Abre «Agregar inmueble» para un asistente (lo usa el buscador cuando el bien ya está registrado). */
+function abrirAgregar(asistenteId: string) {
+  agregando.value = props.asistentes.find((a) => a.id === asistenteId) ?? null
+}
+defineExpose({ abrirAgregar })
+
 // Rótulo
 const rotulando = ref<Asistente | null>(null)
 const abiertoRotulo = computed({ get: () => !!rotulando.value, set: (si: boolean) => !si && (rotulando.value = null) })

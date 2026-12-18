@@ -1,16 +1,18 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Escrutinio } from '@/api/tipos'
+import type { Escrutinio, Modalidad } from '@/api/tipos'
 import { limpiar } from '@/api/tokens'
 import EscrutinioPregunta from '@/hud/componentes/EscrutinioPregunta.vue'
 import HudPasos from '@/hud/componentes/HudPasos.vue'
 import LectorQr from '@/hud/componentes/LectorQr.vue'
 import MedidorQuorum from '@/hud/componentes/MedidorQuorum.vue'
 import EditorPregunta from '@/modulos/asambleas/componentes/EditorPregunta.vue'
+import BuscadorMesa from '@/modulos/asambleas/componentes/BuscadorMesa.vue'
 import AgregarBienAsistente from '@/modulos/asambleas/componentes/AgregarBienAsistente.vue'
 import ImprimirRotulos from '@/modulos/asambleas/componentes/ImprimirRotulos.vue'
-import { agregarVideoUrl, aprobarAutorregistro, asistentes as listarAsistentes, buscarEnMesa, listarAutorregistros, registrarAsistente, transicionReunion } from '@/modulos/asambleas/api'
+import { agregarPoder, agregarVideoUrl, aprobarAutorregistro, asistentes as listarAsistentes, buscarEnMesa, listarAutorregistros, poderes as listarPoderes, registrarAsistente, transicionReunion } from '@/modulos/asambleas/api'
+import RegistrosPorValidar from '@/modulos/asambleas/componentes/RegistrosPorValidar.vue'
 import ListaAsistentes from '@/modulos/asambleas/componentes/ListaAsistentes.vue'
 import PanelConvocada from '@/modulos/asambleas/componentes/PanelConvocada.vue'
 import VideosEnBucle from '@/modulos/asambleas/componentes/VideosEnBucle.vue'
@@ -164,7 +166,7 @@ describe('PanelConvocada', () => {
   })
 
   it('muestra los códigos de los bienes y distingue correo enviado de correo recibido', async () => {
-    const w = mount(PanelConvocada, { props: { entidadId: PH, reunionId: '01930000-0000-7000-8000-000000004002', moraEditable: false }, global: { plugins: [router] } })
+    const w = mount(PanelConvocada, { props: { entidadId: PH, reunionId: '01930000-0000-7000-8000-000000004002', moraEditable: false, modalidad: 'presencial' }, global: { plugins: [router] } })
     await vi.waitFor(async () => {
       await flushPromises()
       expect(w.text()).not.toContain('Cargando')
@@ -181,7 +183,7 @@ describe('PanelConvocada', () => {
   })
 
   it('el reenvío y los rótulos van arriba, antes de las tarjetas, y las tarjetas siguen el orden de los bienes', async () => {
-    const w = mount(PanelConvocada, { props: { entidadId: PH, reunionId: '01930000-0000-7000-8000-000000004002', moraEditable: false, reenviable: true }, global: { plugins: [router] } })
+    const w = mount(PanelConvocada, { props: { entidadId: PH, reunionId: '01930000-0000-7000-8000-000000004002', moraEditable: false, reenviable: true, modalidad: 'presencial' }, global: { plugins: [router] } })
     await vi.waitFor(async () => {
       await flushPromises()
       expect(w.text()).not.toContain('Cargando')
@@ -206,9 +208,9 @@ describe('PanelConvocada: asistentes remotos', () => {
     await useEntidad().entrar(PH)
   })
 
-  const montar = async (remota: boolean) => {
+  const montar = async (modalidad: Modalidad, registroAbierto = false) => {
     const w = mount(PanelConvocada, {
-      props: { entidadId: PH, reunionId: MIXTA, moraEditable: false, remota, exigeSoporte: true, registroAbierto: false },
+      props: { entidadId: PH, reunionId: MIXTA, moraEditable: false, modalidad, exigeSoporte: true, registroAbierto },
       global: { plugins: [router] },
     })
     await vi.waitFor(async () => {
@@ -218,16 +220,36 @@ describe('PanelConvocada: asistentes remotos', () => {
     return w
   }
 
-  it('una asamblea presencial no muestra códigos ni registros por validar', async () => {
-    const w = await montar(false)
+  it('una presencial ofrece adelantar el registro con código, sin hoja de códigos en papel', async () => {
+    const w = await montar('presencial')
+    expect(w.text()).toContain('Código para adelantar el registro')
+    expect(w.text()).toContain('No hace falta imprimir los códigos')
+    expect(w.text()).not.toContain('Hoja de códigos (PDF)')
+    expect(w.text()).toContain('Registros por validar')
+    w.unmount()
+  })
+
+  it('una consulta por escrito no muestra códigos ni registros por validar', async () => {
+    const w = await montar('escrita')
+    expect(w.text()).not.toContain('Código para adelantar el registro')
     expect(w.text()).not.toContain('Código de registro de asistentes remotos')
     expect(w.text()).not.toContain('Registros por validar')
     w.unmount()
   })
 
+  it('en una mixta con el registro sin abrir no se aprueba a quien está en la sala', async () => {
+    const w = await montar('mixta', false)
+    const fila = w.findAll('ul[aria-label="Registros por validar"] li')[0]!
+    const botones = fila.findAll('button')
+    expect(botones.find((b) => b.text().startsWith('Aprobar en la sala'))!.attributes('disabled')).toBeDefined()
+    expect(botones.find((b) => b.text().startsWith('Aprobar el registro'))!.attributes('disabled')).toBeUndefined()
+    expect(w.text()).toContain('Abra el registro para aprobar a quien está en la sala.')
+    w.unmount()
+  })
+
   it('ofrece la hoja de códigos, el enlace de registro y regenerar con confirmación', async () => {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }))
-    const w = await montar(true)
+    const w = await montar('mixta')
     expect(w.text()).toContain('Código de registro de asistentes remotos')
     expect(w.text()).toContain(`/registro-asamblea/${PH}/${MIXTA}`)
     expect(w.text()).toContain('Tres errores seguidos bloquean el inmueble 15 minutos.')
@@ -242,13 +264,13 @@ describe('PanelConvocada: asistentes remotos', () => {
   })
 
   it('la mesa ve los registros pendientes, los compara con el padrón y aprueba el que coincide', async () => {
-    const w = await montar(true)
+    const w = await montar('mixta')
     const filas = w.findAll('ul[aria-label="Registros por validar"] li')
     expect(filas).toHaveLength(2)
     expect(w.text()).toContain('El documento coincide: entra como propietario')
     expect(w.text()).toContain('El documento no coincide: entraría como apoderado')
     expect(w.text()).toContain('Mientras no se inicie la asamblea no se envía ningún mensaje.')
-    await filas.find((f) => f.text().includes('El documento coincide'))!.findAll('button').find((b) => b.text().startsWith('Aprobar'))!.trigger('click')
+    await filas.find((f) => f.text().includes('El documento coincide'))!.findAll('button').find((b) => b.text().startsWith('Aprobar el registro'))!.trigger('click')
     await vi.waitFor(async () => {
       await flushPromises()
       expect(w.findAll('ul[aria-label="Registros por validar"] li')).toHaveLength(1)
@@ -334,11 +356,12 @@ describe('AgregarBienAsistente', () => {
   it('suma un bien de otro propietario con poder y el asistente sigue siendo uno solo', async () => {
     const { asistente, libre } = await preparar()
     const antes = await listarAsistentes(PH, REGISTRO)
-    const w = mount(AgregarBienAsistente, { props: { entidadId: PH, reunionId: REGISTRO, asistente, exigeSoporte: false, abierto: true }, global: { plugins: [router] } })
+    const w = mount(AgregarBienAsistente, { props: { entidadId: PH, reunionId: REGISTRO, asistente, exigeSoporte: true, abierto: true }, global: { plugins: [router] } })
     await buscarLibre(w, libre.codigo)
     const poder = w.findAll('button').find((b) => b.text().includes('Con poder'))!
     await poder.trigger('click')
     expect(w.text()).toContain('se agrega con poder')
+    await w.get('input[type="checkbox"]').setValue(true) // la asamblea de la demo exige soporte: llegó en físico
     await w.findAll('button').find((b) => b.text() === 'Agregar con poder')!.trigger('click')
     await vi.waitFor(() => expect(w.emitted('agregado')).toHaveLength(1))
     expect(String(w.emitted('agregado')![0]![0])).toContain(libre.codigo)
@@ -358,6 +381,91 @@ describe('AgregarBienAsistente', () => {
     await flushPromises()
     expect(w.get('[role="alert"]').text()).toContain('exige el soporte')
     expect(w.emitted('agregado')).toBeUndefined()
+    w.unmount()
+  })
+
+  it('con el soporte entregado aparte se agrega sin adjuntar el archivo aunque la asamblea lo exija', async () => {
+    const { asistente, libre } = await preparar()
+    const w = mount(AgregarBienAsistente, { props: { entidadId: PH, reunionId: REGISTRO, asistente, exigeSoporte: true, abierto: true }, global: { plugins: [router] } })
+    await buscarLibre(w, libre.codigo)
+    await w.findAll('button').find((b) => b.text().includes('Con poder'))!.trigger('click')
+    await w.get('input[type="checkbox"]').setValue(true)
+    await w.findAll('button').find((b) => b.text() === 'Agregar con poder')!.trigger('click')
+    await vi.waitFor(() => expect(w.emitted('agregado')).toHaveLength(1))
+
+    const poder = (await listarPoderes(PH, REGISTRO)).find((p) => p.bien_privado_id === libre.bien_privado_id)!
+    expect(poder.soporte_aparte).toBe(true)
+    expect(poder.soporte_archivo_id).toBeNull()
+    expect(poder.estado).toBe('pendiente')
+    w.unmount()
+  })
+
+  it('el asistente que suma un bien sube al primer lugar de la lista de la mesa', async () => {
+    const { asistente, libre } = await preparar()
+    await agregarPoder(PH, REGISTRO, asistente.id, libre.bien_privado_id, null, false, true)
+    expect((await listarAsistentes(PH, REGISTRO))[0]!.id).toBe(asistente.id)
+  })
+
+  it('al buscar un bien ya registrado, el buscador ofrece «Agregar inmueble» para ese asistente', async () => {
+    const asistente = (await listarAsistentes(PH, REGISTRO))[1]!
+    const w = mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'mixta', exigeSoporte: false }, global: { plugins: [router] } })
+    await campoDe(w, 'Buscar en el padrón').setValue(asistente.bienes[0]!.codigo)
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.text()).toContain('Ya registrado')
+    })
+    await w.findAll('button').find((b) => b.text().includes('Agregar inmueble'))!.trigger('click')
+    expect(w.emitted('agregarInmueble')![0]).toEqual([asistente.id])
+    w.unmount()
+  })
+
+  it('al buscar un bien con registro adelantado, el buscador lo muestra y pide aprobarlo en la sala', async () => {
+    const { bienesDemo } = await import('@/mocks/unidades')
+    const pendiente = (await listarAutorregistros(PH, REGISTRO)).find((f) => f.documento_coincide)!
+    const w = mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'mixta', exigeSoporte: false }, global: { plugins: [router] } })
+    await campoDe(w, 'Buscar en el padrón').setValue(bienesDemo().find((b) => b.codigo === pendiente.codigo_bien)!.codigo)
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.text()).toContain('Registro adelantado')
+    })
+    expect(w.text()).toContain(pendiente.nombre)
+    expect(w.findAll('button').some((b) => b.text().startsWith('Registrar a '))).toBe(false)
+    await w.findAll('button').find((b) => b.text().startsWith('Aprobar en la sala'))!.trigger('click')
+    expect(w.emitted('aprobarPendiente')![0]).toEqual([pendiente.id, true])
+    w.unmount()
+  })
+
+  it('en una presencial el resultado solo ofrece aprobar en la sala', async () => {
+    const pendiente = (await listarAutorregistros(PH, REGISTRO))[0]!
+    const w = mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'presencial', exigeSoporte: false }, global: { plugins: [router] } })
+    await campoDe(w, 'Buscar en el padrón').setValue(pendiente.codigo_bien)
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.text()).toContain('Registro adelantado')
+    })
+    const textos = w.findAll('button').map((b) => b.text())
+    expect(textos.some((t) => t.startsWith('Aprobar en la sala'))).toBe(true)
+    expect(textos.some((t) => t.startsWith('Aprobar el registro') || t.startsWith('Aprobar (se conecta)'))).toBe(false)
+    w.unmount()
+  })
+
+  it('aprobar desde la búsqueda deja a la persona presente en la sala y cuenta para el quórum', async () => {
+    const pendiente = (await listarAutorregistros(PH, REGISTRO)).find((f) => f.documento_coincide)!
+    const w = mount(RegistrosPorValidar, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'mixta', exigeSoporte: true, registroAbierto: true }, global: { plugins: [router] } })
+    await flushPromises()
+    await (w.vm as unknown as { aprobarPorId: (id: string, enSala: boolean) => Promise<void> }).aprobarPorId(pendiente.id, true)
+    await vi.waitFor(() => expect(w.emitted('cambio')).toHaveLength(1))
+    expect(String(w.emitted('cambio')![0]![0])).toContain('presente en la sala')
+    const asistente = (await listarAsistentes(PH, REGISTRO)).find((a) => a.bienes.some((b) => b.codigo === pendiente.codigo_bien))!
+    expect(asistente.presente).toBe(true)
+    w.unmount()
+  })
+
+  it('aprobar un registro que ya no está pendiente avisa en lugar de fallar en silencio', async () => {
+    const w = mount(RegistrosPorValidar, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'mixta', exigeSoporte: true, registroAbierto: true }, global: { plugins: [router] } })
+    await flushPromises()
+    await (w.vm as unknown as { aprobarPorId: (id: string, enSala: boolean) => Promise<void> }).aprobarPorId('00000000-0000-0000-0000-000000000000', true)
+    expect(w.emitted('fallo')![0]![0]).toContain('ya no está pendiente')
     w.unmount()
   })
 

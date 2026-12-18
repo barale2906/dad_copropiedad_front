@@ -113,9 +113,10 @@ describe('páginas públicas contra el demo', () => {
     const codigo = () => codigoDemo(30)
     const datos = (codigoBien: string, c: string) => ({ codigo_bien: codigoBien, codigo: c, nombre: 'Ana Pérez', documento: '123456', telefono: '3001234567', correo: null })
 
-    it('la ficha de una mixta se ve sin sesión; una presencial no tiene página de registro', async () => {
+    it('la ficha de una mixta o una presencial se ve sin sesión; una reunión inexistente no tiene página', async () => {
       expect(await p.fichaRegistro(PH, R)).toMatchObject({ modalidad: 'mixta', acepta_registro: true })
-      await expect(p.fichaRegistro(PH, vid(4004))).rejects.toMatchObject({ estado: 404 })
+      expect(await p.fichaRegistro(PH, vid(4002))).toMatchObject({ modalidad: 'presencial', acepta_registro: true })
+      await expect(p.fichaRegistro(PH, vid(9999))).rejects.toMatchObject({ estado: 404 })
     })
 
     it('con el código correcto queda pendiente y el mismo inmueble no se registra dos veces', async () => {

@@ -176,7 +176,7 @@ export function iniciarAsambleas(): void {
     autorregistroDemo(4361, 20, 'Titular ' + (bienesDemo()[20]?.codigo ?? ''), String(80000020)),
     autorregistroDemo(4362, 21, 'Laura Gómez', '1020304050'),
   ]
-  registro.poderes = [{ id: id(4351), bien_privado_id: bienesDemo()[6]?.id ?? '', apoderado_persona_id: id(5001), soporte_archivo_id: id(1), estado: 'pendiente', registrado_en: enDias(0, 13) }]
+  registro.poderes = [{ id: id(4351), bien_privado_id: bienesDemo()[6]?.id ?? '', apoderado_persona_id: id(5001), soporte_archivo_id: id(1), soporte_aparte: false, estado: 'pendiente', registrado_en: enDias(0, 13) }]
   registro.asistentes.push({ ...asistente(4304, [6], {}, true), persona_id: id(5001), nombre: 'Marta Residente' })
   const instalada = base(reunion(4004, 'Asamblea ordinaria de mitad de año', 'instalada', { fecha_programada: enDias(0, 12), instalada_en: enDias(0, 12), convocada_en: enDias(-25) }))
   instalada.puntos = [punto(4041, 1, 'Verificación del quórum', 'terminado'), punto(4042, 2, 'Aprobación de estados financieros', 'en_curso'), punto(4043, 3, 'Proposiciones')]
@@ -376,7 +376,8 @@ export const reciboDemo: Manejador = async (req, ruta) => {
   return json({ copropiedad: 'Conjunto Demo', titulo, tipo, modalidad, fecha_programada, lugar, enlace_video, recibido_en: recibidos.get(token) ?? null })
 }
 
-const REMOTAS = ['virtual', 'mixta']
+/** Toda asamblea con registro admite el registro adelantado con código (no la consulta por escrito). */
+const CON_REGISTRO = ['presencial', 'virtual', 'mixta']
 const ACEPTAN_REGISTRO = ['convocada', 'en_registro', 'instalada', 'suspendida']
 const BLOQUEO_MS = 15 * 60_000
 const INVALIDO = 'El inmueble o el código de registro no son válidos.'
@@ -390,7 +391,7 @@ export const registroPublicoDemo: Manejador = async (req, ruta) => {
   const p = ruta.match(/^\/copropiedades\/[^/]+\/asambleas\/([^/]+)\/(registro-publico|autorregistro|autorregistro\/estado)$/)
   if (!p) return null
   const r = reuniones.find((x) => x.reunion.id === p[1])
-  if (!r || !REMOTAS.includes(r.reunion.modalidad) || r.reunion.estado === 'borrador') return error(404, 'no_encontrado', 'La asamblea no recibe registros por esta página.')
+  if (!r || !CON_REGISTRO.includes(r.reunion.modalidad) || r.reunion.estado === 'borrador') return error(404, 'no_encontrado', 'La asamblea no recibe registros por esta página.')
   const reu = r.reunion
   if (p[2] === 'registro-publico' && req.method === 'GET') {
     const { titulo, tipo, modalidad, fecha_programada, lugar, enlace_video } = reu
@@ -477,6 +478,12 @@ function marcarTardio(a: Asistente) {
 
 function bienOcupado(r: ReunionDemo, bienId: string) {
   return r.asistentes.some((a) => a.bienes.some((b) => b.bien_privado_id === bienId))
+}
+
+/** Como el back: quien se registró o sumó un bien por último va primero en la lista de la mesa. */
+function alFrente(lista: Asistente[], a: Asistente) {
+  const i = lista.indexOf(a)
+  if (i > 0) lista.unshift(...lista.splice(i, 1))
 }
 
 /** Las reuniones de la demo, para el seguimiento desde el centro de operación. */
@@ -666,20 +673,24 @@ export const asambleas: Manejador = async (req, ruta) => {
       Object.assign(f, { estado: 'rechazado', motivo: motivo ?? null, resuelto_en: ahora() })
       return sinContenido()
     }
-    const { soporte_archivo_id, autorizar_tardio } = await cuerpo<{ soporte_archivo_id?: string | null; autorizar_tardio?: boolean }>(req)
+    const { soporte_archivo_id, soporte_aparte, en_sala, autorizar_tardio } = await cuerpo<{ soporte_archivo_id?: string | null; soporte_aparte?: boolean; en_sala?: boolean; autorizar_tardio?: boolean }>(req)
+    // Como el back: en una presencial aprobar es registrar presente; en una mixta lo elige la mesa; una virtual no tiene sala.
+    const sala = reu.modalidad === 'presencial' || (reu.modalidad === 'mixta' && !!en_sala)
+    if (en_sala && reu.modalidad === 'virtual') return error(422, 'validacion', 'Una asamblea virtual no tiene sala: la persona entra con su papeleta.')
+    if (sala && reu.estado !== 'en_registro') return error(409, 'conflicto', 'Abra el registro para aprobar a quien está en la sala: cuenta para el quórum al aprobarlo.')
     if (reu.registro_cerrado_en && !autorizar_tardio) return error(409, 'conflicto', REGISTRO_CERRADO)
-    if (!f.documento_coincide && reu.configuracion.exigir_soporte_poder && !soporte_archivo_id) return error(422, 'validacion', 'Falta el soporte escrito del poder.')
+    if (!f.documento_coincide && reu.configuracion.exigir_soporte_poder && !soporte_archivo_id && !soporte_aparte) return error(422, 'validacion', 'Falta el soporte escrito del poder.')
     const bien = bienesDemo().find((x) => x.codigo === f.codigo_bien)
     if (!bien || bienOcupado(r, bien.id)) return error(409, 'conflicto', 'Ese bien ya está registrado con otro asistente.')
     const indice = bienesDemo().indexOf(bien)
     const nuevo: Asistente = {
-      id: id(++consecutivo), persona_id: f.documento_coincide ? titular(indice).persona : id(++consecutivo), nombre: f.nombre, metodo: 'prerregistro', telefono: f.telefono,
-      whatsapp_confirmado: false, presente: false,
+      id: id(++consecutivo), persona_id: f.documento_coincide ? titular(indice).persona : id(++consecutivo), nombre: f.nombre, metodo: sala ? 'mesa' : 'prerregistro', telefono: f.telefono,
+      whatsapp_confirmado: false, presente: sala,
       bienes: [{ bien_privado_id: bien.id, codigo: bien.codigo, coeficiente: COEF, calidad: f.documento_coincide ? 'propietario' : 'apoderado', moroso: r.morosos.has(bien.id) }],
     }
-    if (!f.documento_coincide) r.poderes.push({ id: id(++consecutivo), bien_privado_id: bien.id, apoderado_persona_id: nuevo.persona_id, soporte_archivo_id: soporte_archivo_id ?? null, estado: 'pendiente', registrado_en: ahora() })
+    if (!f.documento_coincide) r.poderes.push({ id: id(++consecutivo), bien_privado_id: bien.id, apoderado_persona_id: nuevo.persona_id, soporte_archivo_id: soporte_archivo_id ?? null, soporte_aparte: !soporte_archivo_id && !!soporte_aparte, estado: 'pendiente', registrado_en: ahora() })
     if (reu.registro_cerrado_en) marcarTardio(nuevo)
-    r.asistentes.push(nuevo)
+    r.asistentes.unshift(nuevo)
     Object.assign(f, { estado: 'aprobado', resuelto_en: ahora() })
     return json({ asistente: nuevo, token_papeleta: `${PREFIJO_PAPELETA}${nuevo.id}`, avisos: [] })
   }
@@ -716,6 +727,8 @@ export const asambleas: Manejador = async (req, ruta) => {
         bien_privado_id: x.id, codigo: x.codigo, coeficiente: COEF, moroso: r.morosos.has(x.id), representante_persona_id: titular(i).persona,
         representante_nombre: titular(i).nombre, representante_telefono: '+57 300 555 01' + String(i).padStart(2, '0'), otros_bienes: [],
         asistente_actual: r.asistentes.find((a) => a.bienes.some((y) => y.bien_privado_id === x.id))?.id ?? null,
+        autorregistro_pendiente_id: r.autorregistros.find((a) => a.codigo_bien === x.codigo && a.estado === 'pendiente')?.id ?? null,
+        autorregistro_pendiente_nombre: r.autorregistros.find((a) => a.codigo_bien === x.codigo && a.estado === 'pendiente')?.nombre ?? null,
       }))
     return json(lista)
   }
@@ -728,7 +741,7 @@ export const asambleas: Manejador = async (req, ruta) => {
       const propios = d.bienes_propios ?? []
       const poderes = d.poderes ?? []
       if (!propios.length && !poderes.length) return error(422, 'validacion', 'Indique al menos un bien.')
-      if (reu.configuracion.exigir_soporte_poder && poderes.some((x) => !x.soporte_archivo_id)) return error(422, 'validacion', 'Falta el soporte escrito del poder.')
+      if (reu.configuracion.exigir_soporte_poder && poderes.some((x) => !x.soporte_archivo_id && !x.soporte_aparte)) return error(422, 'validacion', 'Falta el soporte escrito del poder.')
       if (reu.configuracion.max_bienes_apoderado && poderes.length > reu.configuracion.max_bienes_apoderado) return error(409, 'conflicto', 'Supera el máximo de bienes por apoderado.')
       const ocupado = [...propios, ...poderes.map((x) => x.bien_privado_id)].find((x) => bienOcupado(r, x))
       if (ocupado) return error(409, 'conflicto', `El bien ${bienesDemo().find((x) => x.id === ocupado)?.codigo ?? ''} ya está registrado con otro asistente.`)
@@ -742,15 +755,16 @@ export const asambleas: Manejador = async (req, ruta) => {
           ...poderes.map((x) => ({ bien_privado_id: x.bien_privado_id, codigo: todos[indice(x.bien_privado_id)]?.codigo ?? '', coeficiente: COEF, calidad: 'apoderado' as const, moroso: r.morosos.has(x.bien_privado_id) })),
         ],
       }
-      poderes.forEach((x) => r.poderes.push({ id: id(++consecutivo), bien_privado_id: x.bien_privado_id, apoderado_persona_id: nuevo.persona_id, soporte_archivo_id: x.soporte_archivo_id, estado: 'pendiente', registrado_en: ahora() }))
+      poderes.forEach((x) => r.poderes.push({ id: id(++consecutivo), bien_privado_id: x.bien_privado_id, apoderado_persona_id: nuevo.persona_id, soporte_archivo_id: x.soporte_archivo_id ?? null, soporte_aparte: !x.soporte_archivo_id && !!x.soporte_aparte, estado: 'pendiente', registrado_en: ahora() }))
       // Como el backend: una persona es un solo asistente; registrarla de nuevo le suma los bienes.
       const existente = d.persona_id ? r.asistentes.find((x) => x.persona_id === d.persona_id) : undefined
       if (existente) {
         existente.bienes.push(...nuevo.bienes)
+        alFrente(r.asistentes, existente)
         return json({ asistente: existente, token_papeleta: `${PREFIJO_PAPELETA}${existente.id}`, avisos: [] }, 201)
       }
       if (reu.registro_cerrado_en) marcarTardio(nuevo)
-      r.asistentes.push(nuevo)
+      r.asistentes.unshift(nuevo) // como el back: el último que se registró, primero
       const avisos = nuevo.bienes.filter((x) => x.moroso).map((x) => `${x.codigo} está en mora: ${reu.configuracion.efecto_mora === 'informativo' ? 'vota igual' : 'no vota'}.`)
       return json({ asistente: nuevo, token_papeleta: `${PREFIJO_PAPELETA}${nuevo.id}`, avisos }, 201)
     }
@@ -780,11 +794,14 @@ export const asambleas: Manejador = async (req, ruta) => {
       return json(a)
     }
     if (asi[2] === 'poderes') {
-      const d = await cuerpo<{ bien_privado_id: string; soporte_archivo_id?: string | null }>(req)
+      const d = await cuerpo<{ bien_privado_id: string; soporte_archivo_id?: string | null; soporte_aparte?: boolean }>(req)
       if (reu.registro_cerrado_en && q.get('autorizar_tardio') !== 'true') return error(409, 'conflicto', REGISTRO_CERRADO)
+      if (reu.configuracion.exigir_soporte_poder && !d.soporte_archivo_id && !d.soporte_aparte) return error(422, 'validacion', 'Falta el soporte escrito del poder.')
       if (bienOcupado(r, d.bien_privado_id)) return error(409, 'conflicto', 'Ese bien ya está registrado con otro asistente.')
       const bien = bienesDemo().find((x) => x.id === d.bien_privado_id)
       a.bienes.push({ bien_privado_id: d.bien_privado_id, codigo: bien?.codigo ?? '', coeficiente: COEF, calidad: 'apoderado', moroso: r.morosos.has(d.bien_privado_id) })
+      r.poderes.push({ id: id(++consecutivo), bien_privado_id: d.bien_privado_id, apoderado_persona_id: a.persona_id, soporte_archivo_id: d.soporte_archivo_id ?? null, soporte_aparte: !d.soporte_archivo_id && !!d.soporte_aparte, estado: 'pendiente', registrado_en: ahora() })
+      alFrente(r.asistentes, a)
       return json(a, 201)
     }
     return json(a)

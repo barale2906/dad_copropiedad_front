@@ -186,8 +186,16 @@ describe('RegistroAsambleaView', () => {
     }
   }
 
-  it('una asamblea presencial no tiene página de registro', async () => {
-    const { w } = await montarRegistro(vid(4004))
+  it('una asamblea presencial también recibe el registro adelantado y avisa que la mesa lo aprueba en persona', async () => {
+    const { w } = await montarRegistro(vid(4002))
+    expect(w.text()).not.toContain('no recibe registros por esta página')
+    expect(w.text()).toContain('Esta asamblea es presencial')
+    expect(w.text()).toContain('Solo cuenta para el quórum cuando la mesa aprueba su ingreso')
+    w.unmount()
+  })
+
+  it('una reunión que no existe no tiene página de registro', async () => {
+    const { w } = await montarRegistro(vid(9999))
     expect(w.text()).toContain('no recibe registros por esta página')
     w.unmount()
   })

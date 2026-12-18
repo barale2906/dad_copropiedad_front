@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
- * Registro de quien asistirá a una asamblea virtual o mixta (página pública, sin sesión): la
- * persona escribe el inmueble y el código que recibió con la convocatoria, y sus datos. Queda
+ * Registro adelantado de quien asistirá a una asamblea (presencial, virtual o mixta; página pública,
+ * sin sesión): la persona escribe el inmueble y el código que recibió con la convocatoria, y sus datos. Queda
  * **pendiente** hasta que la mesa lo valide; no recibe ningún mensaje antes. Con el mismo
- * inmueble y código consulta el estado y, ya aprobado, abre su papeleta para entrar y votar.
+ * inmueble y código consulta el estado y, ya aprobado, abre su papeleta para entrar y votar. En una
+ * presencial no hay papeleta por abrir: la mesa lo aprueba con la persona en la sala y cuenta para el
+ * quórum en ese momento.
  */
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -40,6 +42,7 @@ const telefono = ref('')
 const correo = ref('')
 const errores = ref<Record<string, string>>({})
 const enviado = ref(false)
+const presencial = computed(() => ficha.value?.modalidad === 'presencial')
 const consultado = ref<EstadoRegistroRemoto | null>(null)
 
 const registrar = useAccion(() =>
@@ -125,7 +128,7 @@ onMounted(cargar)
       etiqueta="Registro no disponible"
     >
       <p role="alert">
-        Esta asamblea no recibe registros por esta página (es presencial o aún no se convoca). Si cree que es un error,
+        Esta asamblea no recibe registros por esta página (es una consulta por escrito o aún no se convoca). Si cree que es un error,
         consulte con la administración de su conjunto.
       </p>
     </HudPanel>
@@ -165,6 +168,13 @@ onMounted(cargar)
         <p class="texto-2">
           Escriba el inmueble y el código que recibió con la convocatoria (el código es personal: no lo comparta). La mesa
           validará su registro; hasta entonces no recibirá mensajes.
+        </p>
+        <p
+          v-if="presencial"
+          class="texto-2"
+        >
+          Esta asamblea es presencial: el día de la reunión preséntese en la mesa de registro. Solo cuenta para el quórum cuando la mesa
+          aprueba su ingreso.
         </p>
         <HudCampo
           v-model="codigoBien"
@@ -245,7 +255,8 @@ onMounted(cargar)
           Recibimos su registro. Queda pendiente de la validación de la mesa.
         </p>
         <p>
-          Cuando se inicie la asamblea le llegará la confirmación. También puede volver a esta página y consultar su estado con el
+          {{ presencial ? 'Preséntese en la mesa de registro el día de la asamblea: la mesa aprueba su ingreso y desde ese momento cuenta para el quórum.' : 'Cuando se inicie la asamblea le llegará la confirmación.' }}
+          También puede volver a esta página y consultar su estado con el
           código del inmueble y su código de registro.
         </p>
         <HudBoton
@@ -273,10 +284,10 @@ onMounted(cargar)
             class="ok"
             role="status"
           >
-            La mesa aprobó su registro.
+            {{ presencial ? 'La mesa aprobó su ingreso: ya figura presente en la asamblea.' : 'La mesa aprobó su registro.' }}
           </p>
           <HudBoton
-            v-if="consultado.token_papeleta"
+            v-if="consultado.token_papeleta && !presencial"
             bloque
             @click="abrirPapeleta"
           >

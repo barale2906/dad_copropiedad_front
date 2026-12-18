@@ -232,12 +232,15 @@ export function registrarAsistente(id: string, reunion: string, datos: NuevoAsis
   )
 }
 
-/** Con el registro cerrado, `autorizarTardio` lo abre un momento para esta persona (exige `asambleas.conducir`). */
-export function agregarPoder(id: string, reunion: string, asistente: string, bienId: string, soporte: string | null, autorizarTardio = false): Promise<Asistente> {
+/**
+ * Con el registro cerrado, `autorizarTardio` lo abre un momento para esta persona (exige `asambleas.conducir`).
+ * `soporteAparte`: el poder se entregó en físico o por WhatsApp; cumple la exigencia de soporte sin adjuntar el archivo.
+ */
+export function agregarPoder(id: string, reunion: string, asistente: string, bienId: string, soporte: string | null, autorizarTardio = false, soporteAparte = false): Promise<Asistente> {
   return exigir(
     api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/asistentes/{asistente_id}/poderes', {
       params: { ...asis(id, reunion, asistente), query: autorizarTardio ? { autorizar_tardio: true } : {} },
-      body: { bien_privado_id: bienId, soporte_archivo_id: soporte },
+      body: { bien_privado_id: bienId, soporte_archivo_id: soporte, soporte_aparte: soporteAparte && !soporte },
     }),
   )
 }
@@ -309,12 +312,22 @@ export function listarAutorregistros(id: string, reunion: string): Promise<FilaA
   return exigir(api().GET('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/autorregistros', { params: r(id, reunion) }))
 }
 
+/** Cómo se aprueba un autorregistro. */
+export interface OpcionesAprobacion {
+  /** Con el registro cerrado, lo abre un momento para esta persona (exige `asambleas.conducir`). */
+  autorizarTardio?: boolean
+  /** El poder se entregó en físico o por WhatsApp (cumple la exigencia de soporte sin archivo). */
+  soporteAparte?: boolean
+  /** Está en la sala: queda presente y cuenta para el quórum ya (siempre en una presencial; opcional en una mixta). */
+  enSala?: boolean
+}
+
 /** Aprueba y crea al asistente; con otro documento entra como apoderado y puede exigir el soporte. */
-export function aprobarAutorregistro(id: string, reunion: string, autorregistro: string, soporteArchivoId: string | null, autorizarTardio = false): Promise<RegistroAsistente> {
+export function aprobarAutorregistro(id: string, reunion: string, autorregistro: string, soporteArchivoId: string | null, opciones: OpcionesAprobacion = {}): Promise<RegistroAsistente> {
   return exigir(
     api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/autorregistros/{autorregistro_id}/aprobar', {
       params: { path: { copropiedad_id: id, reunion_id: reunion, autorregistro_id: autorregistro } },
-      body: { soporte_archivo_id: soporteArchivoId, autorizar_tardio: autorizarTardio },
+      body: { soporte_archivo_id: soporteArchivoId, soporte_aparte: (opciones.soporteAparte ?? false) && !soporteArchivoId, en_sala: opciones.enSala ?? false, autorizar_tardio: opciones.autorizarTardio ?? false },
     }),
   )
 }

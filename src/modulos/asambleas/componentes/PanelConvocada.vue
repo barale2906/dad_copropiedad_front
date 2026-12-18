@@ -7,7 +7,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { mensajeDeError } from '@/api/errores'
-import type { Constancia, ResultadoMorosos } from '@/api/tipos'
+import type { Constancia, Modalidad, ResultadoMorosos } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { fechaHora } from '@/formato/fechas'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
@@ -26,7 +26,7 @@ import RegistrosPorValidar from './RegistrosPorValidar.vue'
 import VideosProyeccion from './VideosProyeccion.vue'
 import { constanciaEntregada, estadoConstancia } from '../reglas'
 
-const props = defineProps<{ entidadId: string; reunionId: string; moraEditable: boolean; reenviable?: boolean; remota?: boolean; exigeSoporte?: boolean; registroAbierto?: boolean }>()
+const props = defineProps<{ entidadId: string; reunionId: string; moraEditable: boolean; reenviable?: boolean; modalidad: Modalidad; exigeSoporte?: boolean; registroAbierto?: boolean }>()
 
 const entidad = useEntidad()
 const zona = computed(() => entidad.zonaHoraria)
@@ -51,7 +51,10 @@ async function reenviar() {
   await cargar()
 }
 
-// Asambleas virtuales y mixtas: código de registro de cada inmueble y página de registro.
+// Toda asamblea con registro: código de cada inmueble y página para adelantar el registro. La hoja de
+// códigos en papel solo la necesitan las virtuales y mixtas (en una presencial el código va en el correo).
+const conRegistro = computed(() => props.modalidad !== 'escrita')
+const presencial = computed(() => props.modalidad === 'presencial')
 const enlaceRegistro = computed(() => enlaceRegistroAsamblea(props.entidadId, props.reunionId))
 const hojaCodigos = useAccion(() => descargarHojaCodigos(props.entidadId, props.reunionId))
 const regenerando = ref(false)
@@ -183,10 +186,22 @@ onMounted(cargar)
   </HudPanel>
 
   <HudPanel
-    v-if="remota && entidad.tienePermiso('asambleas.convocar')"
-    etiqueta="Código de registro de asistentes remotos"
+    v-if="conRegistro && entidad.tienePermiso('asambleas.convocar')"
+    :etiqueta="presencial ? 'Código para adelantar el registro' : 'Código de registro de asistentes remotos'"
   >
-    <p class="texto-2">
+    <p
+      v-if="presencial"
+      class="texto-2"
+    >
+      Cada inmueble tiene un código personal para esta asamblea. Llega en el correo de la convocatoria con el enlace de registro: la
+      persona adelanta sus datos y, el día de la asamblea, la mesa aprueba su ingreso con ella presente. No cuenta para el quórum hasta
+      que la mesa lo aprueba; quien no adelantó nada se registra en la mesa como siempre. No hace falta imprimir los códigos. Tres errores
+      seguidos bloquean el inmueble 15 minutos.
+    </p>
+    <p
+      v-else
+      class="texto-2"
+    >
       Cada inmueble tiene un código personal para esta asamblea. Llega en el correo de la convocatoria con el enlace de registro; quien no
       tiene correo lo recibe en una tarjeta impresa. La persona se registra con ese código, la mesa lo valida y no recibe mensajes hasta que
       se inicie la asamblea. Tres errores seguidos bloquean el inmueble 15 minutos.
@@ -199,6 +214,7 @@ onMounted(cargar)
     />
     <div class="botones">
       <HudBoton
+        v-if="!presencial"
         variante="secundario"
         :cargando="hojaCodigos.cargando.value"
         @click="hojaCodigos.ejecutar()"
@@ -228,12 +244,13 @@ onMounted(cargar)
     </p>
   </HudPanel>
   <HudPanel
-    v-if="remota && entidad.tienePermiso('asambleas.registrar')"
+    v-if="conRegistro && entidad.tienePermiso('asambleas.registrar')"
     etiqueta="Registros por validar"
   >
     <RegistrosPorValidar
       :entidad-id="entidadId"
       :reunion-id="reunionId"
+      :modalidad="modalidad"
       :exige-soporte="exigeSoporte ?? false"
       :registro-abierto="registroAbierto ?? false"
       @cambio="(texto) => (validado = texto)"

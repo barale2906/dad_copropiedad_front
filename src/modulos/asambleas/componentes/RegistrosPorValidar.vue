@@ -1,14 +1,19 @@
 <script setup lang="ts">
 /**
- * Registros que las personas enviaron desde la página pública (asambleas virtuales y mixtas), para
+ * Registros que las personas adelantaron desde la página pública (toda asamblea con registro), para
  * validarlos en la mesa: se compara lo que escribieron con el representante del padrón (documento
  * enmascarado) y se aprueba o se rechaza. Si el documento no es el del representante, entra como
- * apoderado y, según la asamblea, la mesa debe adjuntar el soporte del poder. Mientras el
- * registro no esté abierto no sale ningún mensaje: al abrirlo salen las confirmaciones.
+ * apoderado y, según la asamblea, la mesa debe adjuntar el soporte del poder o marcar que llegó
+ * aparte. Mientras el registro no esté abierto no sale ningún mensaje: al abrirlo salen las
+ * confirmaciones.
+ *
+ * El quórum solo cuenta cuando la mesa registra a la persona presente: en una presencial aprobar es
+ * eso (la persona está en la mesa); en una mixta la mesa elige entre «Aprobar en la sala» y
+ * «Aprobar» (quien se conecta entra con su papeleta); en una virtual solo existe «Aprobar».
  */
 import { computed, onMounted, ref } from 'vue'
 import { mensajeDeError } from '@/api/errores'
-import type { FilaAutorregistro } from '@/api/tipos'
+import type { FilaAutorregistro, Modalidad } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { useAdjuntos } from '@/composables/useAdjuntos'
 import { fechaHora } from '@/formato/fechas'
@@ -20,8 +25,8 @@ import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { useEntidad } from '@/stores/entidad'
 import { aprobarAutorregistro, listarAutorregistros, rechazarAutorregistro } from '../api'
 
-const props = defineProps<{ entidadId: string; reunionId: string; exigeSoporte: boolean; registroAbierto: boolean; autorizarTardio?: boolean }>()
-const emit = defineEmits<{ cambio: [texto: string, aprobado: boolean] }>()
+const props = defineProps<{ entidadId: string; reunionId: string; modalidad: Modalidad; exigeSoporte: boolean; registroAbierto: boolean; autorizarTardio?: boolean }>()
+const emit = defineEmits<{ cambio: [texto: string, aprobado: boolean]; fallo: [texto: string] }>()
 
 const entidad = useEntidad()
 const zona = computed(() => entidad.zonaHoraria)
@@ -35,16 +40,23 @@ const abiertoAprobar = computed({ get: () => !!aprobando.value, set: (si: boolea
 const rechazando = ref<FilaAutorregistro | null>(null)
 const abiertoRechazo = computed({ get: () => !!rechazando.value, set: (si: boolean) => !si && (rechazando.value = null) })
 const errorSoporte = ref<string | null>(null)
+const soporteAparte = ref(false)
 const soporte = useAdjuntos(() => props.entidadId, 'personal')
+/** La aprobación en curso deja a la persona presente en la sala (cuenta para el quórum ya). */
+const enSala = ref(false)
+const presencial = computed(() => props.modalidad === 'presencial')
+const mixta = computed(() => props.modalidad === 'mixta')
 
-const aprobar = useAccion(() => aprobarAutorregistro(props.entidadId, props.reunionId, aprobando.value?.id ?? '', soporte.ids()[0] ?? null, props.autorizarTardio ?? false))
+const aprobar = useAccion(() => aprobarAutorregistro(props.entidadId, props.reunionId, aprobando.value?.id ?? '', soporte.ids()[0] ?? null, { autorizarTardio: props.autorizarTardio ?? false, soporteAparte: soporteAparte.value, enSala: enSala.value }))
 const rechazar = useAccion((_c, f: FilaAutorregistro, motivo: string) => rechazarAutorregistro(props.entidadId, props.reunionId, f.id, motivo))
 
 const ETIQUETA = { pendiente: 'Pendiente', aprobado: 'Aprobado', rechazado: 'Rechazado' } as const
 const TONO = { pendiente: 'aviso', aprobado: 'exito', rechazado: 'peligro' } as const
 
 /** Una fila cuyo documento coincide se aprueba con un toque; si no, se pide el soporte del poder. */
-function pedirAprobar(f: FilaAutorregistro) {
+function pedirAprobar(f: FilaAutorregistro, aLaSala: boolean) {
+  enSala.value = aLaSala
+  soporteAparte.value = false
   if (f.documento_coincide) {
     aprobando.value = f
     void confirmarAprobar()
@@ -59,17 +71,26 @@ function pedirAprobar(f: FilaAutorregistro) {
 async function confirmarAprobar() {
   const f = aprobando.value
   if (!f) return
-  if (!f.documento_coincide && props.exigeSoporte && !soporte.ids().length) {
-    errorSoporte.value = 'Esta asamblea exige el soporte escrito del poder.'
+  if (!f.documento_coincide && props.exigeSoporte && !soporte.ids().length && !soporteAparte.value) {
+    errorSoporte.value = 'Esta asamblea exige el soporte del poder: adjúntelo o marque que se entregó aparte.'
     return
   }
   errorSoporte.value = null
   const r = await aprobar.ejecutar()
-  if (!r.ok) return
+  if (!r.ok) {
+    // Aprobada con un toque no hay diálogo donde mostrar el error: se avisa a quien la pidió.
+    if (f.documento_coincide) {
+      aprobando.value = null
+      emit('fallo', aprobar.error.value ?? 'No se pudo aprobar el registro.')
+    }
+    return
+  }
   aprobando.value = null
   emit(
     'cambio',
-    `${f.nombre} aprobado para ${f.codigo_bien}.${props.registroAbierto ? '' : ' Recibirá la confirmación cuando se inicie la asamblea.'}`,
+    enSala.value
+      ? `${f.nombre} aprobado para ${f.codigo_bien} y presente en la sala: ya cuenta para el quórum.`
+      : `${f.nombre} aprobado para ${f.codigo_bien}.${props.registroAbierto ? '' : ' Recibirá la confirmación cuando se inicie la asamblea.'}`,
     true,
   )
   await cargar()
@@ -92,8 +113,22 @@ async function cargar() {
   }
 }
 
+/**
+ * Aprueba un registro desde otra parte de la mesa (la búsqueda del padrón): con el documento que
+ * coincide se aprueba con un toque; si no, abre el diálogo del poder.
+ */
+async function aprobarPorId(id: string, aLaSala: boolean) {
+  await cargar()
+  const f = pendientes.value.find((x) => x.id === id)
+  if (!f) {
+    emit('fallo', 'Ese registro ya no está pendiente: actualice la búsqueda.')
+    return
+  }
+  pedirAprobar(f, aLaSala)
+}
+
 onMounted(cargar)
-defineExpose({ cargar })
+defineExpose({ cargar, aprobarPorId })
 </script>
 
 <template>
@@ -108,6 +143,13 @@ defineExpose({ cargar })
     <p class="texto-2">
       Compare lo que escribió la persona con el propietario del padrón.
       {{ registroAbierto ? 'Al aprobar, le sale la confirmación por WhatsApp.' : 'Mientras no se inicie la asamblea no se envía ningún mensaje.' }}
+      Un registro pendiente no cuenta para el quórum: cuenta cuando la mesa lo aprueba con la persona en la sala{{ presencial ? '' : ' o cuando entra con su papeleta' }}.
+    </p>
+    <p
+      v-if="(presencial || mixta) && !registroAbierto"
+      class="texto-2"
+    >
+      Abra el registro para aprobar a quien está en la sala.
     </p>
     <p
       v-if="pendientes.length === 0"
@@ -142,9 +184,19 @@ defineExpose({ cargar })
         </span>
         <div class="botones">
           <HudBoton
+            v-if="presencial || mixta"
             variante="secundario"
             :cargando="aprobar.cargando.value"
-            @click="pedirAprobar(f)"
+            :deshabilitado="!registroAbierto"
+            @click="pedirAprobar(f, true)"
+          >
+            Aprobar en la sala<span class="solo-lector"> el registro de {{ f.codigo_bien }}</span>
+          </HudBoton>
+          <HudBoton
+            v-if="!presencial"
+            variante="secundario"
+            :cargando="aprobar.cargando.value"
+            @click="pedirAprobar(f, false)"
           >
             Aprobar<span class="solo-lector"> el registro de {{ f.codigo_bien }}</span>
           </HudBoton>
@@ -184,6 +236,13 @@ defineExpose({ cargar })
           El documento escrito no es el del propietario de {{ aprobando.codigo_bien }}: entra con un poder.
           {{ exigeSoporte ? 'Esta asamblea exige el soporte escrito.' : 'Puede adjuntar el soporte del poder.' }}
         </p>
+        <label class="casilla">
+          <input
+            v-model="soporteAparte"
+            type="checkbox"
+          >
+          El poder se entregó en físico o por WhatsApp (se verifica después)
+        </label>
         <HudAdjuntos
           :adjuntos="soporte.adjuntos.value"
           :subiendo="soporte.subiendo.value"

@@ -77,7 +77,10 @@ defineExpose({ cargar })
         <HudInsignia :tono="ESTADO_PODER[p.estado].tono">
           {{ ESTADO_PODER[p.estado].texto }}
         </HudInsignia>
-        <span class="crece"><strong>Poder de {{ codigo(p) }}</strong></span>
+        <span class="crece">
+          <strong>Poder de {{ codigo(p) }}</strong>
+          <small v-if="p.soporte_aparte">Soporte entregado en físico o por WhatsApp: verifíquelo antes de aprobar.</small>
+        </span>
         <div class="botones">
           <HudBoton
             v-if="p.soporte_archivo_id"

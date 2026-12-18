@@ -29368,7 +29368,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** La asamblea de la página pública de registro (la de remotas y mixtas). */
+        /** La asamblea de la página pública de registro (toda asamblea con registro; no la consulta por escrito). */
         get: {
             parameters: {
                 query?: never;
@@ -51590,6 +51590,17 @@ export interface components {
              */
             soporte_archivo_id?: string | null;
             /**
+             * @description `true` si el poder se entregó en físico o por WhatsApp: cumple la exigencia de soporte sin
+             *     archivo y queda pendiente de verificar. Con archivo se ignora.
+             */
+            soporte_aparte?: boolean;
+            /**
+             * @description `true` si la persona está en la sala: se registra presente y cuenta para el quórum al
+             *     aprobar (exige el registro abierto). En una presencial se asume siempre; en una mixta la
+             *     mesa lo elige; en una virtual se rechaza (`validacion`).
+             */
+            en_sala?: boolean;
+            /**
              * @description Con el registro cerrado, la mesa (con `asambleas.conducir`) lo abre un momento para esta
              *     persona: queda como asistente tardío con el nombre de quien lo aprobó.
              */
@@ -52963,6 +52974,14 @@ export interface components {
              * @description Asistente que ya representa el bien.
              */
             asistente_actual?: string | null;
+            /**
+             * Format: uuid
+             * @description Autorregistro pendiente del bien: la mesa lo aprueba con
+             *     `POST …/autorregistros/{id}/aprobar` sin salir de la búsqueda.
+             */
+            autorregistro_pendiente_id?: string | null;
+            /** @description Nombre que escribió quien adelantó el registro (dato personal; solo para la mesa). */
+            autorregistro_pendiente_nombre?: string | null;
         };
         /** @description Comprobante. */
         ComprobanteRespuesta: {
@@ -60042,6 +60061,11 @@ export interface components {
              * @description Foto o PDF del poder subido con `POST /archivos` (puede quedar pendiente).
              */
             soporte_archivo_id?: string | null;
+            /**
+             * @description `true` si el soporte se entregó en físico o por WhatsApp: cumple la exigencia de soporte
+             *     sin adjuntar el archivo y el poder queda pendiente de verificar. Con archivo se ignora.
+             */
+            soporte_aparte?: boolean;
         };
         /** @description Poder. */
         PoderRespuesta: {
@@ -60055,6 +60079,8 @@ export interface components {
             apoderado_persona_id: string;
             /** Format: uuid */
             soporte_archivo_id?: string | null;
+            /** @description `true` si el soporte se entregó en físico o por WhatsApp y no está adjunto. */
+            soporte_aparte: boolean;
             /** @description `pendiente`, `verificado`, `rechazado` o `revocado`. */
             estado: components["schemas"]["EstadoPoder"];
             motivo?: string | null;
