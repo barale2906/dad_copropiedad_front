@@ -10,8 +10,12 @@ import MedidorQuorum from '@/hud/componentes/MedidorQuorum.vue'
 import EditorPregunta from '@/modulos/asambleas/componentes/EditorPregunta.vue'
 import AgregarBienAsistente from '@/modulos/asambleas/componentes/AgregarBienAsistente.vue'
 import ImprimirRotulos from '@/modulos/asambleas/componentes/ImprimirRotulos.vue'
-import { asistentes as listarAsistentes, buscarEnMesa, registrarAsistente } from '@/modulos/asambleas/api'
+import { agregarVideoUrl, aprobarAutorregistro, asistentes as listarAsistentes, buscarEnMesa, listarAutorregistros, registrarAsistente, transicionReunion } from '@/modulos/asambleas/api'
+import ListaAsistentes from '@/modulos/asambleas/componentes/ListaAsistentes.vue'
 import PanelConvocada from '@/modulos/asambleas/componentes/PanelConvocada.vue'
+import VideosEnBucle from '@/modulos/asambleas/componentes/VideosEnBucle.vue'
+import VideosProyeccion from '@/modulos/asambleas/componentes/VideosProyeccion.vue'
+import { useEntidad } from '@/stores/entidad'
 import { useSesion } from '@/stores/sesion'
 import { compararCodigos } from '@/formato/codigos'
 import { prepararConDemo } from './ayudantes'
@@ -192,6 +196,68 @@ describe('PanelConvocada', () => {
   })
 })
 
+describe('PanelConvocada: asistentes remotos', () => {
+  const MIXTA = '01930000-0000-7000-8000-000000004003'
+
+  beforeEach(async () => {
+    limpiar(false)
+    prepararConDemo()
+    await useSesion().iniciar('admin', 'x')
+    await useEntidad().entrar(PH)
+  })
+
+  const montar = async (remota: boolean) => {
+    const w = mount(PanelConvocada, {
+      props: { entidadId: PH, reunionId: MIXTA, moraEditable: false, remota, exigeSoporte: true, registroAbierto: false },
+      global: { plugins: [router] },
+    })
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.text()).not.toContain('Cargando')
+    })
+    return w
+  }
+
+  it('una asamblea presencial no muestra códigos ni registros por validar', async () => {
+    const w = await montar(false)
+    expect(w.text()).not.toContain('Código de registro de asistentes remotos')
+    expect(w.text()).not.toContain('Registros por validar')
+    w.unmount()
+  })
+
+  it('ofrece la hoja de códigos, el enlace de registro y regenerar con confirmación', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }))
+    const w = await montar(true)
+    expect(w.text()).toContain('Código de registro de asistentes remotos')
+    expect(w.text()).toContain(`/registro-asamblea/${PH}/${MIXTA}`)
+    expect(w.text()).toContain('Tres errores seguidos bloquean el inmueble 15 minutos.')
+    await w.findAll('button').find((b) => b.text().includes('Regenerar los códigos'))!.trigger('click')
+    await flushPromises()
+    await w.findAll('button').find((b) => b.text() === 'Regenerar')!.trigger('click')
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.text()).toContain('Se generaron códigos nuevos para 40 bien(es).')
+    })
+    w.unmount()
+  })
+
+  it('la mesa ve los registros pendientes, los compara con el padrón y aprueba el que coincide', async () => {
+    const w = await montar(true)
+    const filas = w.findAll('ul[aria-label="Registros por validar"] li')
+    expect(filas).toHaveLength(2)
+    expect(w.text()).toContain('El documento coincide: entra como propietario')
+    expect(w.text()).toContain('El documento no coincide: entraría como apoderado')
+    expect(w.text()).toContain('Mientras no se inicie la asamblea no se envía ningún mensaje.')
+    await filas.find((f) => f.text().includes('El documento coincide'))!.findAll('button').find((b) => b.text().startsWith('Aprobar'))!.trigger('click')
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.findAll('ul[aria-label="Registros por validar"] li')).toHaveLength(1)
+    })
+    expect(w.text()).toContain('Recibirá la confirmación cuando se inicie la asamblea.')
+    w.unmount()
+  })
+})
+
 /** Campo de texto de un formulario, localizado por el texto de su etiqueta (`for` → `id`). */
 function campoDe(w: ReturnType<typeof mount>, etiqueta: string) {
   const para = w.findAll('label').find((l) => l.text().includes(etiqueta))?.attributes('for')
@@ -313,5 +379,139 @@ describe('AgregarBienAsistente', () => {
     const despues = await listarAsistentes(PH, REGISTRO)
     expect(despues).toHaveLength(antes.length)
     expect(despues.find((x) => x.id === a.id)!.bienes).toHaveLength(a.bienes.length + 1)
+  })
+})
+
+describe('ListaAsistentes: ingreso tardío', () => {
+  const REGISTRO = '01930000-0000-7000-8000-000000004003'
+
+  beforeEach(async () => {
+    limpiar(false)
+    prepararConDemo()
+    await useSesion().iniciar('admin', 'x')
+  })
+
+  it('marca al tardío con quien lo aprobó y el reingreso de un prerregistrado pide la autorización', async () => {
+    await transicionReunion(PH, REGISTRO, 'cerrar_registro')
+    const [c] = await buscarEnMesa(PH, REGISTRO, 'T1-401')
+    await registrarAsistente(PH, REGISTRO, { persona_id: c!.representante_persona_id, bienes_propios: [c!.bien_privado_id], autorizar_tardio: true }, 'k-lt')
+    const w = mount(ListaAsistentes, { props: { entidadId: PH, reunionId: REGISTRO, asistentes: await listarAsistentes(PH, REGISTRO) }, global: { plugins: [router] } })
+    expect(w.text()).toContain('Tardío')
+    expect(w.text()).toContain('aprobó: Presidencia (demo)')
+    w.unmount()
+  })
+
+  it('un prerregistrado que nunca entró no reingresa con el registro cerrado sin autorización, y con ella queda como tardío', async () => {
+    // Un remoto aprobado queda prerregistrado, sin presencia: nunca entró al quórum.
+    const pendiente = (await listarAutorregistros(PH, REGISTRO)).find((f) => f.estado === 'pendiente' && f.documento_coincide)!
+    const previo = (await aprobarAutorregistro(PH, REGISTRO, pendiente.id, null)).asistente
+    await transicionReunion(PH, REGISTRO, 'cerrar_registro')
+    const lista = await listarAsistentes(PH, REGISTRO)
+    expect(lista.find((x) => x.id === previo.id)).toMatchObject({ presente: false, metodo: 'prerregistro' })
+    const sin = mount(ListaAsistentes, { props: { entidadId: PH, reunionId: REGISTRO, asistentes: lista }, global: { plugins: [router] } })
+    await sin.findAll('button').find((b) => b.text().startsWith(`Reingreso de ${previo.nombre}`))!.trigger('click')
+    await flushPromises()
+    expect(sin.get('[role="alert"]').text()).toContain('registro está cerrado')
+    sin.unmount()
+
+    const con = mount(ListaAsistentes, { props: { entidadId: PH, reunionId: REGISTRO, asistentes: lista, autorizarTardio: true }, global: { plugins: [router] } })
+    await con.findAll('button').find((b) => b.text().startsWith(`Reingreso de ${previo.nombre}`))!.trigger('click')
+    await vi.waitFor(() => expect(con.emitted('cambio')).toHaveLength(1))
+    expect((await listarAsistentes(PH, REGISTRO)).find((x) => x.id === previo.id)?.tardio_en).toBeTruthy()
+    con.unmount()
+  })
+})
+
+describe('Videos de la proyección', () => {
+  const REGISTRO = '01930000-0000-7000-8000-000000004003'
+
+  beforeEach(async () => {
+    limpiar(false)
+    prepararConDemo()
+    await useSesion().iniciar('admin', 'x')
+  })
+
+  it('el administrador agrega por dirección, ve la lista y quita; una dirección mala muestra el error', async () => {
+    const w = mount(VideosProyeccion, { props: { entidadId: PH, reunionId: REGISTRO, editable: true }, global: { plugins: [router] } })
+    await flushPromises()
+    expect(w.text()).toContain('Sin videos')
+
+    await campoDe(w, 'O la dirección del video (https://…)').setValue('javascript:alert(1)')
+    await w.get('form[aria-label="Agregar un video por dirección"]').trigger('submit')
+    await flushPromises()
+    expect(w.get('[role="alert"]').text()).toContain('http')
+
+    await campoDe(w, 'Título del video (opcional)').setValue('Cómo votar')
+    await campoDe(w, 'O la dirección del video (https://…)').setValue('https://medios.ph.co/votar.mp4')
+    await w.get('form[aria-label="Agregar un video por dirección"]').trigger('submit')
+    await vi.waitFor(() => expect(w.get('ul[aria-label="Videos de la proyección"]').text()).toContain('Cómo votar'))
+    expect(w.text()).toContain('https://medios.ph.co/votar.mp4')
+
+    await w.findAll('button').find((b) => b.text().startsWith('Quitar'))!.trigger('click')
+    await vi.waitFor(() => expect(w.text()).toContain('Sin videos'))
+    w.unmount()
+  })
+
+  it('con cinco videos avisa que la lista está llena y quien solo mira no ve los formularios', async () => {
+    for (let i = 0; i < 5; i++) await agregarVideoUrl(PH, REGISTRO, `V${i}`, `https://medios.ph.co/${i}.mp4`)
+    const llena = mount(VideosProyeccion, { props: { entidadId: PH, reunionId: REGISTRO, editable: true }, global: { plugins: [router] } })
+    await flushPromises()
+    expect(llena.text()).toContain('La lista está llena')
+    expect(llena.find('form[aria-label="Subir un video"]').exists()).toBe(false)
+    const lectura = mount(VideosProyeccion, { props: { entidadId: PH, reunionId: REGISTRO, editable: false }, global: { plugins: [router] } })
+    await flushPromises()
+    expect(lectura.findAll('button')).toHaveLength(0)
+    llena.unmount()
+    lectura.unmount()
+  })
+
+  it('la pantalla repite en bucle los videos y salta el que no carga; sin videos no dibuja nada', async () => {
+    const vacio = mount(VideosEnBucle, { props: { entidadId: PH, reunionId: REGISTRO }, global: { plugins: [router] } })
+    await flushPromises()
+    expect(vacio.find('video').exists()).toBe(false)
+    vacio.unmount()
+
+    await agregarVideoUrl(PH, REGISTRO, 'Bienvenida', 'https://medios.ph.co/1.mp4')
+    await agregarVideoUrl(PH, REGISTRO, 'Cómo votar', 'https://medios.ph.co/2.mp4')
+    const w = mount(VideosEnBucle, { props: { entidadId: PH, reunionId: REGISTRO }, global: { plugins: [router] } })
+    await vi.waitFor(() => expect(w.find('video').exists()).toBe(true))
+    const video = () => w.get('video')
+    expect(video().attributes('src')).toBe('https://medios.ph.co/1.mp4')
+    expect(video().attributes('loop')).toBeUndefined()
+
+    // Al terminar uno sigue el otro, y tras el último vuelve al primero.
+    await video().trigger('ended')
+    expect(video().attributes('src')).toBe('https://medios.ph.co/2.mp4')
+    await video().trigger('ended')
+    expect(video().attributes('src')).toBe('https://medios.ph.co/1.mp4')
+
+    // Un video roto se saca de la lista y queda uno solo, que se repite.
+    await video().trigger('error')
+    expect(video().attributes('src')).toBe('https://medios.ph.co/2.mp4')
+    expect(video().attributes('loop')).toBeDefined()
+
+    // El sonido se activa con el botón (el navegador no deja el autoplay con sonido).
+    const boton = w.findAll('button').find((b) => b.text() === 'Activar el sonido')!
+    await boton.trigger('click')
+    expect(w.text()).toContain('Silenciar')
+    w.unmount()
+  })
+
+  it('un video del servidor se descarga completo y se reproduce desde un blob que se libera al salir', async () => {
+    const crear = vi.fn(() => 'blob:video-1')
+    const liberar = vi.fn()
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: crear, revokeObjectURL: liberar }))
+    const bytes = new Blob([new Uint8Array([0, 0, 0, 24])], { type: 'video/mp4' })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(bytes, { status: 200 })))
+    const { subirVideo } = await import('@/modulos/asambleas/api')
+    await subirVideo(PH, REGISTRO, new File([bytes], 'a.mp4'), 'Del servidor')
+
+    const w = mount(VideosEnBucle, { props: { entidadId: PH, reunionId: REGISTRO }, global: { plugins: [router] } })
+    await vi.waitFor(() => expect(w.find('video').exists()).toBe(true))
+    expect(w.get('video').attributes('src')).toBe('blob:video-1')
+    expect(crear).toHaveBeenCalledOnce()
+    w.unmount()
+    expect(liberar).toHaveBeenCalledWith('blob:video-1')
+    vi.unstubAllGlobals()
   })
 })

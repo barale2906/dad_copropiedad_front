@@ -6,8 +6,11 @@ import { limpiar } from '@/api/tokens'
 import EnlaceNoValido from '@/pantallas/publicas/EnlaceNoValido.vue'
 import MarcoPublico from '@/pantallas/publicas/MarcoPublico.vue'
 import PapeletaView from '@/pantallas/publicas/PapeletaView.vue'
+import RegistroAsambleaView from '@/pantallas/publicas/RegistroAsambleaView.vue'
 import ReciboConvocatoriaView from '@/pantallas/publicas/ReciboConvocatoriaView.vue'
 import VerificarView from '@/pantallas/publicas/VerificarView.vue'
+import { useEntidad } from '@/stores/entidad'
+import { useSesion } from '@/stores/sesion'
 import { prepararConDemo } from './ayudantes'
 
 const PH = '01930000-0000-7000-8000-000000000001'
@@ -142,6 +145,107 @@ describe('VerificarView', () => {
       await flushPromises()
       expect(w.text()).toContain('no corresponde a ningún certificado')
     })
+    w.unmount()
+  })
+})
+
+describe('RegistroAsambleaView', () => {
+  const R = vid(4003)
+
+  beforeEach(() => {
+    limpiar(false)
+    prepararConDemo()
+  })
+
+  async function montarRegistro(reunion = R) {
+    const vacia = { template: '<div />' }
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/registro-asamblea/:copropiedadId/:reunionId', name: 'registro-asamblea', component: vacia },
+        { path: '/papeleta/:copropiedadId', name: 'papeleta', component: vacia },
+      ],
+    })
+    await router.push(`/registro-asamblea/${PH}/${reunion}`)
+    const w = mount(RegistroAsambleaView, { global: { plugins: [router] }, attachTo: document.body })
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.text()).not.toContain('Cargando')
+    })
+    return { w, router }
+  }
+
+  const campo = (w: Awaited<ReturnType<typeof montarRegistro>>['w'], etiqueta: string) =>
+    w.findAll('label').find((l) => l.text().startsWith(etiqueta))!.element.parentElement!.querySelector('input,textarea') as HTMLInputElement
+
+  async function llenar(w: Awaited<ReturnType<typeof montarRegistro>>['w'], valores: Record<string, string>) {
+    for (const [etiqueta, v] of Object.entries(valores)) {
+      const el = campo(w, etiqueta)
+      el.value = v
+      el.dispatchEvent(new Event('input'))
+    }
+  }
+
+  it('una asamblea presencial no tiene página de registro', async () => {
+    const { w } = await montarRegistro(vid(4004))
+    expect(w.text()).toContain('no recibe registros por esta página')
+    w.unmount()
+  })
+
+  it('valida lo que falta antes de enviar y dice que quedará pendiente de la mesa', async () => {
+    const { w } = await montarRegistro()
+    expect(w.text()).toContain('Asamblea ordinaria 2026')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('Escriba el código de su inmueble')
+    expect(w.text()).toContain('El código tiene de 4 a 6 dígitos.')
+    expect(w.text()).toContain('Escriba su nombre completo.')
+    expect(w.text()).toContain('Escriba su celular o su correo.')
+    w.unmount()
+  })
+
+  it('con el código correcto el registro queda pendiente y un código malo no revela cuál falló', async () => {
+    const { bienesDemo } = await import('@/mocks/unidades')
+    const { codigoDemo } = await import('@/mocks/asambleas')
+    const { w } = await montarRegistro()
+    const datos = { 'Su nombre completo': 'Ana Pérez', 'Su documento de identidad': '12345678', 'Celular (WhatsApp)': '3001234567' }
+    await llenar(w, { 'Código del inmueble': bienesDemo()[31]!.codigo, 'Código de registro': '0000', ...datos })
+    await w.get('form').trigger('submit')
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.get('[role="alert"]').text()).toContain('El inmueble o el código de registro no son válidos.')
+    })
+    await llenar(w, { 'Código de registro': codigoDemo(31) })
+    await w.get('form').trigger('submit')
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.text()).toContain('Queda pendiente de la validación de la mesa.')
+    })
+    w.unmount()
+  })
+
+  it('aprobado por la mesa, la consulta ofrece abrir la papeleta', async () => {
+    const { bienesDemo } = await import('@/mocks/unidades')
+    const { codigoDemo } = await import('@/mocks/asambleas')
+    const a = await import('@/modulos/asambleas/api')
+    await useSesion().iniciar('uno', 'x')
+    await useEntidad().entrar(PH)
+    const pendiente = (await a.listarAutorregistros(PH, R)).find((f) => f.documento_coincide)!
+    await a.aprobarAutorregistro(PH, R, pendiente.id, null)
+    limpiar(false)
+    prepararConDemo()
+    const { w, router } = await montarRegistro()
+    const bien = bienesDemo().findIndex((b) => b.codigo === pendiente.codigo_bien)
+    await llenar(w, { 'Código del inmueble': pendiente.codigo_bien, 'Código de registro': codigoDemo(bien) })
+    await w.findAll('button').find((b) => b.text().startsWith('Ya me registré'))!.trigger('click')
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.text()).toContain('La mesa aprobó su registro.')
+    })
+    await w.findAll('button').find((b) => b.text() === 'Entrar a mi papeleta')!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('papeleta')
+    expect(router.currentRoute.value.hash).toMatch(/^#t=demo-papeleta-/)
     w.unmount()
   })
 })

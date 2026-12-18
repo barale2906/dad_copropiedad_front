@@ -15,13 +15,18 @@ import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudPanel from '@/hud/componentes/HudPanel.vue'
+import { enlaceRegistroAsamblea } from '@/api/enlaces'
+import HudDialogo from '@/hud/componentes/HudDialogo.vue'
+import QrCompartir from '@/hud/componentes/QrCompartir.vue'
 import { useEntidad } from '@/stores/entidad'
 import IImprimir from '~icons/tabler/printer'
-import { constancias, marcarMorosos, reenviarConvocatoria } from '../api'
+import { descargarHojaCodigos, constancias, marcarMorosos, regenerarCodigos, reenviarConvocatoria } from '../api'
 import ImprimirRotulos from './ImprimirRotulos.vue'
+import RegistrosPorValidar from './RegistrosPorValidar.vue'
+import VideosProyeccion from './VideosProyeccion.vue'
 import { constanciaEntregada, estadoConstancia } from '../reglas'
 
-const props = defineProps<{ entidadId: string; reunionId: string; moraEditable: boolean; reenviable?: boolean }>()
+const props = defineProps<{ entidadId: string; reunionId: string; moraEditable: boolean; reenviable?: boolean; remota?: boolean; exigeSoporte?: boolean; registroAbierto?: boolean }>()
 
 const entidad = useEntidad()
 const zona = computed(() => entidad.zonaHoraria)
@@ -44,6 +49,21 @@ async function reenviar() {
   if (!r.ok) return
   reenviado.value = `Reenviada: ${r.valor.envios_whatsapp} por WhatsApp, ${r.valor.envios_correo} por correo y ${r.valor.sin_contacto} sin contacto.`
   await cargar()
+}
+
+// Asambleas virtuales y mixtas: código de registro de cada inmueble y página de registro.
+const enlaceRegistro = computed(() => enlaceRegistroAsamblea(props.entidadId, props.reunionId))
+const hojaCodigos = useAccion(() => descargarHojaCodigos(props.entidadId, props.reunionId))
+const regenerando = ref(false)
+const regenerado = ref<string | null>(null)
+const validado = ref<string | null>(null)
+const regenerar = useAccion(() => regenerarCodigos(props.entidadId, props.reunionId))
+
+async function confirmarRegenerar() {
+  const r = await regenerar.ejecutar()
+  if (!r.ok) return
+  regenerando.value = false
+  regenerado.value = `Se generaron códigos nuevos para ${r.valor.bienes} bien(es). Reenvíe la convocatoria o vuelva a imprimir la hoja: los anteriores ya no sirven.`
 }
 
 const morosos = useAccion(() =>
@@ -162,11 +182,114 @@ onMounted(cargar)
     </template>
   </HudPanel>
 
+  <HudPanel
+    v-if="remota && entidad.tienePermiso('asambleas.convocar')"
+    etiqueta="Código de registro de asistentes remotos"
+  >
+    <p class="texto-2">
+      Cada inmueble tiene un código personal para esta asamblea. Llega en el correo de la convocatoria con el enlace de registro; quien no
+      tiene correo lo recibe en una tarjeta impresa. La persona se registra con ese código, la mesa lo valida y no recibe mensajes hasta que
+      se inicie la asamblea. Tres errores seguidos bloquean el inmueble 15 minutos.
+    </p>
+    <QrCompartir
+      :texto="enlaceRegistro"
+      mensaje="Regístrese para la asamblea con el código de su inmueble:"
+      nombre-archivo="registro-asamblea.png"
+      descripcion="Código QR de la página de registro de la asamblea"
+    />
+    <div class="botones">
+      <HudBoton
+        variante="secundario"
+        :cargando="hojaCodigos.cargando.value"
+        @click="hojaCodigos.ejecutar()"
+      >
+        <IImprimir aria-hidden="true" /> Hoja de códigos (PDF)
+      </HudBoton>
+      <HudBoton
+        variante="fantasma"
+        @click="regenerando = true"
+      >
+        Regenerar los códigos
+      </HudBoton>
+    </div>
+    <p
+      v-if="regenerado"
+      class="ok"
+      role="status"
+    >
+      {{ regenerado }}
+    </p>
+    <p
+      v-if="hojaCodigos.error.value"
+      class="error"
+      role="alert"
+    >
+      {{ hojaCodigos.error.value }}
+    </p>
+  </HudPanel>
+  <HudPanel
+    v-if="remota && entidad.tienePermiso('asambleas.registrar')"
+    etiqueta="Registros por validar"
+  >
+    <RegistrosPorValidar
+      :entidad-id="entidadId"
+      :reunion-id="reunionId"
+      :exige-soporte="exigeSoporte ?? false"
+      :registro-abierto="registroAbierto ?? false"
+      @cambio="(texto) => (validado = texto)"
+    />
+    <p
+      v-if="validado"
+      class="ok"
+      role="status"
+    >
+      {{ validado }}
+    </p>
+  </HudPanel>
+  <HudDialogo
+    v-model:abierto="regenerando"
+    titulo="Regenerar los códigos de registro"
+  >
+    <p>Los códigos que ya se enviaron o imprimieron dejan de servir. Use esto solo si se filtraron.</p>
+    <p
+      v-if="regenerar.error.value"
+      class="error"
+      role="alert"
+    >
+      {{ regenerar.error.value }}
+    </p>
+    <template #acciones>
+      <HudBoton
+        variante="fantasma"
+        @click="regenerando = false"
+      >
+        Cancelar
+      </HudBoton>
+      <HudBoton
+        :cargando="regenerar.cargando.value"
+        @click="confirmarRegenerar"
+      >
+        Regenerar
+      </HudBoton>
+    </template>
+  </HudDialogo>
+
   <ImprimirRotulos
     v-model:abierto="imprimiendo"
     :entidad-id="entidadId"
     :reunion-id="reunionId"
   />
+
+  <HudPanel
+    v-if="entidad.tienePermiso('asambleas.convocar')"
+    etiqueta="Videos de la proyección"
+  >
+    <VideosProyeccion
+      :entidad-id="entidadId"
+      :reunion-id="reunionId"
+      editable
+    />
+  </HudPanel>
 
   <HudPanel
     v-if="moraEditable"
@@ -258,4 +381,5 @@ onMounted(cargar)
   color: var(--texto-2);
   font-size: 13px;
 }
+
 </style>

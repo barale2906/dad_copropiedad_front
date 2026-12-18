@@ -15,7 +15,7 @@ import { asignarRotulo, reingreso, salida } from '../api'
 import AgregarBienAsistente from './AgregarBienAsistente.vue'
 import { coeficienteDe, MOTIVO_SALIDA, resumenBienes } from '../reglas'
 
-const props = defineProps<{ entidadId: string; reunionId: string; asistentes: Asistente[]; exigeSoporte?: boolean }>()
+const props = defineProps<{ entidadId: string; reunionId: string; asistentes: Asistente[]; exigeSoporte?: boolean; autorizarTardio?: boolean }>()
 const emit = defineEmits<{ cambio: [texto: string] }>()
 
 const filtro = ref('')
@@ -31,7 +31,7 @@ const abiertoSalida = computed({ get: () => !!saliendo.value, set: (si: boolean)
 const motivo = ref<MotivoSalida>('se_retiro')
 const detalle = ref('')
 const registrarSalida = useAccion(() => salida(props.entidadId, props.reunionId, saliendo.value?.id ?? '', motivo.value, detalle.value))
-const volver = useAccion((_c, a: Asistente) => reingreso(props.entidadId, props.reunionId, a.id))
+const volver = useAccion((_c, a: Asistente) => reingreso(props.entidadId, props.reunionId, a.id, props.autorizarTardio ?? false))
 
 // Agregar inmuebles al mismo asistente
 const agregando = ref<Asistente | null>(null)
@@ -116,6 +116,13 @@ function abrirSalida(a: Asistente) {
           <small>
             {{ resumenBienes(a) }}
             · {{ coeficiente(coeficienteDe(a)) }}{{ a.rotulo ? ` · rótulo ${a.rotulo}` : '' }}
+          </small>
+          <small
+            v-if="a.tardio_en"
+            class="tardio"
+          >
+            <HudInsignia tono="aviso">Tardío</HudInsignia>
+            ingresó con el registro cerrado{{ a.tardio_aprobado_por ? ` · aprobó: ${a.tardio_aprobado_por}` : '' }}
           </small>
         </span>
         <div class="botones">
@@ -244,6 +251,7 @@ function abrirSalida(a: Asistente) {
       :reunion-id="reunionId"
       :asistente="agregando"
       :exige-soporte="exigeSoporte ?? false"
+      :autorizar-tardio="autorizarTardio ?? false"
       @agregado="(t) => emit('cambio', t)"
     />
   </div>

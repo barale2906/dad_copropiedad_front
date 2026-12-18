@@ -20,6 +20,7 @@ import type {
   EstadoPunto,
   EstadoReunion,
   FilaAsistencia,
+  FilaAutorregistro,
   MotivoSalida,
   NuevaPregunta,
   NuevaReunion,
@@ -37,6 +38,7 @@ import type {
   Reunion,
   TableroReunion,
   TipoDocumentoReunion,
+  VideoProyeccion,
   Voto,
 } from '@/api/tipos'
 
@@ -127,6 +129,41 @@ export async function quitarDocumento(id: string, reunion: string, archivoId: st
   )
 }
 
+// Videos de la proyección ---------------------------------------------------------------------
+
+/** Videos de la proyección en el orden de reproducción; el de un archivo trae un enlace firmado de una hora. */
+export function videosProyeccion(id: string, reunion: string): Promise<VideoProyeccion[]> {
+  return exigir(api().GET('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/videos', { params: r(id, reunion) }))
+}
+
+/** Sube un video MP4 o WebM (hasta 24 MB) y lo agrega al final de la lista. */
+export function subirVideo(id: string, reunion: string, archivo: File, titulo: string): Promise<VideoProyeccion> {
+  return exigir(
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/videos', {
+      params: { ...r(id, reunion), query: { titulo, nombre: archivo.name } },
+      // El contrato describe el cuerpo como bytes; se envía el archivo tal cual.
+      body: [],
+      bodySerializer: () => archivo,
+      headers: { 'Content-Type': 'application/octet-stream' },
+    }),
+  )
+}
+
+/** Agrega un video que está en una URL `http(s)` de la entidad (no un servicio de terceros). */
+export function agregarVideoUrl(id: string, reunion: string, titulo: string, url: string): Promise<VideoProyeccion> {
+  return exigir(
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/videos/url', { params: r(id, reunion), body: { titulo, url } }),
+  )
+}
+
+export async function quitarVideo(id: string, reunion: string, videoId: string): Promise<void> {
+  await exigir(
+    api().DELETE('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/videos/{video_id}', {
+      params: { path: { copropiedad_id: id, reunion_id: reunion, video_id: videoId } },
+    }),
+  )
+}
+
 // Convocatoria y morosos ---------------------------------------------------------------------
 
 /** Convoca: **fija el padrón** (cuadro de coeficientes vigente) y envía por los canales elegidos. */
@@ -195,10 +232,11 @@ export function registrarAsistente(id: string, reunion: string, datos: NuevoAsis
   )
 }
 
-export function agregarPoder(id: string, reunion: string, asistente: string, bienId: string, soporte: string | null): Promise<Asistente> {
+/** Con el registro cerrado, `autorizarTardio` lo abre un momento para esta persona (exige `asambleas.conducir`). */
+export function agregarPoder(id: string, reunion: string, asistente: string, bienId: string, soporte: string | null, autorizarTardio = false): Promise<Asistente> {
   return exigir(
     api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/asistentes/{asistente_id}/poderes', {
-      params: asis(id, reunion, asistente),
+      params: { ...asis(id, reunion, asistente), query: autorizarTardio ? { autorizar_tardio: true } : {} },
       body: { bien_privado_id: bienId, soporte_archivo_id: soporte },
     }),
   )
@@ -213,9 +251,11 @@ export function salida(id: string, reunion: string, asistente: string, motivo: M
   )
 }
 
-export function reingreso(id: string, reunion: string, asistente: string): Promise<Asistente> {
+export function reingreso(id: string, reunion: string, asistente: string, autorizarTardio = false): Promise<Asistente> {
   return exigir(
-    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/asistentes/{asistente_id}/reingreso', { params: asis(id, reunion, asistente) }),
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/asistentes/{asistente_id}/reingreso', {
+      params: { ...asis(id, reunion, asistente), query: autorizarTardio ? { autorizar_tardio: true } : {} },
+    }),
   )
 }
 
@@ -248,6 +288,44 @@ export function descargarPlanillaFirmas(id: string, reunion: string) {
   return descargar(
     api().GET('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/planilla-firmas', { params: r(id, reunion), parseAs: 'blob' }),
     'planilla-firmas.pdf',
+  )
+}
+
+/** Hoja de códigos de registro en PDF: una tarjeta por propietario (asambleas virtuales y mixtas). */
+export function descargarHojaCodigos(id: string, reunion: string) {
+  return descargar(
+    api().GET('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/codigos-registro/hoja', { params: r(id, reunion), parseAs: 'blob' }),
+    'codigos-registro.pdf',
+  )
+}
+
+/** Genera códigos nuevos para todos los bienes: los anteriores dejan de valer. */
+export function regenerarCodigos(id: string, reunion: string): Promise<{ bienes: number }> {
+  return exigir(api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/codigos-registro/regenerar', { params: r(id, reunion) }))
+}
+
+/** Registros que las personas enviaron desde la página pública, para validarlos en la mesa. */
+export function listarAutorregistros(id: string, reunion: string): Promise<FilaAutorregistro[]> {
+  return exigir(api().GET('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/autorregistros', { params: r(id, reunion) }))
+}
+
+/** Aprueba y crea al asistente; con otro documento entra como apoderado y puede exigir el soporte. */
+export function aprobarAutorregistro(id: string, reunion: string, autorregistro: string, soporteArchivoId: string | null, autorizarTardio = false): Promise<RegistroAsistente> {
+  return exigir(
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/autorregistros/{autorregistro_id}/aprobar', {
+      params: { path: { copropiedad_id: id, reunion_id: reunion, autorregistro_id: autorregistro } },
+      body: { soporte_archivo_id: soporteArchivoId, autorizar_tardio: autorizarTardio },
+    }),
+  )
+}
+
+/** Rechaza el registro: el inmueble queda libre para otro intento. */
+export async function rechazarAutorregistro(id: string, reunion: string, autorregistro: string, motivo: string): Promise<void> {
+  await exigir(
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/autorregistros/{autorregistro_id}/rechazar', {
+      params: { path: { copropiedad_id: id, reunion_id: reunion, autorregistro_id: autorregistro } },
+      body: { motivo: motivo.trim() || null },
+    }),
   )
 }
 

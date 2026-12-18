@@ -56,6 +56,12 @@ export const router = createRouter({
       meta: { externa: true },
     },
     {
+      path: '/registro-asamblea/:copropiedadId/:reunionId',
+      name: 'registro-asamblea',
+      component: () => import('@/pantallas/publicas/RegistroAsambleaView.vue'),
+      meta: { externa: true },
+    },
+    {
       path: '/directorio/:copropiedadId',
       name: 'directorio-publico',
       component: () => import('@/pantallas/publicas/DirectorioPublicoView.vue'),

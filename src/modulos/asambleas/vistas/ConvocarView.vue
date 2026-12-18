@@ -20,6 +20,7 @@ import FormularioReunion from '../componentes/FormularioReunion.vue'
 import OrdenDelDia from '../componentes/OrdenDelDia.vue'
 import PanelConvocada from '../componentes/PanelConvocada.vue'
 import PanelConvocar from '../componentes/PanelConvocar.vue'
+import VideosProyeccion from '../componentes/VideosProyeccion.vue'
 import PreguntasReunion from '../componentes/PreguntasReunion.vue'
 import { ESTADO_REUNION, preparable } from '../reglas'
 
@@ -167,6 +168,14 @@ watch(reunionId, () => void cargar(), { immediate: true })
             editable
             @cambio="cargar"
           />
+          <p>
+            <strong>Videos de la proyección</strong>
+          </p>
+          <VideosProyeccion
+            :entidad-id="id"
+            :reunion-id="reunion.id"
+            editable
+          />
         </HudPanel>
         <HudPanel
           v-else-if="paso === 'preguntas'"
@@ -210,6 +219,9 @@ watch(reunionId, () => void cargar(), { immediate: true })
         :entidad-id="id"
         :reunion-id="reunion.id"
         :mora-editable="['convocada', 'en_registro'].includes(reunion.estado)"
+        :remota="reunion.modalidad === 'virtual' || reunion.modalidad === 'mixta'"
+        :exige-soporte="reunion.configuracion.exigir_soporte_poder ?? false"
+        :registro-abierto="reunion.estado === 'en_registro'"
         :reenviable="reunion.modalidad !== 'escrita' && ['convocada', 'en_registro'].includes(reunion.estado)"
       />
     </template>

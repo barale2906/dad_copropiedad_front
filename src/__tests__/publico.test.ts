@@ -3,7 +3,9 @@ import { iniciarCliente } from '@/api/cliente'
 import { cabeceraDe, credencial, olvidarCredencial, tomarCredencial, type Navegador } from '@/api/credencial-externa'
 import * as p from '@/api/publico'
 import { limpiar } from '@/api/tokens'
+import { codigoDemo } from '@/mocks/asambleas'
 import { fetchDemo } from '@/mocks/demo'
+import { bienesDemo } from '@/mocks/unidades'
 import { useSesion } from '@/stores/sesion'
 import { API, prepararConDemo } from './ayudantes'
 
@@ -102,6 +104,36 @@ describe('páginas públicas contra el demo', () => {
     expect((await p.confirmarReciboConvocatoria(PH)).recibido_en).toBe(primera.recibido_en)
     con('recibo', 'inventado')
     expect(p.enlaceNoValido(await p.reciboConvocatoria(PH).catch((x: unknown) => x))).toBe(true)
+  })
+
+  describe('registro de asistentes remotos (código del inmueble, sin sesión)', () => {
+    const R = vid(4003)
+    /** Un bien que la asamblea mixta del demo aún no tiene registrado. */
+    const BIEN = () => bienesDemo()[30]!.codigo
+    const codigo = () => codigoDemo(30)
+    const datos = (codigoBien: string, c: string) => ({ codigo_bien: codigoBien, codigo: c, nombre: 'Ana Pérez', documento: '123456', telefono: '3001234567', correo: null })
+
+    it('la ficha de una mixta se ve sin sesión; una presencial no tiene página de registro', async () => {
+      expect(await p.fichaRegistro(PH, R)).toMatchObject({ modalidad: 'mixta', acepta_registro: true })
+      await expect(p.fichaRegistro(PH, vid(4004))).rejects.toMatchObject({ estado: 404 })
+    })
+
+    it('con el código correcto queda pendiente y el mismo inmueble no se registra dos veces', async () => {
+      const a = await p.autorregistrar(PH, R, datos(BIEN(), codigo()))
+      expect(a).toMatchObject({ estado: 'pendiente', codigo_bien: BIEN() })
+      await expect(p.autorregistrar(PH, R, datos(BIEN(), codigo()))).rejects.toMatchObject({ estado: 409 })
+      expect(await p.estadoAutorregistro(PH, R, BIEN(), codigo())).toMatchObject({ estado: 'pendiente', token_papeleta: null })
+    })
+
+    it('inmueble y código inválidos dan el mismo error y tres fallos bloquean el inmueble', async () => {
+      const uno = await p.autorregistrar(PH, R, datos(BIEN(), '0000')).catch((x: unknown) => x)
+      const otro = await p.autorregistrar(PH, R, datos('NO-EXISTE', codigo())).catch((x: unknown) => x)
+      expect(uno).toMatchObject({ estado: 422 })
+      expect((uno as Error).message).toBe((otro as Error).message)
+      await p.autorregistrar(PH, R, datos(BIEN(), '0000')).catch(() => undefined)
+      await expect(p.autorregistrar(PH, R, datos(BIEN(), '0000'))).rejects.toMatchObject({ estado: 429, codigo: 'demasiados_intentos' })
+      await expect(p.autorregistrar(PH, R, datos(BIEN(), codigo()))).rejects.toMatchObject({ estado: 429 })
+    })
   })
 
   it('un token que no corresponde es un enlace no válido', async () => {

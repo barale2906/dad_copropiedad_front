@@ -9,7 +9,11 @@ import { cabeceraDe } from './credencial-externa'
 import { ErrorApi } from './errores'
 import type {
   Asistente,
+  Autorregistro,
   DirectorioPublico,
+  EstadoRegistroRemoto,
+  FichaRegistro,
+  NuevoAutorregistro,
   Papeleta,
   PiezaPublicidad,
   RedencionCupon,
@@ -57,6 +61,30 @@ export function reciboConvocatoria(id: string): Promise<ReciboConvocatoria> {
 /** Confirma que recibió la convocatoria (idempotente: conserva la primera fecha). */
 export function confirmarReciboConvocatoria(id: string): Promise<ReciboConvocatoria> {
   return exigir(api().POST('/api/v1/copropiedades/{copropiedad_id}/recibo-convocatoria', { params: { path: ph(id), header: cabeceraDe('recibo') } }))
+}
+
+// Registro de asistentes remotos (sin sesión: el código del inmueble es la credencial) -------
+
+const reg = (id: string, reunion: string) => ({ copropiedad_id: id, reunion_id: reunion })
+
+/** La asamblea de la página de registro (404 si es presencial o sigue en borrador). */
+export function fichaRegistro(id: string, reunion: string): Promise<FichaRegistro> {
+  return exigir(api().GET('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/registro-publico', { params: { path: reg(id, reunion) } }))
+}
+
+/** Inmueble + código + datos de la persona: queda pendiente hasta que la mesa lo valide. */
+export function autorregistrar(id: string, reunion: string, datos: NuevoAutorregistro): Promise<Autorregistro> {
+  return exigir(api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/autorregistro', { params: { path: reg(id, reunion) }, body: datos }))
+}
+
+/** Estado del registro de un inmueble; aprobado entrega una papeleta nueva (reemplaza la anterior). */
+export function estadoAutorregistro(id: string, reunion: string, codigoBien: string, codigo: string): Promise<EstadoRegistroRemoto> {
+  return exigir(
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/autorregistro/estado', {
+      params: { path: reg(id, reunion) },
+      body: { codigo_bien: codigoBien, codigo },
+    }),
+  )
 }
 
 // Directorio y publicidad ------------------------------------------------------------------

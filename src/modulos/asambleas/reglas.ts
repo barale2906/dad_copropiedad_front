@@ -89,6 +89,8 @@ export const MOTIVO_SALIDA: Record<MotivoSalida, string> = {
 
 export const ACCION_REUNION: Record<AccionReunion, string> = {
   abrir_registro: 'Abrir el registro',
+  cerrar_registro: 'Cerrar el registro',
+  reabrir_registro: 'Reabrir el registro',
   instalar: 'Instalar la asamblea',
   suspender: 'Suspender',
   reanudar: 'Reanudar',
@@ -480,3 +482,10 @@ export function problemaRotulos(p: { prefijo: string; desde: number; cantidad: n
   if (p.cantidad * p.copias > MAX_ETIQUETAS) return `Son más de ${MAX_ETIQUETAS} rótulos (${p.cantidad} × ${p.copias}): imprima por partes.`
   return null
 }
+
+/** Videos de la proyección: los mismos límites del backend (`MAX_VIDEOS_PROYECCION` y 24 MB). */
+export const MAX_VIDEOS = 5
+export const MAX_VIDEO_MB = 24
+
+/** Tamaño de un video para mostrar: MB con un decimal (o KB si es muy pequeño). */
+export const tamanoVideo = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)

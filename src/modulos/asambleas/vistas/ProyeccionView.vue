@@ -2,7 +2,8 @@
 /**
  * Proyección en sala: quórum, punto en curso y la votación abierta (o la última cerrada) en
  * grande, sin controles y en alto contraste, alimentada por el tablero en vivo. Un botón pone la
- * pantalla completa (desaparece en ella).
+ * pantalla completa (desaparece en ella). Mientras el registro está abierto repite en bucle los
+ * videos internos que preparó quien convoca.
  */
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
@@ -13,6 +14,7 @@ import MedidorQuorum from '@/hud/componentes/MedidorQuorum.vue'
 import { useEntidad } from '@/stores/entidad'
 import IPantalla from '~icons/tabler/maximize'
 import ElegirReunion from '../componentes/ElegirReunion.vue'
+import VideosEnBucle from '../componentes/VideosEnBucle.vue'
 import { ESTADO_REUNION, umbralQuorum } from '../reglas'
 import { TEXTO_CONEXION, useTableroEnVivo } from '../useTableroEnVivo'
 
@@ -84,6 +86,11 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', alCambiar
               <IPantalla aria-hidden="true" /> Pantalla completa
             </HudBoton>
           </header>
+          <VideosEnBucle
+            v-if="t.reunion.estado === 'en_registro'"
+            :entidad-id="id"
+            :reunion-id="reunionId"
+          />
           <MedidorQuorum
             :porcentaje-coeficiente="t.quorum.porcentaje_coeficiente"
             :unidades-presentes="t.quorum.unidades_presentes"

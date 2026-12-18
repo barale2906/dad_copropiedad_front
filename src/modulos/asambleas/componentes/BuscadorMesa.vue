@@ -17,7 +17,7 @@ import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { buscarEnMesa, registrarAsistente } from '../api'
 import { bienesDelRepresentante } from '../reglas'
 
-const props = defineProps<{ entidadId: string; reunionId: string; exigeSoporte: boolean }>()
+const props = defineProps<{ entidadId: string; reunionId: string; exigeSoporte: boolean; autorizarTardio?: boolean }>()
 const emit = defineEmits<{ registrado: [r: RegistroAsistente] }>()
 
 const texto = ref('')
@@ -32,7 +32,7 @@ const registrar = useAccion((clave, c: CoincidenciaMesa) =>
   registrarAsistente(
     props.entidadId,
     props.reunionId,
-    { persona_id: c.representante_persona_id, bienes_propios: bienesDelRepresentante(c, coincidencias.value), telefono: c.representante_telefono, metodo: 'mesa' },
+    { persona_id: c.representante_persona_id, bienes_propios: bienesDelRepresentante(c, coincidencias.value), telefono: c.representante_telefono, metodo: 'mesa', autorizar_tardio: props.autorizarTardio ?? false },
     clave,
   ),
 )
@@ -55,6 +55,7 @@ const registrarPoder = useAccion((clave) =>
       telefono: telefono.value.trim() || null,
       poderes: [{ bien_privado_id: conPoder.value?.bien_privado_id ?? '', soporte_archivo_id: soporte.ids()[0] ?? null }],
       metodo: 'mesa',
+      autorizar_tardio: props.autorizarTardio ?? false,
     },
     clave,
   ),

@@ -17,7 +17,7 @@ import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { agregarPoder, buscarEnMesa, registrarAsistente } from '../api'
 
-const props = defineProps<{ entidadId: string; reunionId: string; asistente: Asistente | null; exigeSoporte: boolean }>()
+const props = defineProps<{ entidadId: string; reunionId: string; asistente: Asistente | null; exigeSoporte: boolean; autorizarTardio?: boolean }>()
 const abierto = defineModel<boolean>('abierto', { required: true })
 const emit = defineEmits<{ agregado: [texto: string] }>()
 
@@ -36,12 +36,12 @@ const agregarPropio = useAccion((clave, c: CoincidenciaMesa) =>
   registrarAsistente(
     props.entidadId,
     props.reunionId,
-    { persona_id: props.asistente?.persona_id, bienes_propios: [c.bien_privado_id], metodo: props.asistente?.metodo ?? 'mesa', enviar_confirmacion: false },
+    { persona_id: props.asistente?.persona_id, bienes_propios: [c.bien_privado_id], metodo: props.asistente?.metodo ?? 'mesa', enviar_confirmacion: false, autorizar_tardio: props.autorizarTardio ?? false },
     clave,
   ),
 )
 const agregarConPoder = useAccion(() =>
-  agregarPoder(props.entidadId, props.reunionId, props.asistente?.id ?? '', conPoder.value?.bien_privado_id ?? '', soporte.ids()[0] ?? null),
+  agregarPoder(props.entidadId, props.reunionId, props.asistente?.id ?? '', conPoder.value?.bien_privado_id ?? '', soporte.ids()[0] ?? null, props.autorizarTardio ?? false),
 )
 
 watch(abierto, (si) => {

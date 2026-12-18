@@ -59,6 +59,8 @@ const foto = useAccion(() => fotoQuorum(id.value, reunionId.value))
 const punto = useAccion((_c, p: PuntoOrdenDia, e: EstadoPunto) => estadoPunto(id.value, reunionId.value, p.id, e))
 const HECHO: Record<AccionReunion, string> = {
   abrir_registro: 'Registro abierto: la mesa ya puede inscribir asistentes.',
+  cerrar_registro: 'Registro cerrado: solo entra quien se autorice como tardío.',
+  reabrir_registro: 'Registro reabierto.',
   instalar: 'Asamblea instalada.',
   suspender: 'Asamblea suspendida.',
   reanudar: 'Asamblea reanudada.',

@@ -35,7 +35,7 @@ describe('rutas de módulo', () => {
 
 describe('rutas públicas', () => {
   it('papeleta, recibo, directorio, pantalla, comercio y verificación son externas', () => {
-    for (const ruta of [`/papeleta/${ID}`, `/recibido/${ID}`, `/directorio/${ID}`, `/pantalla/${ID}`, '/comercio', `/verificar/${ID}`]) {
+    for (const ruta of [`/papeleta/${ID}`, `/recibido/${ID}`, `/registro-asamblea/${ID}/${ID}`, `/directorio/${ID}`, `/pantalla/${ID}`, '/comercio', `/verificar/${ID}`]) {
       expect(router.resolve(ruta).meta.externa, ruta).toBe(true)
     }
   })

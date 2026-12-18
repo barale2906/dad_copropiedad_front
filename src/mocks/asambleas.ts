@@ -17,6 +17,7 @@ import type {
   DecisionEscrutinio,
   DocumentoReunion,
   Escrutinio,
+  FilaAutorregistro,
   NuevaPregunta,
   NuevaReunion,
   NuevoAsistente,
@@ -25,6 +26,7 @@ import type {
   Pregunta,
   PuntoOrdenDia,
   Reunion,
+  VideoProyeccion,
   Voto,
 } from '@/api/tipos'
 import { compararCodigos } from '@/formato/codigos'
@@ -65,6 +67,12 @@ interface ReunionDemo {
   poderes: Poder[]
   morosos: Set<string>
   constancias: Constancia[]
+  /** Registros enviados desde la página pública (asambleas virtuales y mixtas). */
+  autorregistros: FilaAutorregistro[]
+  /** Videos de la proyección (hasta 5), en el orden de reproducción. */
+  videos: VideoProyeccion[]
+  /** Fallos del código de cada bien: tres seguidos lo bloquean 15 minutos. */
+  fallos: Map<string, { n: number; hasta: number }>
 }
 
 let reuniones: ReunionDemo[] = []
@@ -95,7 +103,20 @@ function asistente(n: number, indices: number[], extra: Partial<Asistente> = {},
   }
 }
 
-const base = (r: Reunion): ReunionDemo => ({ reunion: r, preguntas: [], puntos: [], documentos: [], asistentes: [], poderes: [], morosos: new Set(), constancias: [] })
+/** Código de registro de un bien en el demo (el real lo genera el backend al convocar). */
+export const codigoDemo = (indice: number): string => String(1000 + ((indice * 137) % 9000))
+
+/** Registro pendiente de la mesa para el bien de ese índice (el documento coincide si es el del titular). */
+function autorregistroDemo(n: number, indice: number, nombre: string, documento: string): FilaAutorregistro {
+  const t = titular(indice)
+  return {
+    id: id(n), estado: 'pendiente', codigo_bien: bienesDemo()[indice]?.codigo ?? '', nombre, documento, telefono: '573001234567', correo: null,
+    creado_en: enDias(0, 9), resuelto_en: null, motivo: null, representante_nombre: t.nombre, representante_documento: `****${t.documento.slice(-4)}`,
+    documento_coincide: documento === t.documento,
+  }
+}
+
+const base = (r: Reunion): ReunionDemo => ({ reunion: r, preguntas: [], puntos: [], documentos: [], asistentes: [], poderes: [], morosos: new Set(), constancias: [], autorregistros: [], videos: [], fallos: new Map() })
 
 /** Opciones de una pregunta nueva (sí/no: «Sí», «No» y «Abstención» si se pide). */
 function opcionesDe(n: number, d: NuevaPregunta) {
@@ -151,6 +172,10 @@ export function iniciarAsambleas(): void {
   const registro = base(reunion(4003, 'Asamblea ordinaria 2026', 'en_registro', { fecha_programada: enDias(0, 13), convocada_en: enDias(-20), modalidad: 'mixta', enlace_video: 'https://meet.google.com/dad-demo-2026' }))
   registro.puntos = [punto(4031, 1, 'Verificación del quórum'), punto(4032, 2, 'Informe de gestión'), punto(4033, 3, 'Elección del consejo')]
   registro.asistentes = [asistente(4301, [0, 1]), asistente(4302, [4]), asistente(4303, [10], { presente: false })]
+  registro.autorregistros = [
+    autorregistroDemo(4361, 20, 'Titular ' + (bienesDemo()[20]?.codigo ?? ''), String(80000020)),
+    autorregistroDemo(4362, 21, 'Laura Gómez', '1020304050'),
+  ]
   registro.poderes = [{ id: id(4351), bien_privado_id: bienesDemo()[6]?.id ?? '', apoderado_persona_id: id(5001), soporte_archivo_id: id(1), estado: 'pendiente', registrado_en: enDias(0, 13) }]
   registro.asistentes.push({ ...asistente(4304, [6], {}, true), persona_id: id(5001), nombre: 'Marta Residente' })
   const instalada = base(reunion(4004, 'Asamblea ordinaria de mitad de año', 'instalada', { fecha_programada: enDias(0, 12), instalada_en: enDias(0, 12), convocada_en: enDias(-25) }))
@@ -351,6 +376,60 @@ export const reciboDemo: Manejador = async (req, ruta) => {
   return json({ copropiedad: 'Conjunto Demo', titulo, tipo, modalidad, fecha_programada, lugar, enlace_video, recibido_en: recibidos.get(token) ?? null })
 }
 
+const REMOTAS = ['virtual', 'mixta']
+const ACEPTAN_REGISTRO = ['convocada', 'en_registro', 'instalada', 'suspendida']
+const BLOQUEO_MS = 15 * 60_000
+const INVALIDO = 'El inmueble o el código de registro no son válidos.'
+
+/**
+ * Página de registro de asistentes remotos, sin sesión: la ficha de la asamblea, el envío del
+ * registro (pendiente de la mesa) y la consulta de su estado. Como el backend: el mismo error para
+ * inmueble o código inválidos y tres fallos seguidos bloquean el inmueble 15 minutos.
+ */
+export const registroPublicoDemo: Manejador = async (req, ruta) => {
+  const p = ruta.match(/^\/copropiedades\/[^/]+\/asambleas\/([^/]+)\/(registro-publico|autorregistro|autorregistro\/estado)$/)
+  if (!p) return null
+  const r = reuniones.find((x) => x.reunion.id === p[1])
+  if (!r || !REMOTAS.includes(r.reunion.modalidad) || r.reunion.estado === 'borrador') return error(404, 'no_encontrado', 'La asamblea no recibe registros por esta página.')
+  const reu = r.reunion
+  if (p[2] === 'registro-publico' && req.method === 'GET') {
+    const { titulo, tipo, modalidad, fecha_programada, lugar, enlace_video } = reu
+    return json({ copropiedad: 'Conjunto Demo', titulo, tipo, modalidad, fecha_programada, lugar, enlace_video, acepta_registro: ACEPTAN_REGISTRO.includes(reu.estado) })
+  }
+  if (req.method !== 'POST') return null
+  const d = await cuerpo<{ codigo_bien: string; codigo: string; nombre?: string; documento?: string; telefono?: string | null; correo?: string | null }>(req)
+  const indice = bienesDemo().findIndex((x) => x.codigo === (d.codigo_bien ?? '').trim().toUpperCase())
+  const estado = r.fallos.get(String(indice)) ?? { n: 0, hasta: 0 }
+  if (estado.hasta > Date.now()) return error(429, 'demasiados_intentos', 'Demasiados intentos con este inmueble. Espere 15 minutos.')
+  if (indice < 0 || d.codigo !== codigoDemo(indice)) {
+    if (indice >= 0) {
+      estado.n += 1
+      if (estado.n >= 3) Object.assign(estado, { n: 0, hasta: Date.now() + BLOQUEO_MS })
+      r.fallos.set(String(indice), estado)
+      if (estado.hasta > Date.now()) return error(429, 'demasiados_intentos', 'Demasiados intentos con este inmueble. Espere 15 minutos.')
+    }
+    return error(422, 'validacion', INVALIDO)
+  }
+  r.fallos.delete(String(indice))
+  const codigoBien = bienesDemo()[indice]?.codigo ?? ''
+  const previo = r.autorregistros.filter((x) => x.codigo_bien === codigoBien).at(-1)
+  if (p[2] === 'autorregistro/estado') {
+    if (!previo) return error(404, 'no_encontrado', 'Ese inmueble no tiene un registro.')
+    const asistente = r.asistentes.find((a) => a.bienes.some((b) => b.codigo === codigoBien))
+    return json({
+      estado: previo.estado, motivo: previo.motivo,
+      token_papeleta: previo.estado === 'aprobado' && asistente ? `${PREFIJO_PAPELETA}${asistente.id}` : null,
+    })
+  }
+  if (!ACEPTAN_REGISTRO.includes(reu.estado)) return error(409, 'conflicto', 'Esta asamblea ya no recibe registros.')
+  if (!d.nombre?.trim() || !d.documento?.trim()) return error(422, 'validacion', 'Escriba su nombre y su documento.')
+  if (!d.telefono?.trim() && !d.correo?.trim()) return error(422, 'validacion', 'Escriba su celular o su correo.')
+  if ((previo && previo.estado !== 'rechazado') || bienOcupado(r, bienesDemo()[indice]?.id ?? '')) return error(409, 'conflicto', 'Ese inmueble ya tiene un registro.')
+  const fila = { ...autorregistroDemo(++consecutivo, indice, d.nombre.trim(), d.documento.trim()), telefono: d.telefono?.trim() || null, correo: d.correo?.trim() || null, creado_en: ahora() }
+  r.autorregistros.push(fila)
+  return json({ estado: 'pendiente', codigo_bien: codigoBien, creado_en: fila.creado_en }, 201)
+}
+
 /** Token demo de la papeleta: el prefijo más el id del asistente (el real es opaco). */
 export const PREFIJO_PAPELETA = 'demo-papeleta-'
 
@@ -387,6 +466,13 @@ export const papeletaDemo: Manejador = async (req, ruta) => {
     return emitirVoto(req, r, x, a, d.opciones, 'web', 'Registre su ingreso o acuda a la mesa para votar.')
   }
   return null
+}
+
+const REGISTRO_CERRADO = 'El registro está cerrado: autorice el ingreso tardío o reabra el registro.'
+
+/** Como el backend: con el registro cerrado solo entra quien la mesa autoriza, y queda marcado como tardío. */
+function marcarTardio(a: Asistente) {
+  Object.assign(a, { tardio_en: ahora(), tardio_aprobado_por: 'Presidencia (demo)' })
 }
 
 function bienOcupado(r: ReunionDemo, bienId: string) {
@@ -439,6 +525,13 @@ export const asambleas: Manejador = async (req, ruta) => {
   }
   if (m === 'POST' && sub === '/transiciones') {
     const { accion, motivo } = await cuerpo<{ accion: string; motivo?: string | null }>(req)
+    if (accion === 'cerrar_registro' || accion === 'reabrir_registro') {
+      if (accion === 'cerrar_registro' && !['en_registro', 'instalada', 'suspendida'].includes(reu.estado)) return error(409, 'conflicto', 'Solo se cierra el registro de una reunión con el registro abierto.')
+      if (accion === 'cerrar_registro' && reu.registro_cerrado_en) return error(409, 'conflicto', 'El registro ya está cerrado.')
+      if (accion === 'reabrir_registro' && !reu.registro_cerrado_en) return error(409, 'conflicto', 'El registro no está cerrado.')
+      reu.registro_cerrado_en = accion === 'cerrar_registro' ? ahora() : null
+      return json(reu)
+    }
     const t = TRANSICIONES[accion]
     if (!t || !t.desde.includes(reu.estado)) return error(409, 'conflicto_estado', 'Ese cambio ya no aplica: recargue la reunión.')
     if (accion === 'instalar' && !hayQuorum(r)) return error(409, 'conflicto', 'No hay quórum: se necesita más de la mitad de los coeficientes.')
@@ -528,6 +621,68 @@ export const asambleas: Manejador = async (req, ruta) => {
     if (reu.estado === 'borrador' || reu.estado === 'cancelada') return error(409, 'conflicto', 'Convoque primero la reunión.')
     return new Response('%PDF-1.4 planilla demo', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="planilla-firmas.pdf"' } })
   }
+  if (m === 'GET' && sub === '/codigos-registro/hoja') {
+    if (reu.estado === 'borrador' || reu.estado === 'cancelada') return error(409, 'conflicto', 'Convoque primero la reunión.')
+    return new Response('%PDF-1.4 codigos demo', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="codigos-registro.pdf"' } })
+  }
+  if (m === 'POST' && sub === '/codigos-registro/regenerar') {
+    if (!['convocada', 'en_registro'].includes(reu.estado)) return error(409, 'conflicto', 'La reunión no está convocada.')
+    r.fallos.clear()
+    return json({ bienes: bienesDemo().length })
+  }
+  // Videos de la proyección: el demo no guarda los bytes (la pantalla salta los que no cargan).
+  if (sub === '/videos' && m === 'GET') return json(r.videos)
+  if ((sub === '/videos' || sub === '/videos/url') && m === 'POST') {
+    if (['cerrada', 'cancelada'].includes(reu.estado)) return error(409, 'conflicto', 'La asamblea ya terminó: no se agregan videos.')
+    if (r.videos.length >= 5) return error(409, 'conflicto', 'La proyección admite hasta 5 videos: quite alguno.')
+    const orden = Math.max(0, ...r.videos.map((v) => v.orden)) + 1
+    if (sub === '/videos') {
+      const archivo = new File([await req.blob()], q.get('nombre') ?? 'video.mp4')
+      if (!archivo.size) return error(422, 'validacion', 'El archivo está vacío.')
+      const nuevo: VideoProyeccion = { id: id(++consecutivo), orden, titulo: q.get('titulo') ?? 'Video', origen: 'archivo', url: `https://demo.invalid/videos/${consecutivo}.mp4`, tamano_bytes: archivo.size }
+      r.videos.push(nuevo)
+      return json(nuevo, 201)
+    }
+    const d = await cuerpo<{ titulo: string; url: string }>(req)
+    if (!/^https?:\/\/[^\s@]+$/.test(d.url)) return error(422, 'validacion', 'La dirección debe empezar por http:// o https://.')
+    const nuevo: VideoProyeccion = { id: id(++consecutivo), orden, titulo: d.titulo, origen: 'url', url: d.url, tamano_bytes: null }
+    r.videos.push(nuevo)
+    return json(nuevo, 201)
+  }
+  const vid = sub.match(/^\/videos\/([^/]+)$/)
+  if (vid && m === 'DELETE') {
+    if (!r.videos.some((v) => v.id === vid[1])) return error(404, 'no_encontrado', 'El video no existe.')
+    r.videos = r.videos.filter((v) => v.id !== vid[1])
+    return sinContenido()
+  }
+  if (m === 'GET' && sub === '/autorregistros') return json([...r.autorregistros].reverse())
+  const auto = sub.match(/^\/autorregistros\/([^/]+)\/(aprobar|rechazar)$/)
+  if (m === 'POST' && auto) {
+    const f = r.autorregistros.find((x) => x.id === auto[1])
+    if (!f) return error(404, 'no_encontrado', 'El registro no existe.')
+    if (f.estado !== 'pendiente') return error(409, 'conflicto_estado', 'Ese registro ya se resolvió.')
+    if (auto[2] === 'rechazar') {
+      const { motivo } = await cuerpo<{ motivo?: string | null }>(req)
+      Object.assign(f, { estado: 'rechazado', motivo: motivo ?? null, resuelto_en: ahora() })
+      return sinContenido()
+    }
+    const { soporte_archivo_id, autorizar_tardio } = await cuerpo<{ soporte_archivo_id?: string | null; autorizar_tardio?: boolean }>(req)
+    if (reu.registro_cerrado_en && !autorizar_tardio) return error(409, 'conflicto', REGISTRO_CERRADO)
+    if (!f.documento_coincide && reu.configuracion.exigir_soporte_poder && !soporte_archivo_id) return error(422, 'validacion', 'Falta el soporte escrito del poder.')
+    const bien = bienesDemo().find((x) => x.codigo === f.codigo_bien)
+    if (!bien || bienOcupado(r, bien.id)) return error(409, 'conflicto', 'Ese bien ya está registrado con otro asistente.')
+    const indice = bienesDemo().indexOf(bien)
+    const nuevo: Asistente = {
+      id: id(++consecutivo), persona_id: f.documento_coincide ? titular(indice).persona : id(++consecutivo), nombre: f.nombre, metodo: 'prerregistro', telefono: f.telefono,
+      whatsapp_confirmado: false, presente: false,
+      bienes: [{ bien_privado_id: bien.id, codigo: bien.codigo, coeficiente: COEF, calidad: f.documento_coincide ? 'propietario' : 'apoderado', moroso: r.morosos.has(bien.id) }],
+    }
+    if (!f.documento_coincide) r.poderes.push({ id: id(++consecutivo), bien_privado_id: bien.id, apoderado_persona_id: nuevo.persona_id, soporte_archivo_id: soporte_archivo_id ?? null, estado: 'pendiente', registrado_en: ahora() })
+    if (reu.registro_cerrado_en) marcarTardio(nuevo)
+    r.asistentes.push(nuevo)
+    Object.assign(f, { estado: 'aprobado', resuelto_en: ahora() })
+    return json({ asistente: nuevo, token_papeleta: `${PREFIJO_PAPELETA}${nuevo.id}`, avisos: [] })
+  }
   if (m === 'PUT' && sub === '/morosos') {
     if (['instalada', 'suspendida', 'cerrada'].includes(reu.estado)) return error(409, 'conflicto', 'La reunión ya se instaló.')
     const { codigos } = await cuerpo<{ codigos: string[] }>(req)
@@ -569,6 +724,7 @@ export const asambleas: Manejador = async (req, ruta) => {
     if (m === 'POST') {
       if (!['en_registro', 'instalada', 'suspendida'].includes(reu.estado)) return error(409, 'conflicto_estado', 'El registro no está abierto.')
       const d = await cuerpo<NuevoAsistente>(req)
+      if (reu.registro_cerrado_en && !d.autorizar_tardio) return error(409, 'conflicto', REGISTRO_CERRADO)
       const propios = d.bienes_propios ?? []
       const poderes = d.poderes ?? []
       if (!propios.length && !poderes.length) return error(422, 'validacion', 'Indique al menos un bien.')
@@ -593,6 +749,7 @@ export const asambleas: Manejador = async (req, ruta) => {
         existente.bienes.push(...nuevo.bienes)
         return json({ asistente: existente, token_papeleta: `${PREFIJO_PAPELETA}${existente.id}`, avisos: [] }, 201)
       }
+      if (reu.registro_cerrado_en) marcarTardio(nuevo)
       r.asistentes.push(nuevo)
       const avisos = nuevo.bienes.filter((x) => x.moroso).map((x) => `${x.codigo} está en mora: ${reu.configuracion.efecto_mora === 'informativo' ? 'vota igual' : 'no vota'}.`)
       return json({ asistente: nuevo, token_papeleta: `${PREFIJO_PAPELETA}${nuevo.id}`, avisos }, 201)
@@ -609,6 +766,10 @@ export const asambleas: Manejador = async (req, ruta) => {
     }
     if (asi[2] === 'reingreso') {
       if (a.presente) return error(409, 'conflicto', 'Ya estaba presente.')
+      if (reu.registro_cerrado_en && !a.tardio_en && a.metodo === 'prerregistro') {
+        if (q.get('autorizar_tardio') !== 'true') return error(409, 'conflicto', REGISTRO_CERRADO)
+        marcarTardio(a)
+      }
       a.presente = true
       return json(a)
     }
@@ -620,6 +781,7 @@ export const asambleas: Manejador = async (req, ruta) => {
     }
     if (asi[2] === 'poderes') {
       const d = await cuerpo<{ bien_privado_id: string; soporte_archivo_id?: string | null }>(req)
+      if (reu.registro_cerrado_en && q.get('autorizar_tardio') !== 'true') return error(409, 'conflicto', REGISTRO_CERRADO)
       if (bienOcupado(r, d.bien_privado_id)) return error(409, 'conflicto', 'Ese bien ya está registrado con otro asistente.')
       const bien = bienesDemo().find((x) => x.id === d.bien_privado_id)
       a.bienes.push({ bien_privado_id: d.bien_privado_id, codigo: bien?.codigo ?? '', coeficiente: COEF, calidad: 'apoderado', moroso: r.morosos.has(d.bien_privado_id) })

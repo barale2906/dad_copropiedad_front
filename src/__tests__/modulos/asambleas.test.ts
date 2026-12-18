@@ -221,6 +221,87 @@ describe('asambleas contra el demo', { timeout: 25_000 }, () => {
     await a.borrarPunto(PH, B, vid(4012))
     expect((await a.detalleReunion(PH, B)).puntos.map((p) => p.titulo)).toEqual(['Verificación del quórum'])
   })
+
+  it('la mesa valida los registros remotos: aprueba como propietario, o como apoderado con soporte, y rechaza', async () => {
+    const M = vid(4003)
+    const lista = await a.listarAutorregistros(PH, M)
+    const propietario = lista.find((f) => f.documento_coincide)!
+    const apoderado = lista.find((f) => !f.documento_coincide)!
+    expect(lista).toHaveLength(2)
+    expect(propietario.representante_documento).toMatch(/^\*{4}\d{4}$/)
+
+    const r1 = await a.aprobarAutorregistro(PH, M, propietario.id, null)
+    expect(r1.asistente.bienes[0]).toMatchObject({ calidad: 'propietario' })
+    expect(r1.asistente.presente).toBe(false)
+    // Con otro documento entra como apoderado y esta asamblea exige el soporte del poder.
+    await expect(a.aprobarAutorregistro(PH, M, apoderado.id, null)).rejects.toMatchObject({ estado: 422 })
+    const r2 = await a.aprobarAutorregistro(PH, M, apoderado.id, vid(1))
+    expect(r2.asistente.bienes[0]).toMatchObject({ calidad: 'apoderado' })
+    await expect(a.aprobarAutorregistro(PH, M, apoderado.id, vid(1))).rejects.toMatchObject({ estado: 409 })
+
+    // Rechazar libera el inmueble.
+    const nuevo = (await import('@/api/publico')).autorregistrar
+    const { bienesDemo: bienes } = await import('@/mocks/unidades')
+    const { codigoDemo } = await import('@/mocks/asambleas')
+    await nuevo(PH, M, { codigo_bien: bienes()[30]!.codigo, codigo: codigoDemo(30), nombre: 'Ana', documento: '12345678', telefono: '3001234567', correo: null })
+    const pendiente = (await a.listarAutorregistros(PH, M)).find((f) => f.estado === 'pendiente')!
+    await a.rechazarAutorregistro(PH, M, pendiente.id, 'No es el propietario')
+    expect((await a.listarAutorregistros(PH, M)).find((f) => f.id === pendiente.id)).toMatchObject({ estado: 'rechazado', motivo: 'No es el propietario' })
+  })
+
+  it('con el registro cerrado solo entra quien la mesa autoriza como tardío; reabrir lo devuelve a la normalidad', async () => {
+    const M = vid(4003)
+    await expect(a.transicionReunion(PH, vid(4002), 'cerrar_registro')).rejects.toMatchObject({ estado: 409 })
+    await expect(a.transicionReunion(PH, M, 'reabrir_registro')).rejects.toMatchObject({ estado: 409 })
+    expect((await a.transicionReunion(PH, M, 'cerrar_registro')).registro_cerrado_en).toBeTruthy()
+    await expect(a.transicionReunion(PH, M, 'cerrar_registro')).rejects.toMatchObject({ estado: 409 })
+
+    const [c] = await a.buscarEnMesa(PH, M, 'T1-401')
+    const datos = { persona_id: c!.representante_persona_id, bienes_propios: [c!.bien_privado_id] }
+    await expect(a.registrarAsistente(PH, M, datos, 'k-t1')).rejects.toMatchObject({ estado: 409 })
+    const tardio = await a.registrarAsistente(PH, M, { ...datos, autorizar_tardio: true }, 'k-t2')
+    expect(tardio.asistente.tardio_en).toBeTruthy()
+    expect(tardio.asistente.tardio_aprobado_por).toBeTruthy()
+
+    // Un poder nuevo también exige la autorización; quien ya había entrado reingresa sin ella.
+    const libre = (await a.buscarEnMesa(PH, M, 'T1-402'))[0]!
+    await expect(a.agregarPoder(PH, M, tardio.asistente.id, libre.bien_privado_id, vid(9))).rejects.toMatchObject({ estado: 409 })
+    expect((await a.agregarPoder(PH, M, tardio.asistente.id, libre.bien_privado_id, vid(9), true)).bienes).toHaveLength(2)
+    expect((await a.salida(PH, M, tardio.asistente.id, 'se_retiro')).presente).toBe(false)
+    expect((await a.reingreso(PH, M, tardio.asistente.id)).presente).toBe(true)
+
+    expect((await a.transicionReunion(PH, M, 'reabrir_registro')).registro_cerrado_en).toBeNull()
+    const otro = (await a.buscarEnMesa(PH, M, 'T1-403'))[0]!
+    const normal = await a.registrarAsistente(PH, M, { persona_id: otro.representante_persona_id, bienes_propios: [otro.bien_privado_id] }, 'k-t3')
+    expect(normal.asistente.tardio_en).toBeUndefined()
+  })
+
+  it('los videos de la proyección se suben, se definen por URL (solo http) y se quitan; son 5 como máximo', async () => {
+    const M = vid(4003)
+    expect(await a.videosProyeccion(PH, M)).toEqual([])
+    const archivo = new File([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])], 'bienvenida.mp4', { type: 'video/mp4' })
+    const subido = await a.subirVideo(PH, M, archivo, 'Bienvenida')
+    expect(subido).toMatchObject({ orden: 1, titulo: 'Bienvenida', origen: 'archivo', tamano_bytes: 8 })
+    const porUrl = await a.agregarVideoUrl(PH, M, 'Cómo votar', 'https://medios.ph.co/votar.mp4')
+    expect(porUrl).toMatchObject({ orden: 2, origen: 'url', url: 'https://medios.ph.co/votar.mp4' })
+    await expect(a.agregarVideoUrl(PH, M, 'Malo', 'javascript:alert(1)')).rejects.toMatchObject({ estado: 422 })
+    expect((await a.videosProyeccion(PH, M)).map((v) => v.titulo)).toEqual(['Bienvenida', 'Cómo votar'])
+
+    for (let i = 0; i < 3; i++) await a.agregarVideoUrl(PH, M, `V${i}`, `https://medios.ph.co/${i}.mp4`)
+    await expect(a.agregarVideoUrl(PH, M, 'Sobra', 'https://medios.ph.co/s.mp4')).rejects.toMatchObject({ estado: 409 })
+    await a.quitarVideo(PH, M, subido.id)
+    await expect(a.quitarVideo(PH, M, subido.id)).rejects.toMatchObject({ estado: 404 })
+    expect(await a.videosProyeccion(PH, M)).toHaveLength(4)
+  })
+
+  it('la hoja de códigos sale en PDF y regenerar reinicia los bloqueos; antes de convocar no hay hoja', async () => {
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }))
+    const hoja = await a.descargarHojaCodigos(PH, vid(4003))
+    expect(hoja.nombre).toBe('codigos-registro.pdf')
+    expect(await a.regenerarCodigos(PH, vid(4003))).toEqual({ bienes: 40 })
+    await expect(a.descargarHojaCodigos(PH, vid(4001))).rejects.toMatchObject({ estado: 409 })
+    await expect(a.regenerarCodigos(PH, vid(4004))).rejects.toMatchObject({ estado: 409 })
+  })
 })
 
 describe('rótulos para votar en papel', () => {

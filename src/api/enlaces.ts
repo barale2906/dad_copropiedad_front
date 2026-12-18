@@ -25,3 +25,13 @@ export function enlacePublico(tipo: TipoEnlacePublico, entidadId: string | null,
   const ruta = entidadId === null ? tipo : `${tipo}/${encodeURIComponent(entidadId)}`
   return `${base}${ruta}#t=${encodeURIComponent(token)}`
 }
+
+/**
+ * Página pública donde las personas de una asamblea virtual o mixta se registran con el código de
+ * su inmueble: `https://<web>/registro-asamblea/<entidad>/<reunión>` (sin token: la credencial es
+ * el código que cada persona escribe). Es el mismo enlace que lleva el correo de la convocatoria.
+ */
+export function enlaceRegistroAsamblea(entidadId: string, reunionId: string, origen: string = origenWeb()): string {
+  const base = origen.endsWith('/') ? origen : `${origen}/`
+  return `${base}registro-asamblea/${encodeURIComponent(entidadId)}/${encodeURIComponent(reunionId)}`
+}

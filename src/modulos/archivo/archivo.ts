@@ -22,6 +22,8 @@ const NOMBRE_TIPO: Record<TipoArchivo, string> = {
   'text/csv': 'CSV',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'Excel',
   'application/xml': 'XML',
+  'video/mp4': 'Video MP4',
+  'video/webm': 'Video WebM',
 }
 
 export const nombreTipo = (t: TipoArchivo) => NOMBRE_TIPO[t]

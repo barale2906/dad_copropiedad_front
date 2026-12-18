@@ -23,11 +23,12 @@ import MedidorQuorum from '@/hud/componentes/MedidorQuorum.vue'
 import QrCompartir from '@/hud/componentes/QrCompartir.vue'
 import { useEntidad } from '@/stores/entidad'
 import IImprimir from '~icons/tabler/printer'
-import { asistentes, detalleReunion, fotoQuorum, listarReuniones, tablero } from '../api'
+import { asistentes, detalleReunion, fotoQuorum, listarReuniones, tablero, transicionReunion } from '../api'
 import BuscadorMesa from '../componentes/BuscadorMesa.vue'
 import ImprimirRotulos from '../componentes/ImprimirRotulos.vue'
 import ListaAsistentes from '../componentes/ListaAsistentes.vue'
 import PoderesPendientes from '../componentes/PoderesPendientes.vue'
+import RegistrosPorValidar from '../componentes/RegistrosPorValidar.vue'
 import { ESTADO_REUNION, mesaAbierta, umbralQuorum } from '../reglas'
 
 const route = useRoute()
@@ -53,6 +54,7 @@ const avisos = ref<string[]>([])
 const papeleta = ref<{ nombre: string; enlace: string } | null>(null)
 const verPapeleta = ref(false)
 const poderesRef = ref<InstanceType<typeof PoderesPendientes> | null>(null)
+const remota = computed(() => reunion.value?.modalidad === 'virtual' || reunion.value?.modalidad === 'mixta')
 const reunion = computed(() => detalle.value?.reunion ?? null)
 const codigos = computed(() => Object.fromEntries(lista.value.flatMap((a) => a.bienes.map((b) => [b.bien_privado_id, b.codigo]))))
 
@@ -70,6 +72,22 @@ async function dejarEnElActa() {
 }
 
 const imprimiendo = ref(false)
+
+// Cierre del registro: lo ordena quien preside; cerrado, solo entra quien la mesa autoriza como tardío.
+const cerrado = computed(() => !!reunion.value?.registro_cerrado_en)
+const puedeConducir = computed(() => entidad.tienePermiso('asambleas.conducir'))
+const tardio = ref(false)
+const cerrarRegistro = useAccion(() => transicionReunion(id.value, reunionId.value, 'cerrar_registro'))
+const reabrirRegistro = useAccion(() => transicionReunion(id.value, reunionId.value, 'reabrir_registro'))
+
+async function cambiarRegistro(cerrar: boolean) {
+  const r = await (cerrar ? cerrarRegistro : reabrirRegistro).ejecutar()
+  if (!r.ok) return
+  tardio.value = false
+  resultado.value = cerrar ? 'Registro cerrado: solo entra quien usted autorice como tardío.' : 'Registro reabierto.'
+  avisos.value = []
+  await cargar()
+}
 
 async function registrado(r: RegistroAsistente) {
   resultado.value = `${r.asistente.nombre} registrado con ${r.asistente.bienes.length} bien(es).`
@@ -159,6 +177,53 @@ watch(reunionId, () => {
         >
           El registro no está abierto: se abre con «Iniciar la asamblea» en el listado.
         </p>
+        <section
+          v-if="mesaAbierta(reunion.estado)"
+          class="aviso"
+          aria-label="Cierre del registro"
+        >
+          <template v-if="cerrado">
+            <p>
+              <HudInsignia tono="aviso">
+                Registro cerrado
+              </HudInsignia>
+              Desde {{ fechaHora(reunion.registro_cerrado_en ?? '', zona) }}. Nadie nuevo entra al quórum sin la autorización de quien preside.
+            </p>
+            <template v-if="puedeConducir">
+              <label class="casilla">
+                <input
+                  v-model="tardio"
+                  type="checkbox"
+                > Autorizar el ingreso tardío de las próximas personas que registre (quedará a mi nombre)
+              </label>
+              <HudBoton
+                variante="secundario"
+                :cargando="reabrirRegistro.cargando.value"
+                @click="cambiarRegistro(false)"
+              >
+                Reabrir el registro
+              </HudBoton>
+            </template>
+            <p v-else>
+              Pídale a quien preside que autorice el ingreso tardío o reabra el registro.
+            </p>
+          </template>
+          <HudBoton
+            v-else-if="puedeConducir"
+            variante="fantasma"
+            :cargando="cerrarRegistro.cargando.value"
+            @click="cambiarRegistro(true)"
+          >
+            Cerrar el registro
+          </HudBoton>
+          <p
+            v-if="cerrarRegistro.error.value || reabrirRegistro.error.value"
+            class="error"
+            role="alert"
+          >
+            {{ cerrarRegistro.error.value ?? reabrirRegistro.error.value }}
+          </p>
+        </section>
         <p
           v-if="resultado"
           class="ok"
@@ -227,6 +292,7 @@ watch(reunionId, () => {
             :entidad-id="id"
             :reunion-id="reunion.id"
             :exige-soporte="reunion.configuracion.exigir_soporte_poder ?? false"
+            :autorizar-tardio="cerrado && tardio"
             @registrado="registrado"
           />
         </HudPanel>
@@ -236,6 +302,21 @@ watch(reunionId, () => {
             :reunion-id="reunion.id"
             :asistentes="lista"
             :exige-soporte="reunion.configuracion.exigir_soporte_poder ?? false"
+            :autorizar-tardio="cerrado && tardio"
+            @cambio="cambio"
+          />
+        </HudPanel>
+        <HudPanel
+          v-if="remota && entidad.tienePermiso('asambleas.registrar')"
+          etiqueta="Registros por validar (asistentes remotos)"
+          :resaltado="true"
+        >
+          <RegistrosPorValidar
+            :entidad-id="id"
+            :reunion-id="reunion.id"
+            :exige-soporte="reunion.configuracion.exigir_soporte_poder ?? false"
+            :registro-abierto="mesaAbierta(reunion.estado)"
+            :autorizar-tardio="cerrado && tardio"
             @cambio="cambio"
           />
         </HudPanel>
