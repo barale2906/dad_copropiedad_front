@@ -10,8 +10,13 @@
  * Se maneja solo con el teclado (`composables/navegacionFilas`): desde el campo, Flecha abajo o Intro
  * pasan al primer resultado; Arriba/Abajo cambian de inmueble, Izquierda/Derecha de acción y Escape
  * regresa al campo. Tab sigue el orden natural.
+ *
+ * «Rótulo» (en la card y en «Con poder») abre un campo para el lector de código de barras: la pistola
+ * escribe el código y termina en Enter, y con ese Enter se registra la asistencia **y** se liga el
+ * rótulo en una sola petición. Si el rótulo ya lo tiene otro asistente, el back rechaza todo (no queda
+ * registrado a medias) y el campo sigue abierto para leer otro.
  */
-import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import type { CoincidenciaMesa, Modalidad, RegistroAsistente } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { useAdjuntos } from '@/composables/useAdjuntos'
@@ -36,14 +41,18 @@ let temporizador: ReturnType<typeof setTimeout> | undefined
 let turno = 0
 
 // Registro del representante (un toque)
-const registrar = useAccion((clave, c: CoincidenciaMesa) =>
+const registrar = useAccion((clave, c: CoincidenciaMesa, rotulo?: string) =>
   registrarAsistente(
     props.entidadId,
     props.reunionId,
-    { persona_id: c.representante_persona_id, bienes_propios: bienesDelRepresentante(c, coincidencias.value), telefono: c.representante_telefono, metodo: 'mesa', autorizar_tardio: props.autorizarTardio ?? false },
+    { persona_id: c.representante_persona_id, bienes_propios: bienesDelRepresentante(c, coincidencias.value), telefono: c.representante_telefono, rotulo: rotulo ?? null, metodo: 'mesa', autorizar_tardio: props.autorizarTardio ?? false },
     clave,
   ),
 )
+
+// Rótulo del representante: el bien de la card que tiene el campo abierto y el código que se lee.
+const rotuloAbierto = ref<string | null>(null)
+const codigoRotulo = ref('')
 
 // Registro con poder
 const conPoder = ref<CoincidenciaMesa | null>(null)
@@ -52,6 +61,8 @@ const nombre = ref('')
 const documento = ref('')
 const telefono = ref('')
 const soporteAparte = ref(false)
+const rotuloPoderAbierto = ref(false)
+const codigoRotuloPoder = ref('')
 const soporte = useAdjuntos(() => props.entidadId, 'personal')
 const errorPoder = ref<string | null>(null)
 const registrarPoder = useAccion((clave) =>
@@ -62,6 +73,7 @@ const registrarPoder = useAccion((clave) =>
       nombre: nombre.value.trim(),
       documento: documento.value.trim(),
       telefono: telefono.value.trim() || null,
+      rotulo: codigoRotuloPoder.value.trim() || null,
       poderes: [{ bien_privado_id: conPoder.value?.bien_privado_id ?? '', soporte_archivo_id: soporte.ids()[0] ?? null, soporte_aparte: soporteAparte.value && !soporte.ids().length }],
       metodo: 'mesa',
       autorizar_tardio: props.autorizarTardio ?? false,
@@ -93,7 +105,10 @@ function buscar(t: string, espera = 300) {
   }, espera)
 }
 
-watch(texto, (t) => buscar(t))
+watch(texto, (t) => {
+  rotuloAbierto.value = null
+  buscar(t)
+})
 
 /** Repite la búsqueda actual (p. ej. tras aprobar un registro pendiente desde un resultado). */
 function repetir() {
@@ -118,9 +133,41 @@ async function registrarRepresentante(c: CoincidenciaMesa) {
   emit('registrado', r.valor)
 }
 
+/** Abre (o cierra) el campo del lector en la card de ese bien y deja el cursor en él. */
+async function alternarRotulo(c: CoincidenciaMesa) {
+  registrar.reiniciar()
+  codigoRotulo.value = ''
+  rotuloAbierto.value = rotuloAbierto.value === c.bien_privado_id ? null : c.bien_privado_id
+  if (!rotuloAbierto.value) return
+  await nextTick()
+  raiz.value?.querySelector<HTMLInputElement>('.campo-rotulo input')?.focus()
+}
+
+function cerrarRotulo() {
+  rotuloAbierto.value = null
+  enfocar()
+}
+
+/** Enter del lector: registra al representante con el rótulo leído. */
+async function registrarConRotulo(c: CoincidenciaMesa) {
+  const codigo = codigoRotulo.value.trim()
+  if (!codigo) return
+  // El back guarda también las respuestas de error de una clave: cada lectura lleva la suya.
+  if (registrar.error.value) registrar.reiniciar()
+  const r = await registrar.ejecutar(c, codigo)
+  if (!r.ok) {
+    codigoRotulo.value = '' // el campo sigue abierto: la próxima lectura no se pega a la anterior
+    return
+  }
+  rotuloAbierto.value = null
+  texto.value = ''
+  emit('registrado', r.valor)
+}
+
 function abrirPoder(c: CoincidenciaMesa) {
   conPoder.value = c
-  nombre.value = documento.value = telefono.value = ''
+  nombre.value = documento.value = telefono.value = codigoRotuloPoder.value = ''
+  rotuloPoderAbierto.value = false
   soporteAparte.value = false
   soporte.limpiar()
   errorPoder.value = null
@@ -134,11 +181,29 @@ async function confirmarPoder() {
       : props.exigeSoporte && !soporte.ids().length && !soporteAparte.value ? 'Esta asamblea exige el soporte del poder: adjúntelo o marque que se entregó aparte.'
         : null
   if (errorPoder.value) return
+  if (registrarPoder.error.value) registrarPoder.reiniciar() // la clave de un intento fallido no sirve con otros datos
   const r = await registrarPoder.ejecutar()
-  if (!r.ok) return
+  if (!r.ok) {
+    if (rotuloPoderAbierto.value) await seleccionarRotuloPoder()
+    return
+  }
   abiertoPoder.value = false
   texto.value = ''
   emit('registrado', r.valor)
+}
+
+/** Abre el campo del rótulo del apoderado y deja el cursor en él. */
+async function abrirRotuloPoder() {
+  rotuloPoderAbierto.value = true
+  await seleccionarRotuloPoder()
+}
+
+/** Cursor en el campo del rótulo con su texto seleccionado: la próxima lectura lo reemplaza. */
+async function seleccionarRotuloPoder() {
+  await nextTick()
+  const campo = document.querySelector<HTMLInputElement>('#formulario-poder .campo-rotulo-poder input')
+  campo?.focus()
+  campo?.select()
 }
 
 onBeforeUnmount(() => clearTimeout(temporizador))
@@ -243,12 +308,35 @@ onBeforeUnmount(() => clearTimeout(temporizador))
             Registrar<span class="solo-lector"> a {{ c.representante_nombre }} con {{ c.codigo }}</span>
           </HudBoton>
           <HudBoton
+            v-if="c.representante_persona_id"
+            variante="secundario"
+            :aria-expanded="rotuloAbierto === c.bien_privado_id"
+            @click="alternarRotulo(c)"
+          >
+            Rótulo<span class="solo-lector"> de {{ c.representante_nombre }} con {{ c.codigo }}</span>
+          </HudBoton>
+          <HudBoton
             variante="secundario"
             @click="abrirPoder(c)"
           >
             Con poder<span class="solo-lector"> para {{ c.codigo }}</span>
           </HudBoton>
         </div>
+        <form
+          v-if="rotuloAbierto === c.bien_privado_id"
+          class="campo-rotulo"
+          novalidate
+          @submit.prevent="registrarConRotulo(c)"
+        >
+          <HudCampo
+            v-model="codigoRotulo"
+            etiqueta="Rótulo"
+            autocompletar="off"
+            :maximo="32"
+            ayuda="Pase el rótulo por el lector: al terminar (Enter) se registra a la persona con ese rótulo. Escape cancela."
+            @keydown.esc.stop="cerrarRotulo"
+          />
+        </form>
       </li>
     </ul>
     <p
@@ -285,6 +373,25 @@ onBeforeUnmount(() => clearTimeout(temporizador))
           tipo="tel"
           autocompletar="off"
         />
+        <div class="campos">
+          <HudBoton
+            v-if="!rotuloPoderAbierto"
+            variante="secundario"
+            @click="abrirRotuloPoder"
+          >
+            Rótulo<span class="solo-lector"> del apoderado</span>
+          </HudBoton>
+          <HudCampo
+            v-else
+            v-model="codigoRotuloPoder"
+            class="campo-rotulo-poder"
+            etiqueta="Rótulo del apoderado"
+            autocompletar="off"
+            :maximo="32"
+            ayuda="Pase el rótulo por el lector: al terminar (Enter) se registra al apoderado con ese rótulo."
+            @keydown.enter.prevent="confirmarPoder"
+          />
+        </div>
         <div>
           <p class="texto-2">
             Soporte del poder{{ exigeSoporte ? ' (obligatorio)' : ' (opcional)' }}
@@ -334,3 +441,8 @@ onBeforeUnmount(() => clearTimeout(temporizador))
 </template>
 
 <style scoped src="../vistas/asambleas.css"></style>
+<style scoped>
+.campo-rotulo {
+  flex: 1 1 100%;
+}
+</style>

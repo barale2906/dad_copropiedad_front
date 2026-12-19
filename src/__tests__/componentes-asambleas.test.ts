@@ -14,7 +14,7 @@ import ImprimirRotulos from '@/modulos/asambleas/componentes/ImprimirRotulos.vue
 import CorregirRegistro from '@/modulos/asambleas/componentes/CorregirRegistro.vue'
 import OrdenDelDia from '@/modulos/asambleas/componentes/OrdenDelDia.vue'
 import SegundaConvocatoria from '@/modulos/asambleas/componentes/SegundaConvocatoria.vue'
-import { agregarPoder, agregarVideoUrl, aprobarAutorregistro, asistentes as listarAsistentes, buscarEnMesa, detalleReunion, listarAutorregistros, poderes as listarPoderes, registrarAsistente, transicionReunion } from '@/modulos/asambleas/api'
+import { agregarPoder, agregarVideoUrl, aprobarAutorregistro, asignarRotulo, asistentes as listarAsistentes, buscarEnMesa, detalleReunion, listarAutorregistros, poderes as listarPoderes, registrarAsistente, transicionReunion } from '@/modulos/asambleas/api'
 import RegistrosPorValidar from '@/modulos/asambleas/componentes/RegistrosPorValidar.vue'
 import ListaAsistentes from '@/modulos/asambleas/componentes/ListaAsistentes.vue'
 import PanelConvocada from '@/modulos/asambleas/componentes/PanelConvocada.vue'
@@ -419,6 +419,119 @@ describe('AgregarBienAsistente', () => {
     })
     await w.findAll('button').find((b) => b.text().includes('Agregar inmueble'))!.trigger('click')
     expect(w.emitted('agregarInmueble')![0]).toEqual([asistente.id])
+    w.unmount()
+  })
+
+  /** Busca un bien libre (con representante, sin asistente ni registro adelantado) y deja los resultados en pantalla. */
+  async function buscarBienLibre(w: ReturnType<typeof mount>) {
+    const libre = (await buscarEnMesa(PH, REGISTRO, 'T1-')).find((c) => !c.asistente_actual && !c.autorregistro_pendiente_id && c.representante_persona_id)!
+    await campoDe(w, 'Buscar en el padrón').setValue(libre.codigo)
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.find('ul[aria-label="Coincidencias en el padrón"] button').exists()).toBe(true)
+    })
+    return libre
+  }
+
+  it('la card ofrece Registrar, Rótulo y Con poder, en ese orden', async () => {
+    const w = mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'presencial', exigeSoporte: false }, global: { plugins: [router] } })
+    await buscarBienLibre(w)
+    const botones = w.findAll('ul[aria-label="Coincidencias en el padrón"] button').map((b) => b.text())
+    expect(botones.map((t) => t.split(' ')[0])).toEqual(['Registrar', 'Rótulo', 'Con'])
+    w.unmount()
+  })
+
+  it('con el rótulo leído y Enter, registra la asistencia y liga el rótulo en una sola petición', async () => {
+    const w = mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'presencial', exigeSoporte: false }, attachTo: document.body, global: { plugins: [router] } })
+    const libre = await buscarBienLibre(w)
+    expect(w.find('.campo-rotulo').exists()).toBe(false)
+    await w.findAll('button').find((b) => b.text().startsWith('Rótulo'))!.trigger('click')
+    await flushPromises()
+    const campo = campoDe(w, 'Rótulo')
+    expect(document.activeElement).toBe(campo.element)
+    await campo.setValue('r-0901')
+    await w.get('form.campo-rotulo').trigger('submit')
+    await vi.waitFor(() => expect(w.emitted('registrado')).toHaveLength(1))
+
+    const asistente = (await listarAsistentes(PH, REGISTRO)).find((a) => a.bienes.some((b) => b.codigo === libre.codigo))!
+    expect(asistente.rotulo).toBe('R-0901')
+    expect(w.find('.campo-rotulo').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('si el rótulo ya lo tiene otro asistente no queda registrado y el campo sigue abierto', async () => {
+    const ocupado = 'R-0001'
+    await asignarRotulo(PH, REGISTRO, (await listarAsistentes(PH, REGISTRO))[0]!.id, ocupado)
+    const w = mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'presencial', exigeSoporte: false }, attachTo: document.body, global: { plugins: [router] } })
+    const libre = await buscarBienLibre(w)
+    await w.findAll('button').find((b) => b.text().startsWith('Rótulo'))!.trigger('click')
+    await campoDe(w, 'Rótulo').setValue(ocupado)
+    await w.get('form.campo-rotulo').trigger('submit')
+    await flushPromises()
+    expect(w.get('[role="alert"]').text()).toContain(ocupado)
+    expect(w.emitted('registrado')).toBeUndefined()
+    expect((await listarAsistentes(PH, REGISTRO)).some((a) => a.bienes.some((b) => b.codigo === libre.codigo))).toBe(false)
+    expect(w.find('.campo-rotulo').exists()).toBe(true)
+    expect(campoDe(w, 'Rótulo').element.value).toBe('')
+    w.unmount()
+  })
+
+  it('el rótulo digitado sin ceros y el impreso con ceros son el mismo: el segundo se rechaza', async () => {
+    const w = mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'presencial', exigeSoporte: false }, attachTo: document.body, global: { plugins: [router] } })
+    await asignarRotulo(PH, REGISTRO, (await listarAsistentes(PH, REGISTRO))[0]!.id, '0002')
+    expect((await listarAsistentes(PH, REGISTRO))[0]!.rotulo).toBe('2')
+    const libre = await buscarBienLibre(w)
+    await w.findAll('button').find((b) => b.text().startsWith('Rótulo'))!.trigger('click')
+    await campoDe(w, 'Rótulo').setValue('2')
+    await w.get('form.campo-rotulo').trigger('submit')
+    await flushPromises()
+    expect(w.get('[role="alert"]').text()).toContain('ya lo tiene otro asistente')
+    expect((await listarAsistentes(PH, REGISTRO)).some((a) => a.bienes.some((b) => b.codigo === libre.codigo))).toBe(false)
+    w.unmount()
+  })
+
+  it('Escape cierra el campo del rótulo y regresa a la búsqueda', async () => {
+    const w = mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'presencial', exigeSoporte: false }, attachTo: document.body, global: { plugins: [router] } })
+    await buscarBienLibre(w)
+    await w.findAll('button').find((b) => b.text().startsWith('Rótulo'))!.trigger('click')
+    await campoDe(w, 'Rótulo').trigger('keydown', { key: 'Escape' })
+    expect(w.find('.campo-rotulo').exists()).toBe(false)
+    expect(document.activeElement).toBe(campoDe(w, 'Buscar en el padrón').element)
+    w.unmount()
+  })
+
+  it('«Con poder» también registra con el rótulo leído al dar Enter', async () => {
+    const w = mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'presencial', exigeSoporte: false }, attachTo: document.body, global: { plugins: [router] } })
+    const libre = await buscarBienLibre(w)
+    await w.findAll('button').find((b) => b.text().startsWith('Con poder'))!.trigger('click')
+    await campoDe(w, 'Nombre del apoderado').setValue('Ana Apoderada')
+    await campoDe(w, 'Documento del apoderado').setValue('1012345678')
+    await w.get('#formulario-poder input[type="checkbox"]').setValue(true) // la asamblea de la demo exige soporte: llegó en físico
+    await w.findAll('#formulario-poder button').find((b) => b.text().startsWith('Rótulo'))!.trigger('click')
+    await flushPromises()
+    const campo = campoDe(w, 'Rótulo del apoderado')
+    expect(document.activeElement).toBe(campo.element)
+    await campo.setValue('R-0902')
+    await campo.trigger('keydown', { key: 'Enter' })
+    await vi.waitFor(() => expect(w.emitted('registrado')).toHaveLength(1))
+
+    const asistente = (await listarAsistentes(PH, REGISTRO)).find((a) => a.bienes.some((b) => b.codigo === libre.codigo))!
+    expect(asistente.rotulo).toBe('R-0902')
+    expect(asistente.bienes.find((b) => b.codigo === libre.codigo)!.calidad).toBe('apoderado')
+    w.unmount()
+  })
+
+  it('«Con poder» sin nombre ni documento no registra aunque se lea el rótulo', async () => {
+    const w = mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'presencial', exigeSoporte: false }, attachTo: document.body, global: { plugins: [router] } })
+    await buscarBienLibre(w)
+    await w.findAll('button').find((b) => b.text().startsWith('Con poder'))!.trigger('click')
+    await w.findAll('#formulario-poder button').find((b) => b.text().startsWith('Rótulo'))!.trigger('click')
+    const campo = campoDe(w, 'Rótulo del apoderado')
+    await campo.setValue('R-0903')
+    await campo.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(document.body.textContent).toContain('Escriba el nombre y el documento del apoderado.')
+    expect(w.emitted('registrado')).toBeUndefined()
     w.unmount()
   })
 

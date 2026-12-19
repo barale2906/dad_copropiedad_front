@@ -35,6 +35,12 @@ import { bienesDemo } from './unidades'
 
 const id = (n: number) => `01930000-0000-7000-8000-${String(n).padStart(12, '0')}`
 const DIA = 86_400_000
+/** Como el back: mayúsculas y, si es solo numérico, sin ceros a la izquierda (`0002` y `2` son el mismo rótulo). */
+export const normalizarRotulo = (texto: string | null | undefined): string | undefined => {
+  const v = texto?.trim().toUpperCase()
+  if (!v) return undefined
+  return /^\d+$/.test(v) ? v.replace(/^0+(?=\d)/, '') : v
+}
 const enDias = (d: number, hora = 15) => {
   const f = new Date(Date.now() + d * DIA)
   f.setUTCHours(hora, 0, 0, 0)
@@ -826,11 +832,15 @@ export const asambleas: Manejador = async (req, ruta) => {
       if (reu.configuracion.max_bienes_apoderado && poderes.length > reu.configuracion.max_bienes_apoderado) return error(409, 'conflicto', 'Supera el máximo de bienes por apoderado.')
       const ocupado = [...propios, ...poderes.map((x) => x.bien_privado_id)].find((x) => bienOcupado(r, x))
       if (ocupado) return error(409, 'conflicto', `El bien ${bienesDemo().find((x) => x.id === ocupado)?.codigo ?? ''} ya está registrado con otro asistente.`)
+      // Como el back: el rótulo se normaliza y no puede tenerlo otro asistente (nada queda registrado a medias).
+      const rotulo = normalizarRotulo(d.rotulo)
+      const propia = d.persona_id ? r.asistentes.find((x) => x.persona_id === d.persona_id) : undefined
+      if (rotulo && r.asistentes.some((x) => x.rotulo === rotulo && x !== propia)) return error(409, 'conflicto', `El rótulo ${rotulo} ya lo tiene otro asistente.`)
       const todos = bienesDemo()
       const indice = (bid: string) => todos.findIndex((x) => x.id === bid)
       const nuevo: Asistente = {
         id: id(++consecutivo), persona_id: d.persona_id ?? id(++consecutivo), nombre: d.nombre ?? titular(indice(propios[0] ?? '')).nombre, metodo: d.metodo ?? 'mesa',
-        telefono: d.telefono, whatsapp_confirmado: false, presente: true, rotulo: d.rotulo,
+        telefono: d.telefono, whatsapp_confirmado: false, presente: true, rotulo,
         bienes: [
           ...propios.map((bid) => ({ bien_privado_id: bid, codigo: todos[indice(bid)]?.codigo ?? '', coeficiente: COEF, calidad: 'propietario' as const, moroso: r.morosos.has(bid) })),
           ...poderes.map((x) => ({ bien_privado_id: x.bien_privado_id, codigo: todos[indice(x.bien_privado_id)]?.codigo ?? '', coeficiente: COEF, calidad: 'apoderado' as const, moroso: r.morosos.has(x.bien_privado_id) })),
@@ -841,6 +851,7 @@ export const asambleas: Manejador = async (req, ruta) => {
       const existente = d.persona_id ? r.asistentes.find((x) => x.persona_id === d.persona_id) : undefined
       if (existente) {
         existente.bienes.push(...nuevo.bienes)
+        if (rotulo) existente.rotulo = rotulo
         alFrente(r.asistentes, existente)
         return json({ asistente: existente, token_papeleta: `${PREFIJO_PAPELETA}${existente.id}`, avisos: [] }, 201)
       }
@@ -869,7 +880,7 @@ export const asambleas: Manejador = async (req, ruta) => {
       return json(a)
     }
     if (asi[2] === 'rotulo') {
-      const { codigo } = await cuerpo<{ codigo?: string | null }>(req)
+      const codigo = normalizarRotulo((await cuerpo<{ codigo?: string | null }>(req)).codigo)
       if (codigo && r.asistentes.some((x) => x.id !== a.id && x.rotulo === codigo)) return error(409, 'conflicto', `El rótulo ${codigo} ya lo tiene otro asistente.`)
       a.rotulo = codigo ?? null
       return json(a)
@@ -957,7 +968,7 @@ export const asambleas: Manejador = async (req, ruta) => {
     }
     if (accion === '/votos' && m === 'POST') {
       const d = await cuerpo<NuevoVoto>(req)
-      const a = r.asistentes.find((y) => (d.asistente_id ? y.id === d.asistente_id : !!d.rotulo && y.rotulo === d.rotulo))
+      const a = r.asistentes.find((y) => (d.asistente_id ? y.id === d.asistente_id : !!d.rotulo && y.rotulo === normalizarRotulo(d.rotulo)))
       const noInscrito = d.rotulo ? `El rótulo ${d.rotulo} no corresponde a un asistente presente.` : 'El asistente no está presente en la sala.'
       return emitirVoto(req, r, x, a, d.opciones, d.canal, noInscrito)
     }
