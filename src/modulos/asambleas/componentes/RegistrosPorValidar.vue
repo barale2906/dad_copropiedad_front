@@ -5,7 +5,8 @@
  * enmascarado) y se aprueba o se rechaza. Si el documento no es el del representante, entra como
  * apoderado y, según la asamblea, la mesa debe adjuntar el soporte del poder o marcar que llegó
  * aparte. Mientras el registro no esté abierto no sale ningún mensaje: al abrirlo salen las
- * confirmaciones.
+ * confirmaciones. Un registro pendiente se puede corregir desde la mesa (nombre, documento, celular
+ * o correo mal escritos) antes de aprobarlo: el documento se vuelve a comparar con el del padrón.
  *
  * El quórum solo cuenta cuando la mesa registra a la persona presente: en una presencial aprobar es
  * eso (la persona está en la mesa); en una mixta la mesa elige entre «Aprobar en la sala» y
@@ -24,6 +25,7 @@ import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { useEntidad } from '@/stores/entidad'
 import { aprobarAutorregistro, listarAutorregistros, rechazarAutorregistro } from '../api'
+import CorregirRegistro from './CorregirRegistro.vue'
 
 const props = defineProps<{ entidadId: string; reunionId: string; modalidad: Modalidad; exigeSoporte: boolean; registroAbierto: boolean; autorizarTardio?: boolean }>()
 const emit = defineEmits<{ cambio: [texto: string, aprobado: boolean]; fallo: [texto: string] }>()
@@ -39,6 +41,8 @@ const aprobando = ref<FilaAutorregistro | null>(null)
 const abiertoAprobar = computed({ get: () => !!aprobando.value, set: (si: boolean) => !si && (aprobando.value = null) })
 const rechazando = ref<FilaAutorregistro | null>(null)
 const abiertoRechazo = computed({ get: () => !!rechazando.value, set: (si: boolean) => !si && (rechazando.value = null) })
+const corrigiendo = ref<FilaAutorregistro | null>(null)
+const abiertoCorregir = computed({ get: () => !!corrigiendo.value, set: (si: boolean) => !si && (corrigiendo.value = null) })
 const errorSoporte = ref<string | null>(null)
 const soporteAparte = ref(false)
 const soporte = useAdjuntos(() => props.entidadId, 'personal')
@@ -96,6 +100,11 @@ async function confirmarAprobar() {
   await cargar()
 }
 
+async function alCorregir(f: FilaAutorregistro) {
+  emit('cambio', `Datos del registro de ${f.codigo_bien} corregidos.`, false)
+  await cargar()
+}
+
 async function confirmarRechazo(motivo: string) {
   const f = rechazando.value
   if (!f || !(await rechazar.ejecutar(f, motivo)).ok) return
@@ -127,8 +136,25 @@ async function aprobarPorId(id: string, aLaSala: boolean) {
   pedirAprobar(f, aLaSala)
 }
 
+/** Abre la corrección de un registro pendiente desde otra parte de la mesa (la búsqueda del padrón). */
+async function corregirPorId(id: string) {
+  await cargar()
+  const f = pendientes.value.find((x) => x.id === id)
+  if (!f) {
+    emit('fallo', 'Ese registro ya no está pendiente: actualice la búsqueda.')
+    return
+  }
+  corrigiendo.value = f
+}
+
+/** Desde el diálogo del poder: el documento mal escrito se corrige en lugar de aprobar como apoderado. */
+function corregirDesdeAprobacion() {
+  corrigiendo.value = aprobando.value
+  aprobando.value = null
+}
+
 onMounted(cargar)
-defineExpose({ cargar, aprobarPorId })
+defineExpose({ cargar, aprobarPorId, corregirPorId })
 </script>
 
 <template>
@@ -202,6 +228,12 @@ defineExpose({ cargar, aprobarPorId })
           </HudBoton>
           <HudBoton
             variante="fantasma"
+            @click="corrigiendo = f"
+          >
+            Corregir datos<span class="solo-lector"> del registro de {{ f.codigo_bien }}</span>
+          </HudBoton>
+          <HudBoton
+            variante="fantasma"
             @click="rechazando = f"
           >
             Rechazar<span class="solo-lector"> el registro de {{ f.codigo_bien }}</span>
@@ -234,6 +266,7 @@ defineExpose({ cargar, aprobarPorId })
       <template v-if="aprobando">
         <p>
           El documento escrito no es el del propietario de {{ aprobando.codigo_bien }}: entra con un poder.
+          Si lo escribió mal, use «Corregir datos».
           {{ exigeSoporte ? 'Esta asamblea exige el soporte escrito.' : 'Puede adjuntar el soporte del poder.' }}
         </p>
         <label class="casilla">
@@ -261,6 +294,12 @@ defineExpose({ cargar, aprobarPorId })
       <template #acciones>
         <HudBoton
           variante="fantasma"
+          @click="corregirDesdeAprobacion"
+        >
+          Corregir datos
+        </HudBoton>
+        <HudBoton
+          variante="fantasma"
           @click="aprobando = null"
         >
           Cancelar
@@ -274,6 +313,13 @@ defineExpose({ cargar, aprobarPorId })
         </HudBoton>
       </template>
     </HudDialogo>
+    <CorregirRegistro
+      v-model:abierto="abiertoCorregir"
+      :entidad-id="entidadId"
+      :reunion-id="reunionId"
+      :fila="corrigiendo"
+      @corregido="alCorregir"
+    />
     <ConfirmarConMotivo
       v-model:abierto="abiertoRechazo"
       titulo="Rechazar el registro"

@@ -10,8 +10,10 @@ import type {
   CoincidenciaMesa,
   ConfiguracionAsamblea,
   Constancia,
+  CorreccionAutorregistro,
   CostoWhatsapp,
   DatosActa,
+  DatosSegunda,
   DetalleReunion,
   DetalleVoto,
   DocumentoReunion,
@@ -102,6 +104,11 @@ export async function borrarPunto(id: string, reunion: string, puntoId: string):
   )
 }
 
+/** Reordena los puntos pendientes (arrastrar y soltar): `ids` en el orden nuevo; los ya tratados conservan su lugar. */
+export function reordenarPuntos(id: string, reunion: string, ids: string[]): Promise<PuntoOrdenDia[]> {
+  return exigir(api().PUT('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/puntos/orden', { params: r(id, reunion), body: { ids } }))
+}
+
 /** Punto en curso, terminado o aplazado (solo con la reunión instalada). */
 export function estadoPunto(id: string, reunion: string, puntoId: string, estado: EstadoPunto): Promise<PuntoOrdenDia> {
   return exigir(
@@ -175,10 +182,16 @@ export function constancias(id: string, reunion: string): Promise<Constancia[]> 
   return exigir(api().GET('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/convocatoria/constancias', { params: r(id, reunion) }))
 }
 
-/** Sin quórum en el registro: crea la reunión de segunda convocatoria (art. 41). */
-export function segundaConvocatoria(id: string, reunion: string, canales: { whatsapp: boolean; correo: boolean }): Promise<ResultadoConvocatoria> {
+/** Lo que se propone para la segunda reunión (art. 41), para revisarlo antes de enviarla; no crea nada. */
+export async function proponerSegunda(id: string, reunion: string): Promise<DatosSegunda> {
+  const r2 = await exigir(api().GET('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/segunda-convocatoria', { params: r(id, reunion) }))
+  return r2.propuesta
+}
+
+/** Sin quórum en el registro: crea la reunión de segunda convocatoria con la fecha y el lugar revisados y la envía. */
+export function segundaConvocatoria(id: string, reunion: string, canales: { whatsapp: boolean; correo: boolean }, datos: DatosSegunda): Promise<ResultadoConvocatoria> {
   return exigir(
-    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/segunda-convocatoria', { params: r(id, reunion), body: canales }),
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/segunda-convocatoria', { params: r(id, reunion), body: { ...canales, datos } }),
   )
 }
 
@@ -332,6 +345,16 @@ export function aprobarAutorregistro(id: string, reunion: string, autorregistro:
   )
 }
 
+/** Corrige los datos de un registro pendiente (un documento o un celular mal escritos) antes de aprobarlo. */
+export async function corregirAutorregistro(id: string, reunion: string, autorregistro: string, datos: CorreccionAutorregistro): Promise<void> {
+  await exigir(
+    api().PATCH('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/autorregistros/{autorregistro_id}', {
+      params: { path: { copropiedad_id: id, reunion_id: reunion, autorregistro_id: autorregistro } },
+      body: datos,
+    }),
+  )
+}
+
 /** Rechaza el registro: el inmueble queda libre para otro intento. */
 export async function rechazarAutorregistro(id: string, reunion: string, autorregistro: string, motivo: string): Promise<void> {
   await exigir(
@@ -348,9 +371,8 @@ export function reenviarConvocatoria(id: string, reunion: string, canales: { wha
   )
 }
 
-/** Paquete de rótulos: la serie, los ejemplares de cada número y cuántos van por línea. */
+/** Paquete de rótulos: la serie (solo números), los ejemplares de cada número y cuántos van por línea. */
 export interface PaqueteRotulos {
-  prefijo: string
   desde: number
   cantidad: number
   /** Ejemplares idénticos de cada número (uno por pregunta que se vote en papel). */
@@ -361,7 +383,7 @@ export interface PaqueteRotulos {
 
 export function imprimirRotulos(id: string, p: PaqueteRotulos) {
   return descargar(
-    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/rotulos', { params: ph(id), body: { prefijo: p.prefijo, desde: p.desde, cantidad: p.cantidad, copias: p.copias, por_fila: p.porFila }, parseAs: 'blob' }),
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/rotulos', { params: ph(id), body: { desde: p.desde, cantidad: p.cantidad, copias: p.copias, por_fila: p.porFila }, parseAs: 'blob' }),
     'rotulos.pdf',
   )
 }
@@ -370,6 +392,11 @@ export function imprimirRotulos(id: string, p: PaqueteRotulos) {
 
 export function preguntas(id: string, reunion: string): Promise<Pregunta[]> {
   return exigir(api().GET('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/preguntas', { params: r(id, reunion) }))
+}
+
+/** Reordena las preguntas en borrador (arrastrar y soltar): `ids` en el orden nuevo; las ya abiertas conservan su lugar. */
+export function reordenarPreguntas(id: string, reunion: string, ids: string[]): Promise<Pregunta[]> {
+  return exigir(api().PUT('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/preguntas/orden', { params: r(id, reunion), body: { ids } }))
 }
 
 export function crearPregunta(id: string, reunion: string, datos: NuevaPregunta, clave: string): Promise<Pregunta> {

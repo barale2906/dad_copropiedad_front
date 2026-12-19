@@ -1,6 +1,8 @@
 /* Estilos comunes de las asambleas (móvil primero; la mesa y la conducción, pensadas para tableta). */
 section {
   display: grid;
+  /* `minmax(0, 1fr)`: una columna que puede encogerse; con `auto` un QR o un botón ancho estiraban toda la página. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -52,6 +54,32 @@ small {
   padding: 12px 14px;
   border: 1px solid var(--linea);
   background: var(--superficie);
+}
+
+/* Con el teclado: la fila del inmueble (o de la persona) cuyo botón tiene el foco se resalta completa. */
+.lista > li:has(:focus-visible) {
+  border-color: var(--cian);
+  border-left-width: 4px;
+  background: color-mix(in srgb, var(--cian) 12%, var(--superficie-solida));
+}
+
+.lista > li[draggable='true'] {
+  cursor: grab;
+}
+
+.lista > li.arrastrando {
+  opacity: 0.45;
+}
+
+.lista > li.sobre {
+  border-color: var(--cian);
+  border-style: dashed;
+}
+
+/* Agarradera de las filas que se reordenan arrastrando. */
+.asa {
+  flex: none;
+  color: var(--texto-3);
 }
 
 .lista > li.urgente {
@@ -173,6 +201,12 @@ a.fila {
   gap: 10px;
   min-height: 44px;
   cursor: pointer;
+}
+
+.casilla:has(input:focus-visible) {
+  outline: 2px solid var(--cian);
+  outline-offset: 2px;
+  background: var(--cian-tenue);
 }
 
 .casilla input {

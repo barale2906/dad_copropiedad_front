@@ -4,12 +4,18 @@
  * representante con todos sus bienes libres; «Con poder» registra a otra persona como apoderada
  * de ese bien (con el soporte si la asamblea lo exige). Si alguien adelantó el registro de ese
  * inmueble con su código, el resultado lo muestra y la mesa lo aprueba desde aquí («Aprobar en la
- * sala» cuenta para el quórum en ese momento); la aprobación la hace `RegistrosPorValidar`.
+ * sala» cuenta para el quórum en ese momento) o corrige sus datos («Corregir datos»: nombre, documento y
+ * contacto mal escritos); la aprobación y la corrección las hace `RegistrosPorValidar`.
+ *
+ * Se maneja solo con el teclado (`composables/navegacionFilas`): desde el campo, Flecha abajo o Intro
+ * pasan al primer resultado; Arriba/Abajo cambian de inmueble, Izquierda/Derecha de acción y Escape
+ * regresa al campo. Tab sigue el orden natural.
  */
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import type { CoincidenciaMesa, Modalidad, RegistroAsistente } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { useAdjuntos } from '@/composables/useAdjuntos'
+import { teclaEnCampo, teclaEnLista } from '@/composables/navegacionFilas'
 import { coeficiente } from '@/formato/decimales'
 import HudAdjuntos from '@/hud/componentes/HudAdjuntos.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
@@ -20,7 +26,7 @@ import { buscarEnMesa, registrarAsistente } from '../api'
 import { bienesDelRepresentante } from '../reglas'
 
 const props = defineProps<{ entidadId: string; reunionId: string; modalidad: Modalidad; exigeSoporte: boolean; autorizarTardio?: boolean }>()
-const emit = defineEmits<{ registrado: [r: RegistroAsistente]; agregarInmueble: [asistenteId: string]; aprobarPendiente: [autorregistroId: string, enSala: boolean] }>()
+const emit = defineEmits<{ registrado: [r: RegistroAsistente]; agregarInmueble: [asistenteId: string]; aprobarPendiente: [autorregistroId: string, enSala: boolean]; corregirPendiente: [autorregistroId: string] }>()
 
 const texto = ref('')
 const coincidencias = ref<CoincidenciaMesa[]>([])
@@ -93,7 +99,15 @@ watch(texto, (t) => buscar(t))
 function repetir() {
   buscar(texto.value, 0)
 }
-defineExpose({ repetir })
+
+const raiz = useTemplateRef<HTMLDivElement>('raiz')
+/** Deja el cursor en el campo de búsqueda para registrar a la siguiente persona sin tocar la pantalla. */
+function enfocar() {
+  campoBusqueda()?.focus()
+}
+const campoBusqueda = () => raiz.value?.querySelector<HTMLInputElement>('input[type="search"]') ?? null
+const listaResultados = useTemplateRef<HTMLUListElement>('resultados')
+defineExpose({ repetir, enfocar })
 
 const enSalaSePuede = computed(() => props.modalidad === 'presencial' || props.modalidad === 'mixta')
 
@@ -131,13 +145,17 @@ onBeforeUnmount(() => clearTimeout(temporizador))
 </script>
 
 <template>
-  <div class="campos">
+  <div
+    ref="raiz"
+    class="campos"
+  >
     <HudCampo
       v-model="texto"
       etiqueta="Buscar en el padrón"
       tipo="search"
       autocompletar="off"
       ayuda="Código del bien (T1-101) o documento del propietario."
+      @keydown="(e: KeyboardEvent) => teclaEnCampo(e, listaResultados)"
     />
     <p
       v-if="errorBusqueda"
@@ -154,8 +172,10 @@ onBeforeUnmount(() => clearTimeout(temporizador))
     </p>
     <ul
       v-if="coincidencias.length"
+      ref="resultados"
       class="lista"
       aria-label="Coincidencias en el padrón"
+      @keydown="(e: KeyboardEvent) => listaResultados && teclaEnLista(e, listaResultados, campoBusqueda())"
     >
       <li
         v-for="c in coincidencias"
@@ -203,6 +223,12 @@ onBeforeUnmount(() => clearTimeout(temporizador))
             @click="emit('aprobarPendiente', c.autorregistro_pendiente_id, false)"
           >
             Aprobar<span class="solo-lector"> el registro de {{ c.codigo }} (se conecta)</span>
+          </HudBoton>
+          <HudBoton
+            variante="fantasma"
+            @click="emit('corregirPendiente', c.autorregistro_pendiente_id)"
+          >
+            Corregir datos<span class="solo-lector"> del registro de {{ c.codigo }}</span>
           </HudBoton>
         </div>
         <div

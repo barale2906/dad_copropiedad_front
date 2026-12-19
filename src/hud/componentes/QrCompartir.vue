@@ -120,12 +120,15 @@ async function descargarImagen() {
 <style scoped>
 .qr-compartir {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   justify-items: center;
+  min-width: 0;
 }
 
+/* El QR se adapta al contenedor (un panel angosto, un diálogo o una columna lateral), no al ancho de la ventana. */
 .codigo {
-  width: min(260px, 70vw);
+  width: min(260px, 100%);
 }
 
 .botones {

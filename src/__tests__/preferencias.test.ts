@@ -21,6 +21,14 @@ describe('preferencias del navegador', () => {
     expect(usePreferencias().vista).toBe('maqueta')
   })
 
+  it('la papeleta de la mesa viene apagada y se recuerda al encenderla', async () => {
+    expect(usePreferencias().papeletaEnMesa).toBe(false)
+    usePreferencias().papeletaEnMesa = true
+    await nextTick()
+    setActivePinia(createPinia())
+    expect(usePreferencias().papeletaEnMesa).toBe(true)
+  })
+
   it('un valor guardado dañado vuelve a los predeterminados', () => {
     localStorage.setItem('dad.preferencias', '{no es json')
     expect(usePreferencias().turnoAlEntrar).toBe(false)

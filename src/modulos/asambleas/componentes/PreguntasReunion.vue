@@ -1,13 +1,15 @@
 <script setup lang="ts">
 /**
- * Preguntas de una reunión: agregar, editar y quitar las de borrador (antes o durante la
- * asamblea) y, al conducir, abrir, cerrar o anular la votación con su escrutinio en vivo. El
- * escrutinio de las abiertas llega del tablero (WebSocket) por `en-vivo`.
+ * Preguntas de una reunión: agregar, editar, quitar y reordenar (arrastrando, o con «Subir» y
+ * «Bajar») las de borrador, antes o durante la asamblea, y, al conducir, abrir, cerrar o anular la
+ * votación con su escrutinio en vivo. Las que ya se abrieron conservan su lugar. El escrutinio de
+ * las abiertas llega del tablero (WebSocket) por `en-vivo`.
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { mensajeDeError } from '@/api/errores'
 import type { AccionPregunta, NuevaPregunta, Pregunta, PreguntaEnVivo, PuntoOrdenDia, Reunion } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
+import { useReordenar } from '@/composables/useReordenar'
 import { horaEn } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
 import EscrutinioPregunta from '@/hud/componentes/EscrutinioPregunta.vue'
@@ -15,8 +17,11 @@ import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { useEntidad } from '@/stores/entidad'
+import IAbajo from '~icons/tabler/arrow-down'
+import IArriba from '~icons/tabler/arrow-up'
+import IAsa from '~icons/tabler/grip-vertical'
 import IMas from '~icons/tabler/plus'
-import { borrarPregunta, cambiarPregunta, crearPregunta, editarPregunta, preguntas as pedirPreguntas } from '../api'
+import { borrarPregunta, cambiarPregunta, crearPregunta, editarPregunta, preguntas as pedirPreguntas, reordenarPreguntas } from '../api'
 import { ACCION_PREGUNTA, accionesPregunta, ESTADO_PREGUNTA, TIPO_PREGUNTA, textoRegla } from '../reglas'
 import EditorPregunta from './EditorPregunta.vue'
 
@@ -59,7 +64,17 @@ const quitar = useAccion((_c, p: Pregunta) => borrarPregunta(props.entidadId, pr
 const cambiar = useAccion((_c, p: Pregunta, accion: AccionPregunta, motivo?: string) => cambiarPregunta(props.entidadId, props.reunion.id, p.id, accion, motivo), {
   alConflicto: () => cargar(),
 })
-const errorAccion = computed(() => quitar.error.value ?? cambiar.error.value)
+const reordenar = useAccion((_c, ids: string[]) => reordenarPreguntas(props.entidadId, props.reunion.id, ids), { alConflicto: () => cargar() })
+const orden = useReordenar(() => lista.value, {
+  puedeMover: (p) => puedeAgregar.value && p.estado === 'borrador' && editando.value === null,
+  guardar: async (ids) => {
+    const r = await reordenar.ejecutar(ids)
+    await cargar()
+    emit('cambio')
+    return r.ok
+  },
+})
+const errorAccion = computed(() => quitar.error.value ?? cambiar.error.value ?? reordenar.error.value)
 
 const HECHO: Record<AccionPregunta, string> = {
   abrir: 'Votación abierta: se avisó a los presentes por WhatsApp.',
@@ -165,8 +180,14 @@ defineExpose({ cargar })
         aria-label="Preguntas"
       >
         <li
-          v-for="p in lista"
+          v-for="(p, i) in orden.visibles.value"
           :key="p.id"
+          :draggable="orden.puedeArrastrar(p)"
+          :class="{ arrastrando: orden.arrastrando.value === p.id, sobre: orden.sobre.value === p.id && orden.arrastrando.value !== p.id }"
+          @dragstart="orden.alArrastrar($event, p)"
+          @dragover="orden.alPasar($event, p)"
+          @drop="orden.alSoltar($event, p)"
+          @dragend="orden.alTerminar"
         >
           <EditorPregunta
             v-if="editando === p.id"
@@ -181,8 +202,13 @@ defineExpose({ cargar })
             @cancelar="editando = null"
           />
           <template v-else>
+            <IAsa
+              v-if="orden.puedeArrastrar(p)"
+              class="asa"
+              aria-hidden="true"
+            />
             <span class="crece">
-              <strong>{{ p.orden }}. {{ p.enunciado }}</strong>
+              <strong>{{ i + 1 }}. {{ p.enunciado }}</strong>
               <small>
                 {{ TIPO_PREGUNTA[p.tipo] }} · {{ p.tipo_voto === 'reservado' ? 'reservada' : 'nominal' }}
                 <template v-if="p.tipo !== 'eleccion'"> · {{ textoRegla(p.regla_mayoria) }}</template>
@@ -202,6 +228,22 @@ defineExpose({ cargar })
               :etiqueta="`Resultado parcial de «${p.enunciado}»`"
             />
             <div class="botones">
+              <template v-if="orden.puedeArrastrar(p)">
+                <HudBoton
+                  variante="fantasma"
+                  :deshabilitado="!orden.puedeSubir(p)"
+                  @click="orden.subir(p)"
+                >
+                  <IArriba aria-hidden="true" /><span class="solo-lector">Subir «{{ p.enunciado }}»</span>
+                </HudBoton>
+                <HudBoton
+                  variante="fantasma"
+                  :deshabilitado="!orden.puedeBajar(p)"
+                  @click="orden.bajar(p)"
+                >
+                  <IAbajo aria-hidden="true" /><span class="solo-lector">Bajar «{{ p.enunciado }}»</span>
+                </HudBoton>
+              </template>
               <HudBoton
                 v-for="a in accionesPregunta(p, reunion.estado, quien)"
                 :key="a"

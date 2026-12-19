@@ -473,8 +473,7 @@ export const MAX_ROTULOS_POR_FILA = 6
 export const copiasSugeridas = (preguntas: number): number => Math.min(Math.max(preguntas, 1), MAX_COPIAS_ROTULO)
 
 /** Qué corregir antes de pedir los rótulos (`null` si el paquete es válido). */
-export function problemaRotulos(p: { prefijo: string; desde: number; cantidad: number; copias: number; porFila: number }): string | null {
-  if (!p.prefijo.trim()) return 'Escriba el prefijo (por ejemplo ASM).'
+export function problemaRotulos(p: { desde: number; cantidad: number; copias: number; porFila: number }): string | null {
   if (!Number.isInteger(p.desde) || p.desde < 0) return 'El número inicial debe ser un entero desde 0.'
   if (!Number.isInteger(p.cantidad) || p.cantidad < 1 || p.cantidad > MAX_ROTULOS) return `La cantidad va de 1 a ${MAX_ROTULOS}.`
   if (!Number.isInteger(p.copias) || p.copias < 1 || p.copias > MAX_COPIAS_ROTULO) return `Los ejemplares de cada rótulo van de 1 a ${MAX_COPIAS_ROTULO}.`

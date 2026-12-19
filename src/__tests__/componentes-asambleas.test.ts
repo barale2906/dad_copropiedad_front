@@ -11,7 +11,10 @@ import EditorPregunta from '@/modulos/asambleas/componentes/EditorPregunta.vue'
 import BuscadorMesa from '@/modulos/asambleas/componentes/BuscadorMesa.vue'
 import AgregarBienAsistente from '@/modulos/asambleas/componentes/AgregarBienAsistente.vue'
 import ImprimirRotulos from '@/modulos/asambleas/componentes/ImprimirRotulos.vue'
-import { agregarPoder, agregarVideoUrl, aprobarAutorregistro, asistentes as listarAsistentes, buscarEnMesa, listarAutorregistros, poderes as listarPoderes, registrarAsistente, transicionReunion } from '@/modulos/asambleas/api'
+import CorregirRegistro from '@/modulos/asambleas/componentes/CorregirRegistro.vue'
+import OrdenDelDia from '@/modulos/asambleas/componentes/OrdenDelDia.vue'
+import SegundaConvocatoria from '@/modulos/asambleas/componentes/SegundaConvocatoria.vue'
+import { agregarPoder, agregarVideoUrl, aprobarAutorregistro, asistentes as listarAsistentes, buscarEnMesa, detalleReunion, listarAutorregistros, poderes as listarPoderes, registrarAsistente, transicionReunion } from '@/modulos/asambleas/api'
 import RegistrosPorValidar from '@/modulos/asambleas/componentes/RegistrosPorValidar.vue'
 import ListaAsistentes from '@/modulos/asambleas/componentes/ListaAsistentes.vue'
 import PanelConvocada from '@/modulos/asambleas/componentes/PanelConvocada.vue'
@@ -449,6 +452,70 @@ describe('AgregarBienAsistente', () => {
     w.unmount()
   })
 
+  it('enfocar deja el cursor en el campo de búsqueda', async () => {
+    const w = mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'presencial', exigeSoporte: false }, attachTo: document.body, global: { plugins: [router] } })
+    ;(w.vm as unknown as { enfocar: () => void }).enfocar()
+    expect(document.activeElement).toBe(campoDe(w, 'Buscar en el padrón').element)
+    w.unmount()
+  })
+
+  it('con el teclado, Flecha abajo pasa del campo al primer resultado y Escape regresa', async () => {
+    const pendiente = (await listarAutorregistros(PH, REGISTRO))[0]!
+    const w = mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'presencial', exigeSoporte: false }, attachTo: document.body, global: { plugins: [router] } })
+    const campo = campoDe(w, 'Buscar en el padrón')
+    await campo.setValue(pendiente.codigo_bien)
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.text()).toContain('Registro adelantado')
+    })
+    campo.element.focus()
+    await campo.trigger('keydown', { key: 'ArrowDown' })
+    const primero = w.get('ul[aria-label="Coincidencias en el padrón"] button')
+    expect(document.activeElement).toBe(primero.element)
+    await primero.trigger('keydown', { key: 'Escape' })
+    expect(document.activeElement).toBe(campo.element)
+    w.unmount()
+  })
+
+  it('el resultado con registro adelantado ofrece corregir sus datos', async () => {
+    const pendiente = (await listarAutorregistros(PH, REGISTRO))[0]!
+    const w = mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'presencial', exigeSoporte: false }, global: { plugins: [router] } })
+    await campoDe(w, 'Buscar en el padrón').setValue(pendiente.codigo_bien)
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.text()).toContain('Registro adelantado')
+    })
+    await w.findAll('button').find((b) => b.text().startsWith('Corregir datos'))!.trigger('click')
+    expect(w.emitted('corregirPendiente')![0]).toEqual([pendiente.id])
+    w.unmount()
+  })
+
+  it('corregir desde la búsqueda abre el formulario con lo que escribió la persona', async () => {
+    const pendiente = (await listarAutorregistros(PH, REGISTRO))[0]!
+    const w = mount(RegistrosPorValidar, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'mixta', exigeSoporte: true, registroAbierto: true }, global: { plugins: [router] } })
+    await flushPromises()
+    await (w.vm as unknown as { corregirPorId: (id: string) => Promise<void> }).corregirPorId(pendiente.id)
+    await flushPromises()
+    expect(campoDe(w, 'Documento').element.value).toBe(pendiente.documento)
+    w.unmount()
+  })
+
+  it('el diálogo del poder deja corregir el documento en lugar de aprobar como apoderado', async () => {
+    const fila = (await listarAutorregistros(PH, REGISTRO)).find((f) => !f.documento_coincide)!
+    const w = mount(RegistrosPorValidar, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'mixta', exigeSoporte: false, registroAbierto: true }, global: { plugins: [router] } })
+    await flushPromises()
+    await (w.vm as unknown as { aprobarPorId: (id: string, enSala: boolean) => Promise<void> }).aprobarPorId(fila.id, true)
+    await flushPromises()
+    expect(w.text()).toContain(`Aprobar a ${fila.nombre} como apoderado`)
+    const corregir = w.findAll('button').filter((b) => b.text() === 'Corregir datos').at(-1)!
+    await corregir.trigger('click')
+    await flushPromises()
+    expect(w.text()).not.toContain(`Aprobar a ${fila.nombre} como apoderado`)
+    expect(w.text()).toContain(`Corregir el registro de ${fila.codigo_bien}`)
+    expect(campoDe(w, 'Documento').element.value).toBe(fila.documento)
+    w.unmount()
+  })
+
   it('aprobar desde la búsqueda deja a la persona presente en la sala y cuenta para el quórum', async () => {
     const pendiente = (await listarAutorregistros(PH, REGISTRO)).find((f) => f.documento_coincide)!
     const w = mount(RegistrosPorValidar, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'mixta', exigeSoporte: true, registroAbierto: true }, global: { plugins: [router] } })
@@ -621,5 +688,132 @@ describe('Videos de la proyección', () => {
     w.unmount()
     expect(liberar).toHaveBeenCalledWith('blob:video-1')
     vi.unstubAllGlobals()
+  })
+})
+
+describe('ImprimirRotulos sin prefijo', () => {
+  beforeEach(async () => {
+    limpiar(false)
+    prepararConDemo()
+    await useSesion().iniciar('admin', 'x')
+  })
+
+  it('no pide prefijo: los rótulos son solo números', async () => {
+    const w = mount(ImprimirRotulos, { props: { entidadId: PH, reunionId: '01930000-0000-7000-8000-000000004004', abierto: true }, global: { plugins: [router] } })
+    await flushPromises()
+    expect(w.findAll('label').some((l) => l.text().includes('Prefijo'))).toBe(false)
+    w.unmount()
+  })
+})
+
+describe('OrdenDelDia: reordenar', () => {
+  const INSTALADA = '01930000-0000-7000-8000-000000004004'
+
+  beforeEach(async () => {
+    limpiar(false)
+    prepararConDemo()
+    await useSesion().iniciar('admin', 'x')
+  })
+
+  it('con la reunión ya convocada se puede reordenar sin editar, y lo tratado no se mueve', async () => {
+    const { puntos } = await detalleReunion(PH, INSTALADA)
+    const w = mount(OrdenDelDia, { props: { entidadId: PH, reunionId: INSTALADA, puntos, editable: false, reordenable: true }, global: { plugins: [router] } })
+    const botones = w.findAll('button').map((b) => b.text())
+    // Solo el punto pendiente («Proposiciones») ofrece Subir y Bajar; ninguno se puede editar ni quitar.
+    expect(botones.filter((t) => t.startsWith('Subir'))).toHaveLength(1)
+    expect(botones.some((t) => t.includes('Quitar') || t.includes('Editar'))).toBe(false)
+    expect(w.findAll('li[draggable="true"]')).toHaveLength(1)
+    w.unmount()
+  })
+
+  it('sin permiso de reordenar no ofrece botones ni arrastrar', async () => {
+    const { puntos } = await detalleReunion(PH, INSTALADA)
+    const w = mount(OrdenDelDia, { props: { entidadId: PH, reunionId: INSTALADA, puntos, editable: false }, global: { plugins: [router] } })
+    expect(w.findAll('li[draggable="true"]')).toHaveLength(0)
+    expect(w.findAll('button')).toHaveLength(0)
+    w.unmount()
+  })
+})
+
+describe('SegundaConvocatoria', () => {
+  const REGISTRO = '01930000-0000-7000-8000-000000004003'
+
+  beforeEach(async () => {
+    limpiar(false)
+    prepararConDemo()
+    await useSesion().iniciar('admin', 'x')
+    await useEntidad().entrar(PH)
+  })
+
+  it('muestra la propuesta, deja cambiarla y envía con un solo clic sin crear nada antes', async () => {
+    const w = mount(SegundaConvocatoria, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'mixta', abierto: false }, global: { plugins: [router] } })
+    await w.setProps({ abierto: true })
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.find('form').exists()).toBe(true)
+    })
+    // Sin enviar, la primera reunión sigue como estaba.
+    expect((await detalleReunion(PH, REGISTRO)).reunion.estado).toBe('en_registro')
+    const lugar = w.findAll('label').find((l) => l.text().includes('Lugar'))!.attributes('for')!
+    expect(w.get<HTMLInputElement>(`#${lugar}`).element.value).toBe('Salón social')
+    await w.get<HTMLInputElement>(`#${lugar}`).setValue('Salón comunal')
+    await w.get('form').trigger('submit')
+    await vi.waitFor(() => expect(w.emitted('convocada')).toHaveLength(1))
+    const res = w.emitted('convocada')![0]![0] as { reunion: { lugar: string; convocatoria: string } }
+    expect(res.reunion).toMatchObject({ lugar: 'Salón comunal', convocatoria: 'segunda' })
+    expect((await detalleReunion(PH, REGISTRO)).reunion.estado).toBe('cancelada')
+    w.unmount()
+  })
+
+  it('con una fecha que ya pasó muestra el error y no envía', async () => {
+    const w = mount(SegundaConvocatoria, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'presencial', abierto: false }, global: { plugins: [router] } })
+    await w.setProps({ abierto: true })
+    await vi.waitFor(async () => {
+      await flushPromises()
+      expect(w.find('form').exists()).toBe(true)
+    })
+    const fecha = w.get<HTMLInputElement>('input[type="datetime-local"]')
+    await fecha.setValue('2020-01-01T20:00')
+    await w.get('form').trigger('submit')
+    await vi.waitFor(() => expect(w.get('[role="alert"]').text()).toContain('ya pasó'))
+    expect(w.emitted('convocada')).toBeUndefined()
+    w.unmount()
+  })
+})
+
+describe('CorregirRegistro', () => {
+  const REGISTRO = '01930000-0000-7000-8000-000000004003'
+
+  beforeEach(async () => {
+    limpiar(false)
+    prepararConDemo()
+    await useSesion().iniciar('admin', 'x')
+  })
+
+  it('parte de lo escrito por la persona y guarda la corrección', async () => {
+    const fila = (await listarAutorregistros(PH, REGISTRO)).find((f) => !f.documento_coincide)!
+    const w = mount(CorregirRegistro, { props: { entidadId: PH, reunionId: REGISTRO, fila, abierto: false }, global: { plugins: [router] } })
+    await w.setProps({ abierto: true })
+    await flushPromises()
+    const campo = (etiqueta: string) => campoDe(w, etiqueta)
+    expect(campo('Documento').element.value).toBe(fila.documento)
+    await campo('Documento').setValue('80000021')
+    await w.get('form').trigger('submit')
+    await vi.waitFor(() => expect(w.emitted('corregido')).toHaveLength(1))
+    expect((await listarAutorregistros(PH, REGISTRO)).find((f) => f.id === fila.id)).toMatchObject({ documento: '80000021', documento_coincide: true })
+    w.unmount()
+  })
+
+  it('no guarda con el nombre vacío y lo explica', async () => {
+    const fila = (await listarAutorregistros(PH, REGISTRO))[0]!
+    const w = mount(CorregirRegistro, { props: { entidadId: PH, reunionId: REGISTRO, fila, abierto: false }, global: { plugins: [router] } })
+    await w.setProps({ abierto: true })
+    await flushPromises()
+    await campoDe(w, 'Nombre').setValue('')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('Escriba el nombre')
+    expect(w.emitted('corregido')).toBeUndefined()
+    w.unmount()
   })
 })

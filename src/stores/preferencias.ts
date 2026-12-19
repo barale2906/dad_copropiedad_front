@@ -11,6 +11,8 @@ interface Guardadas {
   calidad: NivelCalidad | 'auto'
   /** Equipo de portería: al entrar abre el turno en lugar de la maqueta. */
   turnoAlEntrar: boolean
+  /** Mesa de registro: mostrar la papeleta (QR) del asistente recién registrado. Apagado por omisión. */
+  papeletaEnMesa: boolean
 }
 
 function leer(): Partial<Guardadas> {
@@ -21,21 +23,22 @@ function leer(): Partial<Guardadas> {
   }
 }
 
-/** Preferencias de este navegador (vista de inicio, calidad 3D y si es un equipo de portería). */
+/** Preferencias de este navegador (vista de inicio, calidad 3D, equipo de portería y papeleta en la mesa). */
 export const usePreferencias = defineStore('preferencias', () => {
   const g = leer()
   const vista = ref<VistaInicio>(g.vista ?? 'maqueta')
   const calidad = ref<NivelCalidad | 'auto'>(g.calidad ?? 'auto')
   const turnoAlEntrar = ref(g.turnoAlEntrar === true)
+  const papeletaEnMesa = ref(g.papeletaEnMesa === true)
 
-  watch([vista, calidad, turnoAlEntrar], () => {
+  watch([vista, calidad, turnoAlEntrar, papeletaEnMesa], () => {
     try {
-      const guardadas: Guardadas = { vista: vista.value, calidad: calidad.value, turnoAlEntrar: turnoAlEntrar.value }
+      const guardadas: Guardadas = { vista: vista.value, calidad: calidad.value, turnoAlEntrar: turnoAlEntrar.value, papeletaEnMesa: papeletaEnMesa.value }
       localStorage.setItem(CLAVE, JSON.stringify(guardadas))
     } catch {
       /* sin almacenamiento */
     }
   })
 
-  return { vista, calidad, turnoAlEntrar }
+  return { vista, calidad, turnoAlEntrar, papeletaEnMesa }
 })

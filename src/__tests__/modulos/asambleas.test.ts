@@ -130,24 +130,24 @@ describe('asambleas contra el demo', { timeout: 25_000 }, () => {
     await useEntidad().entrar(PH)
   })
 
-  it('convoca con poca antelación; solo exige orden del día y una fecha que no haya pasado', async () => {
+  it('convoca con poca antelación (una extraordinaria nace sin orden del día); solo exige orden del día y una fecha que no haya pasado', async () => {
     const pronto = new Date(Date.now() + 5 * 86_400_000).toISOString()
-    const r = await a.crearReunion(PH, { titulo: 'Ordinaria 2028', tipo: 'ordinaria', modalidad: 'presencial', fecha_programada: pronto }, 'k1')
+    const r = await a.crearReunion(PH, { titulo: 'Extraordinaria 2028', tipo: 'extraordinaria', modalidad: 'presencial', fecha_programada: pronto }, 'k1')
     await expect(a.convocar(PH, r.id, { whatsapp: true, correo: true })).rejects.toMatchObject({ estado: 422 })
     const p = await a.crearPunto(PH, r.id, 1, 'Quórum', null)
     await expect(a.crearPunto(PH, r.id, 1, 'Repetido', null)).rejects.toMatchObject({ estado: 409 })
     const ayer = new Date(Date.now() - 2 * 86_400_000).toISOString()
-    await a.editarReunion(PH, r.id, { datos: { titulo: 'Ordinaria 2028', tipo: 'ordinaria', modalidad: 'presencial', fecha_programada: ayer } })
+    await a.editarReunion(PH, r.id, { datos: { titulo: 'Extraordinaria 2028', tipo: 'extraordinaria', modalidad: 'presencial', fecha_programada: ayer } })
     await expect(a.convocar(PH, r.id, { whatsapp: true, correo: true })).rejects.toMatchObject({ estado: 422 })
     await expect(a.reenviarConvocatoria(PH, r.id, { whatsapp: true, correo: true })).rejects.toMatchObject({ estado: 409 })
     await expect(a.descargarPlanillaFirmas(PH, r.id)).rejects.toMatchObject({ estado: 409 })
     const lejos = pronto
-    await a.editarReunion(PH, r.id, { datos: { titulo: 'Ordinaria 2028', tipo: 'ordinaria', modalidad: 'presencial', fecha_programada: lejos } })
+    await a.editarReunion(PH, r.id, { datos: { titulo: 'Extraordinaria 2028', tipo: 'extraordinaria', modalidad: 'presencial', fecha_programada: lejos } })
     expect((await a.editarPunto(PH, r.id, { ...p, titulo: 'Verificación del quórum' })).titulo).toBe('Verificación del quórum')
     const c = await a.convocar(PH, r.id, { whatsapp: true, correo: false })
     expect(c.reunion.estado).toBe('convocada')
     expect(c.bienes_padron).toBe(40)
-    await expect(a.editarReunion(PH, r.id, { datos: { titulo: 'X', tipo: 'ordinaria', modalidad: 'virtual', fecha_programada: lejos } })).rejects.toMatchObject({ estado: 409 })
+    await expect(a.editarReunion(PH, r.id, { datos: { titulo: 'X', tipo: 'extraordinaria', modalidad: 'virtual', fecha_programada: lejos } })).rejects.toMatchObject({ estado: 409 })
     await expect(a.crearPunto(PH, r.id, 2, 'Tarde', null)).rejects.toMatchObject({ estado: 409 })
     expect((await a.constancias(PH, r.id)).length).toBeGreaterThan(0)
     expect((await a.reenviarConvocatoria(PH, r.id, { whatsapp: true, correo: false })).envios_whatsapp).toBeGreaterThan(0)
@@ -189,8 +189,14 @@ describe('asambleas contra el demo', { timeout: 25_000 }, () => {
     expect(t.quorum.unidades_presentes).toBe(4)
     await expect(a.transicionReunion(PH, R, 'instalar')).rejects.toMatchObject({ codigo: 'conflicto' })
     await expect(a.transicionReunion(PH, R, 'cancelar')).rejects.toMatchObject({ estado: 422 })
-    const segunda = await a.segundaConvocatoria(PH, R, { whatsapp: true, correo: true })
+    // Primero se propone; recién con la fecha revisada se envía (una fecha pasada se rechaza).
+    const propuesta = await a.proponerSegunda(PH, R)
+    expect(Date.parse(propuesta.fecha_programada)).toBeGreaterThan(Date.now())
+    await expect(a.segundaConvocatoria(PH, R, { whatsapp: true, correo: true }, { ...propuesta, fecha_programada: new Date(Date.now() - 86_400_000).toISOString() })).rejects.toMatchObject({ estado: 422 })
+    const lugar = 'Salón comunal, torre 2'
+    const segunda = await a.segundaConvocatoria(PH, R, { whatsapp: true, correo: true }, { ...propuesta, lugar })
     expect(segunda.reunion.convocatoria).toBe('segunda')
+    expect(segunda.reunion.lugar).toBe(lugar)
     expect((await a.detalleReunion(PH, R)).reunion.estado).toBe('cancelada')
 
     const I = vid(4004)
@@ -204,6 +210,51 @@ describe('asambleas contra el demo', { timeout: 25_000 }, () => {
     await expect(a.estadoPunto(PH, I, vid(4043), 'terminado')).rejects.toMatchObject({ codigo: 'conflicto_estado' })
     expect((await a.transicionReunion(PH, I, 'reanudar')).estado).toBe('instalada')
     expect((await a.transicionReunion(PH, I, 'cerrar')).estado).toBe('cerrada')
+  })
+
+  it('una ordinaria nueva trae el orden del día y las tres preguntas base, y ambos se reordenan', async () => {
+    const fecha = new Date(Date.now() + 30 * 86_400_000).toISOString()
+    const r = await a.crearReunion(PH, { titulo: 'Ordinaria', tipo: 'ordinaria', modalidad: 'presencial', fecha_programada: fecha }, 'k-base')
+    const anio = new Date(fecha).getFullYear()
+    const preguntas = await a.preguntas(PH, r.id)
+    expect(preguntas.map((p) => p.enunciado)).toEqual([
+      '¿Aprueba el orden del día?',
+      `¿Aprueba los estados financieros del período ${anio - 1}?`,
+      `¿Aprueba el presupuesto para el año ${anio}?`,
+    ])
+    const { puntos } = await a.detalleReunion(PH, r.id)
+    expect(puntos.length).toBeGreaterThan(9)
+    expect(preguntas.map((p) => p.punto_id)).toEqual([puntos[3]!.id, puntos[8]!.id, puntos[9]!.id])
+
+    // Mover el último punto al primer lugar.
+    const ids = puntos.map((p) => p.id)
+    const nuevo = [ids.at(-1)!, ...ids.slice(0, -1)]
+    const tras = await a.reordenarPuntos(PH, r.id, nuevo)
+    expect(tras.map((p) => p.id)).toEqual(nuevo)
+    await expect(a.reordenarPuntos(PH, r.id, ids.slice(1))).rejects.toMatchObject({ estado: 422 })
+
+    const invertido = [...preguntas].reverse().map((p) => p.id)
+    expect((await a.reordenarPreguntas(PH, r.id, invertido)).map((p) => p.id)).toEqual(invertido)
+    expect((await a.preguntas(PH, r.id)).map((p) => p.id)).toEqual(invertido)
+  })
+
+  it('los puntos ya tratados conservan su lugar al reordenar durante la reunión', async () => {
+    const I = vid(4004)
+    const [tratado, curso, pendiente] = (await a.detalleReunion(PH, I)).puntos
+    // Solo el tercero está pendiente: no hay con quién cambiarlo y pedir otro conjunto se rechaza.
+    expect((await a.reordenarPuntos(PH, I, [pendiente!.id])).map((p) => p.id)).toEqual([tratado!.id, curso!.id, pendiente!.id])
+    await expect(a.reordenarPuntos(PH, I, [tratado!.id, pendiente!.id])).rejects.toMatchObject({ estado: 422 })
+  })
+
+  it('la mesa corrige un registro adelantado pendiente y el documento se vuelve a comparar', async () => {
+    const R = vid(4003)
+    const [pendiente] = (await a.listarAutorregistros(PH, R)).filter((f) => !f.documento_coincide)
+    await expect(a.corregirAutorregistro(PH, R, pendiente!.id, { nombre: ' ', documento: '1', telefono: null, correo: null })).rejects.toMatchObject({ estado: 422 })
+    await expect(a.corregirAutorregistro(PH, R, pendiente!.id, { nombre: 'Otro', documento: '1', telefono: null, correo: null })).rejects.toMatchObject({ estado: 422 })
+    await a.corregirAutorregistro(PH, R, pendiente!.id, { nombre: 'Persona Corregida', documento: '80000021', telefono: '573009998877', correo: null })
+    const despues = (await a.listarAutorregistros(PH, R)).find((f) => f.id === pendiente!.id)!
+    expect(despues).toMatchObject({ nombre: 'Persona Corregida', documento: '80000021', telefono: '573009998877' })
+    expect(despues.documento_coincide).toBe(true)
   })
 
   it('morosos, anexos, lista, actas y rótulos', async () => {
@@ -328,9 +379,9 @@ describe('rótulos para votar en papel', () => {
   })
 
   it('valida el paquete igual que el backend', () => {
-    const bueno = { prefijo: 'ASM', desde: 1, cantidad: 100, copias: 4, porFila: 4 }
+    const bueno = { desde: 1, cantidad: 100, copias: 4, porFila: 4 }
+    // Los rótulos son solo números: no hay prefijo que exigir.
     expect(problemaRotulos(bueno)).toBeNull()
-    expect(problemaRotulos({ ...bueno, prefijo: ' ' })).toContain('prefijo')
     expect(problemaRotulos({ ...bueno, cantidad: 1001 })).toContain('1 a 1000')
     expect(problemaRotulos({ ...bueno, copias: 0 })).toContain('1 a 20')
     expect(problemaRotulos({ ...bueno, copias: 21 })).toContain('1 a 20')
@@ -341,7 +392,7 @@ describe('rótulos para votar en papel', () => {
   })
 
   it('el backend de demostración rechaza ejemplares fuera de rango y acepta cuántos por línea', async () => {
-    const base = { prefijo: 'ASM', desde: 1, cantidad: 10, copias: 3, porFila: 3 }
+    const base = { desde: 1, cantidad: 10, copias: 3, porFila: 3 }
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }))
     await expect(a.imprimirRotulos(PH, base)).resolves.toMatchObject({ nombre: 'rotulos.pdf' })
     await expect(a.imprimirRotulos(PH, { ...base, copias: 0 })).rejects.toMatchObject({ estado: 422 })

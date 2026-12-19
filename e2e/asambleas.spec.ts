@@ -28,13 +28,14 @@ test.describe('asambleas', () => {
     await page.getByRole('button', { name: 'Crear y seguir' }).click()
 
     await expect(page.getByRole('heading', { name: 'Preparar: Ordinaria de prueba' })).toBeVisible()
-    await page.getByLabel('Punto nuevo').fill('Verificación del quórum')
+    // Una ordinaria nace con el orden del día habitual; se le agrega un punto y se sube con el botón (la alternativa de arrastrar).
+    const orden = page.getByRole('list', { name: 'Orden del día' })
+    await expect(orden).toContainText('Lectura y aprobación del orden del día')
+    await page.getByLabel('Punto nuevo').fill('Punto adicional')
     await page.getByRole('button', { name: 'Agregar punto' }).click()
-    await expect(page.getByRole('list', { name: 'Orden del día' })).toContainText('Verificación del quórum')
-    await page.getByLabel('Punto nuevo').fill('Aprobación del presupuesto')
-    await page.getByRole('button', { name: 'Agregar punto' }).click()
-    await page.getByRole('button', { name: 'Subir «Aprobación del presupuesto»' }).click()
-    await expect(page.getByRole('list', { name: 'Orden del día' }).getByRole('listitem').first()).toContainText('Aprobación del presupuesto')
+    await expect(orden.getByRole('listitem').last()).toContainText('Punto adicional')
+    await page.getByRole('button', { name: 'Subir «Punto adicional»' }).click()
+    await expect(orden.getByRole('listitem').last()).toContainText('Proposiciones y varios')
 
     await page.getByRole('navigation', { name: 'Pasos para convocar' }).getByRole('button', { name: /Convocatoria/ }).click()
     await page.getByRole('button', { name: 'Ver vista previa' }).click()
@@ -44,16 +45,70 @@ test.describe('asambleas', () => {
     await expect(page.getByRole('list', { name: 'Constancias de envío' })).toBeVisible()
   })
 
+  test('la papeleta se adapta al ancho: a la derecha en pantalla grande, debajo en la pequeña y sin desbordar', async ({ page }, info) => {
+    const angosto = info.project.name === 'movil'
+    await page.setViewportSize(angosto ? { width: 360, height: 800 } : { width: 1440, height: 900 })
+    await abrir(page, `registro/${vid(4003)}`)
+    await page.getByLabel('Mostrar la papeleta (QR) del asistente al registrarlo').check()
+    await page.getByLabel('Buscar en el padrón').fill('T1-401')
+    await page.getByRole('list', { name: 'Coincidencias en el padrón' }).getByRole('button', { name: /Registrar a Titular T1-401/ }).click()
+    const papeleta = page.getByRole('region', { name: 'Papeleta de Titular T1-401' })
+    await expect(papeleta).toBeVisible()
+    const ancho = page.viewportSize()!.width
+    const campo = (await page.getByLabel('Buscar en el padrón').boundingBox())!
+    const panel = (await papeleta.boundingBox())!
+    const qr = (await papeleta.getByRole('img').first().boundingBox())!
+    const compartir = (await papeleta.getByRole('button', { name: /Descargar imagen/ }).boundingBox())!
+    // Nada se sale de la pantalla: ni el panel, ni el QR, ni sus botones.
+    for (const caja of [panel, qr, compartir]) {
+      expect(caja.x).toBeGreaterThanOrEqual(0)
+      expect(caja.x + caja.width).toBeLessThanOrEqual(ancho + 1)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+    if (angosto) expect(panel.y).toBeGreaterThan(campo.y)
+    else expect(panel.x).toBeGreaterThan(campo.x + campo.width - 1)
+  })
+
+  test('la mesa se maneja con el teclado: del campo a los resultados, entre inmuebles y de vuelta', async ({ page }) => {
+    await abrir(page, `registro/${vid(4003)}`)
+    const campo = page.getByLabel('Buscar en el padrón')
+    await campo.fill('T1-40')
+    const coincidencias = page.getByRole('list', { name: 'Coincidencias en el padrón' })
+    await expect(coincidencias.getByRole('listitem').nth(1)).toBeVisible()
+    await campo.press('ArrowDown')
+    const primero = coincidencias.getByRole('listitem').nth(0).getByRole('button').first()
+    await expect(primero).toBeFocused()
+    // El foco se ve: anillo interior en el botón (el contorno exterior lo recorta el clip-path) y fila resaltada.
+    await expect(primero).toHaveCSS('box-shadow', /inset/)
+    await expect(coincidencias.getByRole('listitem').nth(0)).toHaveCSS('border-left-width', '4px')
+    await page.keyboard.press('ArrowDown')
+    await expect(coincidencias.getByRole('listitem').nth(1).getByRole('button').first()).toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowUp')
+    await expect(campo).toBeFocused()
+    await campo.press('Enter')
+    await page.keyboard.press('ArrowRight')
+    await expect(coincidencias.getByRole('listitem').nth(0).getByRole('button').nth(1)).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(campo).toBeFocused()
+    // Registrar sin tocar el ratón: Intro sobre el primer resultado y el cursor regresa al campo.
+    await campo.fill('T1-401')
+    await campo.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('status').filter({ hasText: 'Titular T1-401 registrado' })).toBeVisible()
+    await expect(campo).toBeFocused()
+  })
+
   test('la mesa registra en un toque y exige el soporte de los poderes', async ({ page }) => {
     await abrir(page, `registro/${vid(4003)}`)
     await page.getByLabel('Buscar en el padrón').fill('T1-401')
     const coincidencias = page.getByRole('list', { name: 'Coincidencias en el padrón' })
     await coincidencias.getByRole('button', { name: /Registrar a Titular T1-401/ }).click()
     await expect(page.getByRole('status').filter({ hasText: 'Titular T1-401 registrado con 1 bien(es)' })).toBeVisible()
-    const papeleta = page.getByRole('dialog', { name: 'Papeleta de Titular T1-401' })
-    await expect(papeleta).toContainText('una sola vez')
-    await expect(papeleta.getByRole('link', { name: 'Enviar por WhatsApp' })).toHaveAttribute('href', /papeleta%2F/)
-    await papeleta.getByRole('button', { name: 'Listo' }).click()
+    // La papeleta es opcional (apagada por omisión): no estorba el registro y el cursor vuelve al campo de búsqueda.
+    await expect(page.getByRole('region', { name: /Papeleta de/ })).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByLabel('Buscar en el padrón')).toBeFocused()
     await expect(page.getByRole('list', { name: 'Asistentes' })).toContainText('Titular T1-401')
     await expect(page.getByRole('list', { name: 'Asistentes' })).toContainText('2,500000 %')
 
@@ -63,7 +118,7 @@ test.describe('asambleas', () => {
     await poder.getByLabel('Nombre del apoderado').fill('Ana Apoderada')
     await poder.getByLabel('Documento del apoderado').fill('1010')
     await poder.getByRole('button', { name: 'Registrar apoderado' }).click()
-    await expect(poder.getByRole('alert')).toContainText('exige el soporte escrito')
+    await expect(poder.getByRole('alert')).toContainText('exige el soporte del poder')
     await poder.getByRole('button', { name: 'Cancelar' }).click()
 
     const asistentes = page.getByRole('list', { name: 'Asistentes' })
@@ -79,7 +134,13 @@ test.describe('asambleas', () => {
     await expect(page.getByRole('meter', { name: 'Quórum por coeficiente' })).toBeVisible()
     await expect(page.getByText('Falta quórum (más del 50 %)')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Instalar la asamblea' })).toBeDisabled()
-    await expect(page.getByRole('button', { name: 'Convocar la segunda reunión' })).toBeVisible()
+    // La segunda convocatoria se revisa (fecha, hora y lugar propuestos) y se envía con un solo clic.
+    await page.getByRole('button', { name: 'Convocar la segunda reunión' }).click()
+    const segunda = page.getByRole('dialog', { name: 'Convocar la segunda reunión' })
+    await expect(segunda.getByLabel('Lugar')).toHaveValue('Salón social')
+    await segunda.getByLabel('Lugar').fill('Salón comunal')
+    await segunda.getByRole('button', { name: 'Convocar y enviar' }).click()
+    await expect(page.getByRole('heading', { name: /segunda convocatoria/ })).toBeVisible()
 
     await page.goto(`/e/${PH}/asambleas/en-vivo/${vid(4004)}`)
     await expect(page.getByText('Hay quórum', { exact: true })).toBeVisible()
@@ -179,7 +240,7 @@ test.describe('asambleas', () => {
     await expect(gestion.getByRole('link', { name: 'Mesa de registro' })).toHaveCount(0)
     await gestion.getByRole('link', { name: 'Convocatoria y reenvío' }).click()
     await expect(page.getByRole('list', { name: 'Constancias de envío' })).toContainText('Leído')
-    await page.getByRole('button', { name: 'Reenviar', exact: true }).click()
+    await page.getByRole('button', { name: 'Reenviar la convocatoria' }).click()
     await expect(page.getByRole('status').filter({ hasText: 'Reenviada:' })).toBeVisible()
 
     await page.getByRole('navigation', { name: 'Ruta' }).getByRole('link', { name: 'Asambleas' }).click()

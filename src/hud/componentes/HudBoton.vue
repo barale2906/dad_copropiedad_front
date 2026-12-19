@@ -77,6 +77,23 @@ withDefaults(
   transform: translateY(1px);
 }
 
+/*
+ * Foco de teclado. Las esquinas cortadas (`clip-path`) recortan cualquier contorno exterior, así que el
+ * anillo va por dentro: borde claro y banda oscura, visibles sobre el botón cian y sobre el fondo oscuro.
+ */
+.hud-boton:focus-visible:not(:disabled) {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 2px var(--texto),
+    inset 0 0 0 5px var(--fondo);
+}
+
+.secundario:focus-visible:not(:disabled),
+.fantasma:focus-visible:not(:disabled) {
+  background: rgb(56 232 255 / 30%);
+  color: var(--texto);
+}
+
 .hud-boton:disabled {
   cursor: not-allowed;
   opacity: 0.55;

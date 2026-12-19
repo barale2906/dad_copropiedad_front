@@ -2,14 +2,16 @@
 /**
  * Conducir la asamblea: tablero en vivo por WebSocket (quórum, punto en curso y preguntas
  * abiertas con su escrutinio; el backend dice si hay quórum), abrir el registro, instalar,
- * suspender, reanudar y cerrar; segunda convocatoria si no hubo quórum (art. 41); foto del
- * quórum para el acta, avance del orden del día y las votaciones.
+ * suspender, reanudar y cerrar; segunda convocatoria si no hubo quórum (art. 41), que se revisa y
+ * se envía en un diálogo; foto del quórum para el acta, avance del orden del día (que también se
+ * puede reordenar arrastrando los puntos pendientes) y las votaciones.
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { mensajeDeError } from '@/api/errores'
-import type { AccionReunion, DetalleReunion, EstadoPunto, Pregunta, PuntoOrdenDia } from '@/api/tipos'
+import type { AccionReunion, DetalleReunion, EstadoPunto, Pregunta, PuntoOrdenDia, ResultadoConvocatoria } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
+import { useReordenar } from '@/composables/useReordenar'
 import { fechaHora } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
@@ -19,9 +21,13 @@ import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudPanel from '@/hud/componentes/HudPanel.vue'
 import MedidorQuorum from '@/hud/componentes/MedidorQuorum.vue'
 import { useEntidad } from '@/stores/entidad'
-import { detalleReunion, estadoPunto, fotoQuorum, segundaConvocatoria, transicionReunion } from '../api'
+import IAbajo from '~icons/tabler/arrow-down'
+import IArriba from '~icons/tabler/arrow-up'
+import IAsa from '~icons/tabler/grip-vertical'
+import { detalleReunion, estadoPunto, fotoQuorum, reordenarPuntos, transicionReunion } from '../api'
 import ElegirReunion from '../componentes/ElegirReunion.vue'
 import PreguntasReunion from '../componentes/PreguntasReunion.vue'
+import SegundaConvocatoria from '../componentes/SegundaConvocatoria.vue'
 import { ACCION_REUNION, accionesReunion, CONVOCATORIA, ESTADO_PUNTO, ESTADO_REUNION, umbralQuorum } from '../reglas'
 import { TEXTO_CONEXION, useTableroEnVivo } from '../useTableroEnVivo'
 
@@ -54,9 +60,20 @@ const cancelando = ref(false)
 const transicion = useAccion((_c, accion: AccionReunion, motivo?: string) => transicionReunion(id.value, reunionId.value, accion, motivo), {
   alConflicto: () => cargar(),
 })
-const segunda = useAccion(() => segundaConvocatoria(id.value, reunionId.value, { whatsapp: true, correo: true }))
+const eligiendoSegunda = ref(false)
 const foto = useAccion(() => fotoQuorum(id.value, reunionId.value))
 const punto = useAccion((_c, p: PuntoOrdenDia, e: EstadoPunto) => estadoPunto(id.value, reunionId.value, p.id, e))
+const reordenar = useAccion((_c, ids: string[]) => reordenarPuntos(id.value, reunionId.value, ids), { alConflicto: () => cargar() })
+/** Los puntos pendientes se reordenan arrastrándolos mientras la reunión no ha terminado; los ya tratados no se mueven. */
+const puedeReordenar = computed(() => (entidad.tienePermiso('asambleas.conducir') || entidad.tienePermiso('asambleas.convocar')) && !!r.value && !['cerrada', 'cancelada'].includes(r.value.estado))
+const orden = useReordenar(() => detalle.value?.puntos ?? [], {
+  puedeMover: (p) => puedeReordenar.value && p.estado === 'pendiente',
+  guardar: async (ids) => {
+    const res = await reordenar.ejecutar(ids)
+    await cargar()
+    return res.ok
+  },
+})
 const HECHO: Record<AccionReunion, string> = {
   abrir_registro: 'Registro abierto: la mesa ya puede inscribir asistentes.',
   cerrar_registro: 'Registro cerrado: solo entra quien se autorice como tardío.',
@@ -84,11 +101,9 @@ async function hacer(accion: AccionReunion, motivo?: string) {
   await cargar()
 }
 
-async function convocarSegunda() {
-  const res = await segunda.ejecutar()
-  if (!res.ok) return
-  resultado.value = `Segunda convocatoria enviada para ${fechaHora(res.valor.reunion.fecha_programada, zona.value)} (decide cualquier número de asistentes).`
-  await router.push(ruta('reuniones', res.valor.reunion.id))
+async function alConvocarSegunda(res: ResultadoConvocatoria) {
+  resultado.value = `Segunda convocatoria enviada para ${fechaHora(res.reunion.fecha_programada, zona.value)} (decide cualquier número de asistentes).`
+  await router.push(ruta('reuniones', res.reunion.id))
 }
 
 async function tomarFoto() {
@@ -191,7 +206,7 @@ watch(reunionId, () => {
           {{ resultado }}
         </p>
         <p
-          v-for="e in [transicion.error.value, segunda.error.value, foto.error.value, punto.error.value].filter(Boolean)"
+          v-for="e in [transicion.error.value, foto.error.value, punto.error.value, reordenar.error.value].filter(Boolean)"
           :key="e ?? ''"
           class="error"
           role="alert"
@@ -243,8 +258,7 @@ watch(reunionId, () => {
           <HudBoton
             v-if="sinQuorumEnRegistro && entidad.tienePermiso('asambleas.convocar')"
             variante="secundario"
-            :cargando="segunda.cargando.value"
-            @click="convocarSegunda"
+            @click="eligiendoSegunda = true"
           >
             Convocar la segunda reunión
           </HudBoton>
@@ -265,13 +279,43 @@ watch(reunionId, () => {
             aria-label="Orden del día"
           >
             <li
-              v-for="(p, i) in detalle.puntos"
+              v-for="(p, i) in orden.visibles.value"
               :key="p.id"
+              :draggable="orden.puedeArrastrar(p)"
+              :class="{ arrastrando: orden.arrastrando.value === p.id, sobre: orden.sobre.value === p.id && orden.arrastrando.value !== p.id }"
+              @dragstart="orden.alArrastrar($event, p)"
+              @dragover="orden.alPasar($event, p)"
+              @drop="orden.alSoltar($event, p)"
+              @dragend="orden.alTerminar"
             >
+              <IAsa
+                v-if="orden.puedeArrastrar(p)"
+                class="asa"
+                aria-hidden="true"
+              />
               <span class="crece"><strong>{{ i + 1 }}. {{ p.titulo }}</strong></span>
               <HudInsignia :tono="ESTADO_PUNTO[p.estado].tono">
                 {{ ESTADO_PUNTO[p.estado].texto }}
               </HudInsignia>
+              <div
+                v-if="puedeReordenar && p.estado === 'pendiente'"
+                class="botones"
+              >
+                <HudBoton
+                  variante="fantasma"
+                  :deshabilitado="!orden.puedeSubir(p)"
+                  @click="orden.subir(p)"
+                >
+                  <IArriba aria-hidden="true" /><span class="solo-lector">Subir «{{ p.titulo }}»</span>
+                </HudBoton>
+                <HudBoton
+                  variante="fantasma"
+                  :deshabilitado="!orden.puedeBajar(p)"
+                  @click="orden.bajar(p)"
+                >
+                  <IAbajo aria-hidden="true" /><span class="solo-lector">Bajar «{{ p.titulo }}»</span>
+                </HudBoton>
+              </div>
               <div
                 v-if="conduce && r.estado === 'instalada'"
                 class="botones"
@@ -319,6 +363,13 @@ watch(reunionId, () => {
           />
         </HudPanel>
 
+        <SegundaConvocatoria
+          v-model:abierto="eligiendoSegunda"
+          :entidad-id="id"
+          :reunion-id="r.id"
+          :modalidad="r.modalidad"
+          @convocada="alConvocarSegunda"
+        />
         <HudDialogo
           v-model:abierto="cerrando"
           titulo="Cerrar la asamblea"

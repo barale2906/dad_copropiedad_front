@@ -5,7 +5,7 @@
  * Code 128 y poderes por revisar. Sin `:id` lista las
  * reuniones con el registro abierto.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { enlacePublico } from '@/api/enlaces'
 import { mensajeDeError } from '@/api/errores'
@@ -15,13 +15,13 @@ import { useListado } from '@/composables/useListado'
 import { useRefresco } from '@/composables/useRefresco'
 import { fechaHora } from '@/formato/fechas'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
-import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudPanel from '@/hud/componentes/HudPanel.vue'
 import MedidorQuorum from '@/hud/componentes/MedidorQuorum.vue'
 import QrCompartir from '@/hud/componentes/QrCompartir.vue'
 import { useEntidad } from '@/stores/entidad'
+import { usePreferencias } from '@/stores/preferencias'
 import IImprimir from '~icons/tabler/printer'
 import { asistentes, detalleReunion, fotoQuorum, listarReuniones, tablero, transicionReunion } from '../api'
 import BuscadorMesa from '../componentes/BuscadorMesa.vue'
@@ -33,6 +33,7 @@ import { ESTADO_REUNION, mesaAbierta, umbralQuorum } from '../reglas'
 
 const route = useRoute()
 const entidad = useEntidad()
+const prefs = usePreferencias()
 const id = computed(() => entidad.activa?.entidad_id ?? '')
 const zona = computed(() => entidad.zonaHoraria)
 const reunionId = computed(() => (typeof route.params.id === 'string' ? route.params.id : ''))
@@ -50,9 +51,15 @@ const detalle = ref<DetalleReunion | null>(null)
 const lista = ref<Asistente[]>([])
 const resultado = ref<string | null>(null)
 const avisos = ref<string[]>([])
-/** Enlace personal de la papeleta del último registrado: el backend lo entrega una sola vez. */
+/**
+ * Enlace personal de la papeleta del último registrado: el backend lo entrega una sola vez. Es opcional
+ * (interruptor «Mostrar la papeleta», apagado por omisión: en el registro, el momento más crítico, es
+ * ruido si no se usa). Encendido, se muestra en un panel junto al registro (a la derecha en pantalla
+ * grande, debajo en la pequeña), sin modal; se reemplaza con el siguiente registro o se oculta con «Listo».
+ */
 const papeleta = ref<{ nombre: string; enlace: string } | null>(null)
-const verPapeleta = ref(false)
+// Apagar el interruptor oculta la papeleta que estuviera a la vista.
+watch(() => prefs.papeletaEnMesa, (v) => { if (!v) papeleta.value = null })
 const poderesRef = ref<InstanceType<typeof PoderesPendientes> | null>(null)
 const listaRef = ref<InstanceType<typeof ListaAsistentes> | null>(null)
 const buscadorRef = ref<InstanceType<typeof BuscadorMesa> | null>(null)
@@ -97,11 +104,18 @@ async function cambiarRegistro(cerrar: boolean) {
 async function registrado(r: RegistroAsistente) {
   resultado.value = `${r.asistente.nombre} registrado con ${r.asistente.bienes.length} bien(es).`
   avisos.value = r.avisos
-  if (r.token_papeleta) {
+  papeleta.value = null
+  if (r.token_papeleta && prefs.papeletaEnMesa) {
     papeleta.value = { nombre: r.asistente.nombre, enlace: enlacePublico('papeleta', id.value, r.token_papeleta) }
-    verPapeleta.value = true
   }
   await Promise.all([recargarAsistentes(), poderesRef.value?.cargar()])
+  await volverAlCampo()
+}
+
+/** Tras cada registro el cursor vuelve al campo de búsqueda: la mesa sigue con la siguiente persona. */
+async function volverAlCampo() {
+  await nextTick()
+  buscadorRef.value?.enfocar()
 }
 
 async function cambio(texto: string) {
@@ -110,6 +124,7 @@ async function cambio(texto: string) {
   errorAprobar.value = null
   await Promise.all([recargarAsistentes(), poderesRef.value?.cargar()])
   buscadorRef.value?.repetir()
+  await volverAlCampo()
 }
 
 async function recargarAsistentes() {
@@ -290,30 +305,65 @@ watch(reunionId, () => {
           </div>
         </HudPanel>
 
-        <HudPanel
+        <div
           v-if="mesaAbierta(reunion.estado)"
-          etiqueta="Registrar"
-          resaltado
+          class="registro-fila"
+          :class="{ conPapeleta: !!papeleta && prefs.papeletaEnMesa }"
         >
-          <BuscadorMesa
-            ref="buscadorRef"
-            :entidad-id="id"
-            :reunion-id="reunion.id"
-            :modalidad="reunion.modalidad"
-            :exige-soporte="reunion.configuracion.exigir_soporte_poder ?? false"
-            :autorizar-tardio="cerrado && tardio"
-            @registrado="registrado"
-            @agregar-inmueble="(a) => listaRef?.abrirAgregar(a)"
-            @aprobar-pendiente="(a, enSala) => registrosRef?.aprobarPorId(a, enSala)"
-          />
-          <p
-            v-if="errorAprobar"
-            class="error"
-            role="alert"
+          <HudPanel
+            etiqueta="Registrar"
+            resaltado
           >
-            {{ errorAprobar }}
-          </p>
-        </HudPanel>
+            <BuscadorMesa
+              ref="buscadorRef"
+              :entidad-id="id"
+              :reunion-id="reunion.id"
+              :modalidad="reunion.modalidad"
+              :exige-soporte="reunion.configuracion.exigir_soporte_poder ?? false"
+              :autorizar-tardio="cerrado && tardio"
+              @registrado="registrado"
+              @agregar-inmueble="(a) => listaRef?.abrirAgregar(a)"
+              @aprobar-pendiente="(a, enSala) => registrosRef?.aprobarPorId(a, enSala)"
+              @corregir-pendiente="(a) => registrosRef?.corregirPorId(a)"
+            />
+            <p
+              v-if="errorAprobar"
+              class="error"
+              role="alert"
+            >
+              {{ errorAprobar }}
+            </p>
+            <label class="casilla">
+              <input
+                v-model="prefs.papeletaEnMesa"
+                type="checkbox"
+              >
+              Mostrar la papeleta (QR) del asistente al registrarlo
+            </label>
+          </HudPanel>
+          <section
+            v-if="papeleta && prefs.papeletaEnMesa"
+            class="papeleta-lateral"
+            :aria-label="`Papeleta de ${papeleta.nombre}`"
+          >
+            <h2>Papeleta de {{ papeleta.nombre }}</h2>
+            <p class="aviso">
+              Este enlace se entrega <strong>una sola vez</strong>: compártalo ahora con el asistente para que vote desde su celular.
+            </p>
+            <QrCompartir
+              :texto="papeleta.enlace"
+              :mensaje="`Su papeleta para votar en la asamblea, ${papeleta.nombre}:`"
+              nombre-archivo="papeleta.png"
+              :descripcion="`Código QR de la papeleta de ${papeleta.nombre}`"
+            />
+            <HudBoton
+              variante="fantasma"
+              @click="papeleta = null; volverAlCampo()"
+            >
+              Listo
+            </HudBoton>
+          </section>
+        </div>
         <HudPanel etiqueta="Asistentes">
           <ListaAsistentes
             ref="listaRef"
@@ -401,27 +451,6 @@ watch(reunionId, () => {
         </li>
       </ul>
     </template>
-    <HudDialogo
-      v-model:abierto="verPapeleta"
-      :titulo="papeleta ? `Papeleta de ${papeleta.nombre}` : 'Papeleta'"
-    >
-      <template v-if="papeleta">
-        <p class="aviso">
-          Este enlace se entrega <strong>una sola vez</strong>: compártalo ahora con el asistente para que vote desde su celular.
-        </p>
-        <QrCompartir
-          :texto="papeleta.enlace"
-          :mensaje="`Su papeleta para votar en la asamblea, ${papeleta.nombre}:`"
-          nombre-archivo="papeleta.png"
-          :descripcion="`Código QR de la papeleta de ${papeleta.nombre}`"
-        />
-      </template>
-      <template #acciones>
-        <HudBoton @click="verPapeleta = false">
-          Listo
-        </HudBoton>
-      </template>
-    </HudDialogo>
   </section>
 </template>
 
@@ -429,5 +458,28 @@ watch(reunionId, () => {
 <style scoped>
 .lista :deep(.hud-boton) {
   min-height: 48px;
+}
+
+/* El registro y, cuando hay, la papeleta recién entregada: lado a lado en pantalla grande, apilados en la pequeña. */
+.registro-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.registro-fila > * {
+  min-width: 0;
+}
+
+.papeleta-lateral h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+@media (min-width: 1100px) {
+  .registro-fila.conPapeleta {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  }
 }
 </style>

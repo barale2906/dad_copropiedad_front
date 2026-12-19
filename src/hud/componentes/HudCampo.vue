@@ -92,7 +92,11 @@ const id = useId()
 
 .marco:focus-within {
   border-color: var(--cian);
-  box-shadow: 0 0 0 3px rgb(56 232 255 / 12%);
+  border-left-color: var(--cian);
+  background: rgb(56 232 255 / 8%);
+  box-shadow:
+    0 0 0 3px rgb(56 232 255 / 35%),
+    0 0 16px rgb(56 232 255 / 25%);
 }
 
 input {

@@ -129,6 +129,8 @@ watch(reunionId, () => {
             :reunion-id="reunion.id"
             :puntos="detalle.puntos"
             :editable="false"
+            :reordenable="puede('asambleas.convocar') && ['convocada', 'en_registro'].includes(reunion.estado)"
+            @cambio="cargar"
           />
         </HudPanel>
         <HudPanel etiqueta="Anexos">

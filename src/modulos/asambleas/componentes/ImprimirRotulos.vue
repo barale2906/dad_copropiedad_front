@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * Rótulos Code 128 para quienes votan en papel. Cada número se imprime tantas veces como
+ * Rótulos Code 128 para quienes votan en papel, solo con números (se leen con pistola o se digitan en
+ * la mesa; sin prefijo es más rápido). Cada número se imprime tantas veces como
  * preguntas se voten (un ejemplar por pregunta; se sugiere según las preguntas de la reunión),
  * todos en una misma línea si caben: se pregunta cuántos por línea y el ancho de las barras se
  * ajusta solo. Se puede imprimir desde que se prepara la asamblea: no exige que el registro esté
@@ -17,7 +18,6 @@ import { copiasSugeridas, MAX_ROTULOS_POR_FILA, problemaRotulos } from '../regla
 const props = defineProps<{ entidadId: string; reunionId: string }>()
 const abierto = defineModel<boolean>('abierto', { required: true })
 
-const prefijo = ref('ASM')
 const desde = ref('1')
 const cantidad = ref('50')
 const copias = ref('1')
@@ -28,12 +28,13 @@ const preguntasTotal = ref<number | null>(null)
 const aviso = ref<string | null>(null)
 
 const paquete = computed(() => ({
-  prefijo: prefijo.value.trim().toUpperCase(),
   desde: Number(desde.value),
   cantidad: Number(cantidad.value),
   copias: Number(copias.value),
   porFila: Number(porFila.value),
 }))
+/** Cómo se ve el primer rótulo: el backend rellena con ceros hasta 4 dígitos como mínimo. */
+const ejemplo = computed(() => String(Number.isInteger(paquete.value.desde) && paquete.value.desde >= 0 ? paquete.value.desde : 1).padStart(4, '0'))
 const total = computed(() => (Number.isFinite(paquete.value.cantidad * paquete.value.copias) ? paquete.value.cantidad * paquete.value.copias : 0))
 const descarga = useAccion(() => imprimirRotulos(props.entidadId, paquete.value))
 
@@ -75,13 +76,9 @@ async function imprimir() {
     >
       <p class="texto-2">
         PDF con rótulos Code 128 para recortar y entregar a quienes votan en papel. Cada persona recibe la tira con todos los
-        ejemplares de su número: uno para entregar en cada pregunta.
+        ejemplares de su número: uno para entregar en cada pregunta. Llevan solo números (por ejemplo {{ ejemplo }}) para leerlos con
+        la pistola o digitarlos más rápido.
       </p>
-      <HudCampo
-        v-model="prefijo"
-        etiqueta="Prefijo"
-        autocompletar="off"
-      />
       <div class="filtros">
         <HudCampo
           v-model="desde"

@@ -486,6 +486,51 @@ function alFrente(lista: Asistente[], a: Asistente) {
   if (i > 0) lista.unshift(...lista.splice(i, 1))
 }
 
+/** Orden del día habitual de una ordinaria y las preguntas base ligadas a sus puntos (como `domain::reunion`). */
+function precargarOrdinaria(r: ReunionDemo) {
+  const anio = new Date(r.reunion.fecha_programada).getFullYear()
+  const titulos = [
+    'Instalación de Asamblea y Registro de Propietarios',
+    'Verificación del quórum',
+    'Postulación y designación del presidente y secretario de la Asamblea',
+    'Lectura y aprobación del orden del día',
+    'Lectura y aprobación del reglamento de la asamblea',
+    'Dictamen del Revisor Fiscal',
+    'Nombramiento de la comisión verificadora del acta de la presente Asamblea',
+    'Informe de la Administración y del Consejo de Administración',
+    `Presentación y aprobación de los estados financieros del período ${anio - 1}`,
+    `Presentación y aprobación del presupuesto para el año ${anio}`,
+    'Proposiciones y varios',
+  ]
+  r.puntos = titulos.map((t, i) => punto(++consecutivo, i + 1, t))
+  const base3 = [
+    { enunciado: '¿Aprueba el orden del día?', punto: 3 },
+    { enunciado: `¿Aprueba los estados financieros del período ${anio - 1}?`, punto: 8 },
+    { enunciado: `¿Aprueba el presupuesto para el año ${anio}?`, punto: 9 },
+  ]
+  r.preguntas = base3.map((x, i) => ({
+    p: pregunta(++consecutivo, i + 1, { enunciado: x.enunciado, tipo: 'si_no', tipo_voto: 'nominal', punto_id: r.puntos[x.punto]?.id ?? null }),
+    votos: [],
+    resultado: null,
+  }))
+}
+
+/**
+ * Reordena en el mock lo que se puede mover: los movibles toman, en el orden pedido, las posiciones que
+ * ya ocupan entre sí; el resto conserva la suya. `null` si el pedido no es exactamente el de los movibles.
+ */
+function reordenarMovibles<T extends { id: string; orden: number }>(lista: T[], movible: (x: T) => boolean, pedido: string[]): T[] | null {
+  const mov = lista.filter(movible).sort((a, c) => a.orden - c.orden)
+  const ids = new Set(pedido)
+  if (ids.size !== pedido.length || pedido.length !== mov.length || mov.some((x) => !ids.has(x.id))) return null
+  const lugares = mov.map((x) => x.orden)
+  pedido.forEach((id, i) => {
+    const x = mov.find((y) => y.id === id)
+    if (x) x.orden = lugares[i] ?? x.orden
+  })
+  return lista
+}
+
 /** Las reuniones de la demo, para el seguimiento desde el centro de operación. */
 export const reunionesDemo = () => reuniones.map((r) => r.reunion)
 
@@ -502,13 +547,15 @@ export const asambleas: Manejador = async (req, ruta) => {
       const d = await cuerpo<NuevaReunion>(req)
       if (!d.titulo?.trim()) return error(422, 'validacion', 'Escriba el título.')
       const r = base(reunion(++consecutivo, d.titulo, 'borrador', { ...d, convocatoria: d.convocatoria ?? 'primera', configuracion: d.configuracion ?? {} }))
+      // Como el backend: una ordinaria que se reúne nace con el orden del día habitual y sus tres preguntas base.
+      if (r.reunion.tipo === 'ordinaria' && r.reunion.modalidad !== 'escrita') precargarOrdinaria(r)
       reuniones = [r, ...reuniones]
       return json(r.reunion, 201)
     }
   }
   if (m === 'POST' && resto === '/rotulos') {
-    const d = await cuerpo<{ prefijo: string; cantidad: number; copias?: number }>(req)
-    if (!d.prefijo?.trim() || d.cantidad < 1 || d.cantidad > 1000) return error(422, 'validacion', 'La cantidad va de 1 a 1000.')
+    const d = await cuerpo<{ prefijo?: string; cantidad: number; copias?: number }>(req)
+    if (d.cantidad < 1 || d.cantidad > 1000) return error(422, 'validacion', 'La cantidad va de 1 a 1000.')
     if ((d.copias ?? 1) < 1 || (d.copias ?? 1) > 20) return error(422, 'validacion', 'Los ejemplares de cada rótulo van de 1 a 20.')
     return new Response('%PDF-1.4 rotulos demo', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="rotulos.pdf"' } })
   }
@@ -565,6 +612,12 @@ export const asambleas: Manejador = async (req, ruta) => {
     r.puntos.push(nuevo)
     return json(nuevo, 201)
   }
+  if (sub === '/puntos/orden' && m === 'PUT') {
+    if (['cerrada', 'cancelada'].includes(reu.estado)) return error(409, 'conflicto_estado', 'La reunión ya terminó.')
+    const { ids } = await cuerpo<{ ids: string[] }>(req)
+    if (!reordenarMovibles(r.puntos, (x) => x.estado === 'pendiente', ids)) return error(422, 'validacion', 'El orden pedido no coincide con los puntos pendientes.')
+    return json([...r.puntos].sort((a, c) => a.orden - c.orden))
+  }
   const pun = sub.match(/^\/puntos\/([^/]+)(\/estado)?$/)
   if (pun) {
     const x = r.puntos.find((y) => y.id === pun[1])
@@ -599,13 +652,22 @@ export const asambleas: Manejador = async (req, ruta) => {
   }
 
   // Convocatoria y morosos
+  if (m === 'GET' && sub === '/segunda-convocatoria') {
+    if (reu.estado !== 'en_registro' || hayQuorum(r)) return error(409, 'conflicto', 'Hay quórum o la reunión no está en registro.')
+    return json({ propuesta: { fecha_programada: enDias(3, 1), lugar: reu.lugar ?? null, enlace_video: reu.enlace_video ?? null } })
+  }
   if (m === 'POST' && (sub === '/convocatoria' || sub === '/segunda-convocatoria')) {
     if (sub === '/segunda-convocatoria') {
       if (reu.estado !== 'en_registro' || hayQuorum(r)) return error(409, 'conflicto', 'Hay quórum o la reunión no está en registro.')
+      const { datos } = await cuerpo<{ datos?: { fecha_programada: string; lugar?: string | null; enlace_video?: string | null } | null }>(req)
+      const fecha = datos?.fecha_programada ?? enDias(3, 1)
+      if (Date.parse(fecha) <= Date.now()) return error(422, 'validacion', 'La fecha de la segunda reunión ya pasó.')
+      if (Date.parse(fecha) <= Date.parse(reu.fecha_programada)) return error(422, 'validacion', 'La segunda reunión debe ser después de la primera.')
       reu.estado = 'cancelada'
       reu.motivo_cancelacion = 'Sin quórum: se convocó la segunda reunión (art. 41).'
       const segunda = base(reunion(++consecutivo, `${reu.titulo} (segunda convocatoria)`, 'convocada', {
-        convocatoria: 'segunda', fecha_programada: enDias(3, 1), reunion_origen_id: reu.id, convocada_en: ahora(), configuracion: reu.configuracion,
+        convocatoria: 'segunda', fecha_programada: fecha, lugar: datos ? (datos.lugar ?? null) : (reu.lugar ?? null), enlace_video: datos ? (datos.enlace_video ?? null) : (reu.enlace_video ?? null),
+        reunion_origen_id: reu.id, convocada_en: ahora(), configuracion: reu.configuracion,
       }))
       segunda.puntos = r.puntos.map((x) => ({ ...x, id: id(++consecutivo), estado: 'pendiente' }))
       reuniones = [segunda, ...reuniones]
@@ -663,6 +725,25 @@ export const asambleas: Manejador = async (req, ruta) => {
     return sinContenido()
   }
   if (m === 'GET' && sub === '/autorregistros') return json([...r.autorregistros].reverse())
+  const corregir = sub.match(/^\/autorregistros\/([^/]+)$/)
+  if (m === 'PATCH' && corregir) {
+    const f = r.autorregistros.find((x) => x.id === corregir[1])
+    if (!f) return error(404, 'no_encontrado', 'El registro no existe.')
+    if (f.estado !== 'pendiente') return error(409, 'conflicto_estado', 'Ese registro ya se resolvió.')
+    const d = await cuerpo<{ nombre: string; documento: string; telefono?: string | null; correo?: string | null }>(req)
+    if (!d.nombre?.trim() || !d.documento?.trim()) return error(422, 'validacion', 'Escriba el nombre y el documento.')
+    if (!d.telefono?.trim() && !d.correo?.trim()) return error(422, 'validacion', 'Escriba un celular o un correo para contactarlo.')
+    const bien = bienesDemo().find((x) => x.codigo === f.codigo_bien)
+    const indice = bien ? bienesDemo().indexOf(bien) : -1
+    const doc = d.documento.trim()
+    // Como el back, la coincidencia se vuelve a calcular con el documento corregido (comparado solo por dígitos y letras).
+    const norm = (t: string) => t.replace(/[^0-9a-z]/gi, '').toLowerCase()
+    Object.assign(f, {
+      nombre: d.nombre.trim(), documento: doc, telefono: d.telefono?.trim() || null, correo: d.correo?.trim() || null,
+      documento_coincide: indice >= 0 && norm(doc) === norm(titular(indice).documento),
+    })
+    return sinContenido()
+  }
   const auto = sub.match(/^\/autorregistros\/([^/]+)\/(aprobar|rechazar)$/)
   if (m === 'POST' && auto) {
     const f = r.autorregistros.find((x) => x.id === auto[1])
@@ -819,12 +900,19 @@ export const asambleas: Manejador = async (req, ruta) => {
   }
 
   // Preguntas y votos
+  if (sub === '/preguntas/orden' && m === 'PUT') {
+    if (['cerrada', 'cancelada'].includes(reu.estado)) return error(409, 'conflicto_estado', 'La reunión ya terminó.')
+    const { ids } = await cuerpo<{ ids: string[] }>(req)
+    const lista = r.preguntas.map((x) => x.p)
+    if (!reordenarMovibles(lista, (x) => x.estado === 'borrador', ids)) return error(422, 'validacion', 'El orden pedido no coincide con las preguntas en borrador.')
+    return json([...lista].sort((a, c) => a.orden - c.orden))
+  }
   if (sub === '/preguntas') {
     if (m === 'GET') return json(r.preguntas.map((x) => x.p).sort((a, c) => a.orden - c.orden))
     if (m === 'POST') {
       if (['cerrada', 'cancelada'].includes(reu.estado)) return error(409, 'conflicto_estado', 'La reunión ya terminó.')
       const n = ++consecutivo
-      const nueva = pregunta(n, r.preguntas.length + 1, await cuerpo<NuevaPregunta>(req))
+      const nueva = pregunta(n, Math.max(0, ...r.preguntas.map((x) => x.p.orden)) + 1, await cuerpo<NuevaPregunta>(req))
       const problema = problemaDefinicion(nueva)
       if (problema) return error(422, 'validacion', problema)
       r.preguntas.push({ p: nueva, votos: [], resultado: null })

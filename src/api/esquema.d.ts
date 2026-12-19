@@ -25581,6 +25581,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/puntos/orden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reordena los puntos pendientes del orden del día (arrastrar y soltar), en borrador, ya
+         *     convocada o durante la reunión. Devuelve el orden del día completo.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                    /** @description Reunión */
+                    reunion_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NuevoOrdenAsamblea"];
+                };
+            };
+            responses: {
+                /** @description Orden del día en su nuevo orden */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PuntoRespuesta"][];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `asambleas.convocar` ni `asambleas.conducir` (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La reunión ya terminó (`conflicto`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description `ids` no es exactamente el conjunto de puntos pendientes (`validacion`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/puntos/{punto_id}": {
         parameters: {
             query?: never;
@@ -26198,11 +26291,74 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Revisa lo que se propone para la segunda reunión (fecha, hora y lugar) sin crear nada. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                    /** @description Reunión de primera convocatoria */
+                    reunion_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Propuesta */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PropuestaSegundaRespuesta"];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `asambleas.convocar` (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Tiene quórum o no está en registro (`conflicto`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
         put?: never;
         /**
-         * Sin quórum en primera convocatoria: cancela la reunión y convoca la de segunda para el
-         *     tercer día hábil siguiente a las 8:00 p. m. (art. 41).
+         * Sin quórum en primera convocatoria: cancela la reunión y convoca la de segunda, con el mismo
+         *     orden del día y las mismas preguntas, y envía la convocatoria. Con `datos` usa la fecha, hora y
+         *     lugar que revisó la administración; sin ellos, el tercer día hábil siguiente a las 8:00 p. m.
+         *     (art. 41).
          */
         post: {
             parameters: {
@@ -26218,7 +26374,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ConvocarPeticion"];
+                    "application/json": components["schemas"]["SegundaPeticion"];
                 };
             };
             responses: {
@@ -26260,6 +26416,15 @@ export interface paths {
                 };
                 /** @description Tiene quórum o no está en registro (`conflicto`) */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La fecha ya pasó o es anterior a la primera reunión (`validacion`) */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -27714,6 +27879,99 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/preguntas/orden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reordena las preguntas que aún no se abren (arrastrar y soltar), antes o durante la reunión.
+         *     Devuelve todas las preguntas en su orden.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                    /** @description Reunión */
+                    reunion_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NuevoOrdenAsamblea"];
+                };
+            };
+            responses: {
+                /** @description Preguntas en su nuevo orden */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PreguntaRespuesta"][];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `asambleas.convocar` ni `asambleas.conducir` (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La reunión ya terminó (`conflicto`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description `ids` no es exactamente el conjunto de preguntas en borrador (`validacion`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -29637,6 +29895,100 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/autorregistros/{autorregistro_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Corrige los datos de un registro adelantado que sigue pendiente (un documento o un celular
+         *     mal escritos) para poder aprobarlo. Reemplaza los cuatro datos; con el documento corregido, la
+         *     aprobación lo compara de nuevo con el representante del padrón.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                    /** @description Reunión */
+                    reunion_id: string;
+                    /** @description Autorregistro */
+                    autorregistro_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CorreccionAutorregistroPeticion"];
+                };
+            };
+            responses: {
+                /** @description Corregido */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `asambleas.registrar` (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description No existe (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Ya estaba aprobado o rechazado (`conflicto`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Nombre, documento o contacto inválidos (`validacion`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/autorregistros/{autorregistro_id}/aprobar": {
@@ -53626,6 +53978,22 @@ export interface components {
             id: string;
             nombre: string;
         };
+        /** @description Datos corregidos de un autorregistro pendiente. */
+        CorreccionAutorregistroPeticion: {
+            /**
+             * @description Nombre completo (dato personal).
+             * @example María Pérez
+             */
+            nombre: string;
+            /**
+             * @description Documento de identidad (dato personal).
+             * @example 52123456
+             */
+            documento: string;
+            /** @description Celular; con el correo, al menos uno de los dos. */
+            telefono?: string | null;
+            correo?: string | null;
+        };
         /** @description Correspondencia. */
         CorrespondenciaRespuesta: {
             /** Format: uuid */
@@ -54212,6 +54580,17 @@ export interface components {
              * @description Quien paga (tenedor); vacío = el propietario representante.
              */
             pagador_persona_id?: string | null;
+        };
+        /** @description Cuándo y dónde se reúne la segunda convocatoria. */
+        DatosSegundaConvocatoria: {
+            /**
+             * Format: date-time
+             * @description Fecha y hora de la reunión.
+             */
+            fecha_programada: string;
+            lugar?: string | null;
+            /** @description Enlace de la videollamada. */
+            enlace_video?: string | null;
         };
         /** @description Lo que la PH trata del titular (art. 14). */
         DatosTitularRespuesta: {
@@ -58081,6 +58460,14 @@ export interface components {
              */
             codigo: string;
         };
+        /** @description Orden deseado: los ids de lo que se puede mover, en la secuencia nueva. */
+        NuevoOrdenAsamblea: {
+            /**
+             * @description Ids de los elementos movibles (puntos `pendiente` o preguntas en `borrador`), en el orden
+             *     nuevo. Debe traer cada uno exactamente una vez: lo que ya se trató conserva su lugar.
+             */
+            ids: string[];
+        };
         /** @description Versión nueva de un parámetro laboral. */
         NuevoParametroLaboralPeticion: {
             parametro: components["schemas"]["ParametroLaboral"];
@@ -60461,6 +60848,14 @@ export interface components {
             tipo: components["schemas"]["TipoCambioCenso"];
             datos: Record<string, never>;
         };
+        /** @description Lo que la ley propone para la segunda reunión, para revisarlo antes de enviarla. */
+        PropuestaSegundaRespuesta: {
+            /**
+             * @description Propuesta: el tercer día hábil siguiente a la primera, a las 8:00 p. m. (art. 41), con el
+             *     lugar y el enlace de la primera.
+             */
+            propuesta: components["schemas"]["DatosSegundaConvocatoria"];
+        };
         /** @description Prórroga de un contrato a término fijo. */
         ProrrogaContratoPeticion: {
             /**
@@ -61689,8 +62084,12 @@ export interface components {
         };
         /** @description Paquete de rótulos. */
         RotulosPeticion: {
-            /** @example R- */
-            prefijo: string;
+            /**
+             * @description Letras o guion que anteceden al número. Opcional: sin él los rótulos son solo números
+             *     (`0001`), lo más rápido de leer con pistola o digitar en la mesa.
+             * @example
+             */
+            prefijo?: string;
             /**
              * Format: int32
              * @example 1
@@ -61857,6 +62256,14 @@ export interface components {
              * @default []
              */
             estratos: number[];
+        };
+        /** @description Envío de la segunda convocatoria: canales y, si la administración los cambió, los datos. */
+        SegundaPeticion: {
+            /** @description Plantilla `convocatoria_asamblea` (por defecto, sí). */
+            whatsapp?: boolean | null;
+            /** @description Correo (por defecto, sí). */
+            correo?: boolean | null;
+            datos?: components["schemas"]["DatosSegundaConvocatoria"] | null;
         };
         /** @description Código TOTP para completar el inicio de sesión. */
         SegundoFactorPeticion: {
