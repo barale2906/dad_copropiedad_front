@@ -19,10 +19,11 @@ import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { useEntidad } from '@/stores/entidad'
 import IAbajo from '~icons/tabler/arrow-down'
 import IArriba from '~icons/tabler/arrow-up'
+import IRotulo from '~icons/tabler/barcode'
 import IAsa from '~icons/tabler/grip-vertical'
 import IMas from '~icons/tabler/plus'
-import { borrarPregunta, cambiarPregunta, crearPregunta, editarPregunta, preguntas as pedirPreguntas, reordenarPreguntas } from '../api'
-import { ACCION_PREGUNTA, accionesPregunta, ESTADO_PREGUNTA, TIPO_PREGUNTA, textoRegla } from '../reglas'
+import { asistentes as pedirAsistentes, borrarPregunta, cambiarPregunta, crearPregunta, editarPregunta, preguntas as pedirPreguntas, reordenarPreguntas } from '../api'
+import { ACCION_PREGUNTA, accionesPregunta, avisoAlAbrir, ESTADO_PREGUNTA, maximoSelecciones, TIPO_PREGUNTA, textoRegla } from '../reglas'
 import EditorPregunta from './EditorPregunta.vue'
 
 const props = withDefaults(
@@ -34,8 +35,10 @@ const props = withDefaults(
     enVivo?: PreguntaEnVivo[]
     /** Enlace al escrutinio completo de una pregunta (si se omite, no se ofrece). */
     resultados?: (p: Pregunta) => object | null
+    /** Enlace para registrar votos en la sala, con la opción cuyos rótulos se van a pasar (si se omite, no se ofrece). */
+    votos?: (p: Pregunta, opcion?: string) => object
   }>(),
-  { puntos: () => [], enVivo: () => [], resultados: undefined },
+  { puntos: () => [], enVivo: () => [], resultados: undefined, votos: undefined },
 )
 const emit = defineEmits<{ cambio: [] }>()
 
@@ -77,7 +80,7 @@ const orden = useReordenar(() => lista.value, {
 const errorAccion = computed(() => quitar.error.value ?? cambiar.error.value ?? reordenar.error.value)
 
 const HECHO: Record<AccionPregunta, string> = {
-  abrir: 'Votación abierta: se avisó a los presentes por WhatsApp.',
+  abrir: 'Votación abierta.',
   cerrar: 'Votación cerrada: el escrutinio quedó guardado.',
   anular: 'Pregunta anulada.',
 }
@@ -123,6 +126,11 @@ async function hacer(p: Pregunta, accion: AccionPregunta | 'editar' | 'eliminar'
   if (!(await cambiar.ejecutar(p, accion, motivo)).ok) return
   abiertoAnular.value = false
   resultado.value = HECHO[accion]
+  if (accion === 'abrir') {
+    // Si no se pueden contar los asistentes, queda el mensaje corto: la votación ya abrió.
+    const presentes = await pedirAsistentes(props.entidadId, props.reunion.id).catch(() => null)
+    if (presentes) resultado.value = avisoAlAbrir(presentes)
+  }
   await cargar()
   emit('cambio')
 }
@@ -227,6 +235,34 @@ defineExpose({ cargar })
               abierta
               :etiqueta="`Resultado parcial de «${p.enunciado}»`"
             />
+            <div
+              v-if="votos && p.estado === 'abierta' && reunion.estado === 'instalada'"
+              class="ancho registrar"
+              role="group"
+              :aria-label="`Registrar votos de «${p.enunciado}»`"
+            >
+              <template v-if="maximoSelecciones(p) === 1">
+                <p class="texto-2">
+                  Registrar votos con rótulo: elija la opción y pase los rótulos de quienes la votan.
+                </p>
+                <div class="botones">
+                  <HudBoton
+                    v-for="o in p.opciones"
+                    :key="o.id"
+                    variante="secundario"
+                    :a="votos(p, o.id)"
+                  >
+                    <IRotulo aria-hidden="true" /> <span class="solo-lector">Pasar rótulos por </span>{{ o.texto }}
+                  </HudBoton>
+                </div>
+              </template>
+              <HudBoton
+                variante="fantasma"
+                :a="votos(p)"
+              >
+                {{ maximoSelecciones(p) === 1 ? 'Registrar por asistente' : 'Registrar votos' }}
+              </HudBoton>
+            </div>
             <div class="botones">
               <template v-if="orden.puedeArrastrar(p)">
                 <HudBoton
@@ -303,5 +339,11 @@ defineExpose({ cargar })
 
 .ancho {
   flex: 1 1 100%;
+}
+
+.registrar {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
 }
 </style>

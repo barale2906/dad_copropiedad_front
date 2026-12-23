@@ -3,17 +3,20 @@
  * Voto presencial (tableta de la mesa). Dos maneras:
  * - **Por asistente**: se busca al asistente presente, se elige la opción y se registra.
  * - **Por rótulo**: se elige la opción y se pasan los rótulos Code 128 de quienes la votan,
- *   uno tras otro (lector físico o cámara).
+ *   uno tras otro (lector físico o cámara). Las lecturas van a una cola: si la pistola es más
+ *   rápida que la red, ninguna se pierde y cada una conserva la opción con la que se leyó.
+ * La conducción enlaza aquí con `?pregunta=&modo=rotulo&opcion=` para llegar listo a leer.
  * El voto cuenta por **todos** los bienes habilitados del asistente. Cada lectura lleva su
  * propia `Idempotency-Key` (se reutiliza si se reintenta tras un corte). 409 `ya_voto` no es un
  * fallo: el voto ya quedó registrado.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { mensajeDeError } from '@/api/errores'
 import type { Asistente, CanalVoto, Voto } from '@/api/tipos'
 import { uuid } from '@/api/uuid'
 import { useAccion } from '@/composables/useAccion'
+import { porcentaje } from '@/formato/decimales'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -34,6 +37,16 @@ interface Lectura {
   tono: 'exito' | 'aviso' | 'peligro'
 }
 
+/** Voto por enviar: lleva la reunión, la pregunta y las opciones del momento en que se leyó. */
+interface Emision {
+  clave: string
+  reunionId: string
+  preguntaId: string
+  opciones: string[]
+  quien: string
+  votante: { asistente_id?: string; rotulo?: string; canal: CanalVoto }
+}
+
 const route = useRoute()
 const entidad = useEntidad()
 const id = computed(() => entidad.activa?.entidad_id ?? '')
@@ -42,13 +55,26 @@ const ruta = (accion: string, r = '') => ({ name: 'modulo', params: { ...route.p
 
 const vivo = useTableroEnVivo(() => id.value, () => reunionId.value)
 const abiertas = computed(() => vivo.tablero.value?.preguntas_abiertas.map((x) => x.pregunta) ?? [])
-const preguntaId = ref('')
+const deRuta = (nombre: string) => (typeof route.query[nombre] === 'string' ? route.query[nombre] : '')
+const preguntaId = ref(deRuta('pregunta'))
 const pregunta = computed(() => abiertas.value.find((p) => p.id === preguntaId.value) ?? abiertas.value[0] ?? null)
 const opcionesPregunta = computed(() => abiertas.value.map((p) => ({ valor: p.id, etiqueta: `${p.orden}. ${p.enunciado}` })))
 const multiple = computed(() => !!pregunta.value && maximoSelecciones(pregunta.value) > 1)
 
-const modo = ref<'asistente' | 'rotulo'>('asistente')
+/** Lo que lleva cada opción (del tablero en vivo). */
+const conteos = computed(() => {
+  const e = vivo.tablero.value?.preguntas_abiertas.find((x) => x.pregunta.id === pregunta.value?.id)?.escrutinio
+  return new Map(
+    e?.opciones.map((o) => {
+      const pct = porcentaje(e.base_computo === 'coeficiente' ? o.porcentaje_coeficiente : o.porcentaje_unidades)
+      return [o.opcion_id, `${o.votos.unidades} ${o.votos.unidades === 1 ? 'unidad' : 'unidades'} · ${pct}`]
+    }),
+  )
+})
+
+const modo = ref<'asistente' | 'rotulo'>(deRuta('modo') === 'rotulo' ? 'rotulo' : 'asistente')
 const elegidas = ref<string[]>([])
+const textoElegidas = computed(() => pregunta.value?.opciones.filter((o) => elegidas.value.includes(o.id)).map((o) => o.texto).join(', ') ?? '')
 const problema = computed(() => (pregunta.value ? problemaSeleccion(pregunta.value, elegidas.value) : null))
 
 // Asistentes presentes (modo por asistente)
@@ -64,16 +90,14 @@ const presentes = computed(() => {
     .slice(0, 12)
 })
 
-/** Clave de la lectura en curso: cambia al elegir otro asistente u otro rótulo. */
+/** Clave del voto por asistente: cambia al elegir a otro. */
 let clave = uuid()
 const lecturas = ref<Lectura[]>([])
 const ultimo = computed(() => lecturas.value[0] ?? null)
 
-const emitir = useAccion((_c, datos: { asistente_id?: string; rotulo?: string; canal: CanalVoto }) =>
-  votar(id.value, reunionId.value, pregunta.value?.id ?? '', { ...datos, opciones: elegidas.value }, clave),
-)
+const emitir = useAccion((_c, e: Emision) => votar(id.value, e.reunionId, e.preguntaId, { ...e.votante, opciones: e.opciones }, e.clave))
 
-function anotar(texto: string, tono: Lectura['tono']) {
+function anotar(clave: string, texto: string, tono: Lectura['tono']) {
   lecturas.value = [{ clave, texto, tono }, ...lecturas.value].slice(0, 8)
 }
 
@@ -83,19 +107,26 @@ function textoVoto(v: Voto) {
   return `Voto de ${v.nombre} registrado por ${v.bienes.join(', ')}.${omitidos}`
 }
 
-async function registrar(datos: { asistente_id?: string; rotulo?: string; canal: CanalVoto }, quien: string) {
-  if (problema.value) return
-  const r = await emitir.ejecutar(datos)
-  if (r.ok) anotar(textoVoto(r.valor), 'exito')
-  else if (emitir.codigo.value === 'ya_voto') anotar(`${quien}: su voto ya quedó registrado.`, 'aviso')
-  else if (emitir.codigo.value === 'no_inscrito') anotar(`${quien}: no está presente o no representa bienes en la sala.`, 'peligro')
-  else return
+/** Emite el voto y anota el resultado. Devuelve `false` si falló y puede reintentarse. */
+async function registrar(e: Emision): Promise<boolean> {
+  const r = await emitir.ejecutar(e)
+  if (r.ok) {
+    anotar(e.clave, textoVoto(r.valor), 'exito')
+    void vivo.recargar()
+  } else if (emitir.codigo.value === 'ya_voto') anotar(e.clave, `${e.quien}: su voto ya quedó registrado.`, 'aviso')
+  else if (emitir.codigo.value === 'no_inscrito') anotar(e.clave, `${e.quien}: no está presente o no representa bienes en la sala.`, 'peligro')
+  else return false
+  return true
+}
+
+async function registrarAsistente(a: Asistente) {
+  if (!pregunta.value || problema.value) return
+  const votante = { asistente_id: a.id, canal: 'presencial' as const }
+  if (!(await registrar({ clave, reunionId: reunionId.value, preguntaId: pregunta.value.id, opciones: [...elegidas.value], quien: a.nombre, votante }))) return
   clave = uuid()
-  if (modo.value === 'asistente') {
-    asistente.value = null
-    elegidas.value = []
-    filtro.value = ''
-  }
+  asistente.value = null
+  elegidas.value = []
+  filtro.value = ''
 }
 
 function elegirAsistente(a: Asistente) {
@@ -108,11 +139,36 @@ function alternar(opcion: string) {
   else elegidas.value = elegidas.value.includes(opcion) ? elegidas.value.filter((o) => o !== opcion) : [...elegidas.value, opcion]
 }
 
+// Rótulos: se envían uno por uno, en el orden en que se leyeron.
+const cola = ref<Emision[]>([])
+let enviandoCola = false
+
 function alLeerRotulo(texto: string) {
   const rotulo = texto.trim()
-  if (!rotulo) return
-  clave = uuid()
-  void registrar({ rotulo, canal: 'rotulo' }, `Rótulo ${rotulo}`)
+  if (!rotulo || !pregunta.value || problema.value) return
+  cola.value.push({
+    clave: uuid(), reunionId: reunionId.value, preguntaId: pregunta.value.id, opciones: [...elegidas.value], quien: `Rótulo ${rotulo}`, votante: { rotulo, canal: 'rotulo' },
+  })
+  void enviarCola()
+}
+
+async function enviarCola() {
+  if (enviandoCola) return
+  enviandoCola = true
+  for (let e = cola.value[0]; e; e = cola.value[0]) {
+    if (!(await registrar(e))) {
+      anotar(e.clave, `${e.quien}: NO se registró. ${emitir.error.value ?? 'Espere un momento.'} Vuelva a pasarlo.`, 'peligro')
+    }
+    cola.value.shift()
+  }
+  enviandoCola = false
+}
+
+// La pistola escribe donde esté el cursor: se deja siempre en el campo del rótulo.
+const zonaRotulos = useTemplateRef<HTMLElement>('zonaRotulos')
+async function enfocarRotulo() {
+  await nextTick()
+  if (modo.value === 'rotulo' && !problema.value && !multiple.value) zonaRotulos.value?.querySelector('input')?.focus()
 }
 
 async function cargarAsistentes() {
@@ -124,10 +180,12 @@ async function cargarAsistentes() {
   }
 }
 
-watch(() => pregunta.value?.id, () => {
-  elegidas.value = []
+watch(() => pregunta.value?.id, (p) => {
+  const opcion = deRuta('opcion')
+  elegidas.value = p === deRuta('pregunta') && pregunta.value?.opciones.some((o) => o.id === opcion) ? [opcion] : []
   clave = uuid()
-})
+}, { immediate: true })
+watch([modo, elegidas], () => void enfocarRotulo(), { immediate: true })
 watch(reunionId, (r) => r && void cargarAsistentes(), { immediate: true })
 </script>
 
@@ -179,7 +237,8 @@ watch(reunionId, (r) => r && void cargarAsistentes(), { immediate: true })
               :aria-pressed="elegidas.includes(o.id)"
               @click="alternar(o.id)"
             >
-              {{ o.texto }}
+              <span>{{ o.texto }}</span>
+              <small>{{ conteos.get(o.id) }}</small>
             </button>
           </fieldset>
         </HudPanel>
@@ -253,7 +312,7 @@ watch(reunionId, (r) => r && void cargarAsistentes(), { immediate: true })
             bloque
             :deshabilitado="!asistente || !!problema"
             :cargando="emitir.cargando.value"
-            @click="asistente && registrar({ asistente_id: asistente.id, canal: 'presencial' }, asistente.nombre)"
+            @click="asistente && registrarAsistente(asistente)"
           >
             {{ asistente ? `Registrar el voto de ${asistente.nombre}` : 'Elija un asistente' }}
           </HudBoton>
@@ -269,18 +328,31 @@ watch(reunionId, (r) => r && void cargarAsistentes(), { immediate: true })
           >
             {{ problema }} Luego pase los rótulos de quienes votan esa opción.
           </p>
-          <LectorQr
+          <div
             v-else
-            etiqueta="Rótulo del asistente"
-            :formatos="['code_128']"
-            :cargando="emitir.cargando.value"
-            ayuda="Pase cada rótulo por el lector (termina solo) o escríbalo y presione Enter."
-            @leido="alLeerRotulo"
-          />
+            ref="zonaRotulos"
+            class="campos"
+          >
+            <p class="votando">
+              Cada rótulo que pase vota: <strong>{{ textoElegidas }}</strong>
+            </p>
+            <LectorQr
+              etiqueta="Rótulo del asistente"
+              :formatos="['code_128']"
+              ayuda="Pase los rótulos uno tras otro (el lector termina solo) o escriba cada código y presione Enter. Para otra opción, elíjala arriba."
+              @leido="alLeerRotulo"
+            />
+            <p
+              v-if="cola.length > 1"
+              class="texto-2"
+            >
+              Registrando: faltan {{ cola.length }} rótulos.
+            </p>
+          </div>
         </HudPanel>
 
         <p
-          v-if="emitir.error.value && !['ya_voto', 'no_inscrito'].includes(emitir.codigo.value ?? '')"
+          v-if="modo === 'asistente' && emitir.error.value && !['ya_voto', 'no_inscrito'].includes(emitir.codigo.value ?? '')"
           class="error"
           role="alert"
         >
@@ -346,6 +418,9 @@ watch(reunionId, (r) => r && void cargarAsistentes(), { immediate: true })
 }
 
 .opcion {
+  display: grid;
+  gap: 4px;
+  align-content: center;
   min-height: 64px;
   padding: 12px;
   border: 2px solid var(--linea-fuerte);
@@ -355,6 +430,21 @@ watch(reunionId, (r) => r && void cargarAsistentes(), { immediate: true })
   font-size: 20px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.opcion small {
+  color: var(--texto-2);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.votando {
+  margin: 0;
+  font-size: 20px;
+}
+
+.votando strong {
+  color: var(--cian);
 }
 
 .opcion[aria-pressed='true'] {

@@ -47,6 +47,11 @@ const detalle = ref<DetalleReunion | null>(null)
 const estado = computed(() => (errorDetalle.value ? 'error' : enVivo.estado.value === 'listo' && !detalle.value ? 'cargando' : enVivo.estado.value))
 const error = computed(() => errorDetalle.value ?? enVivo.error.value)
 const enlaceResultados = (p: Pregunta) => ({ ...ruta('resultados', reunionId.value), query: { pregunta: p.id } })
+/** Registro de votos en la sala: con una opción, llega listo para pasar los rótulos de quienes la votan. */
+const enlaceVotos = (p: Pregunta, opcion?: string) => ({
+  ...ruta('voto-presencial', reunionId.value),
+  query: opcion ? { pregunta: p.id, modo: 'rotulo', opcion } : { pregunta: p.id },
+})
 const resultado = ref<string | null>(null)
 const r = computed(() => vivo.value?.reunion ?? null)
 const acciones = computed(() =>
@@ -359,6 +364,7 @@ watch(reunionId, () => {
             :puntos="detalle.puntos"
             :en-vivo="vivo.preguntas_abiertas"
             :resultados="enlaceResultados"
+            :votos="entidad.tienePermiso('asambleas.votos.registrar') ? enlaceVotos : undefined"
             @cambio="enVivo.recargar()"
           />
         </HudPanel>

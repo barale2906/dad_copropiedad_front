@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Asistentes registrados: bienes, coeficiente, presencia y rótulo; salida, reingreso y rótulo Code 128. */
+/** Asistentes registrados: bienes, coeficiente, presencia, rótulo y WhatsApp; salida, reingreso, rótulo Code 128 y reenvío de la confirmación. */
 import { computed, ref } from 'vue'
 import type { Asistente, MotivoSalida } from '@/api/tipos'
 import { opcionesDe } from '@/composables/textos-acceso'
@@ -11,9 +11,9 @@ import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudSelector from '@/hud/componentes/HudSelector.vue'
 import LectorQr from '@/hud/componentes/LectorQr.vue'
-import { asignarRotulo, reingreso, salida } from '../api'
+import { asignarRotulo, reenviarConfirmacion, reingreso, salida } from '../api'
 import AgregarBienAsistente from './AgregarBienAsistente.vue'
-import { coeficienteDe, MOTIVO_SALIDA, resumenBienes } from '../reglas'
+import { coeficienteDe, estadoWhatsapp, MOTIVO_SALIDA, problemaCelular, resumenBienes } from '../reglas'
 
 const props = defineProps<{ entidadId: string; reunionId: string; asistentes: Asistente[]; exigeSoporte?: boolean; autorizarTardio?: boolean }>()
 const emit = defineEmits<{ cambio: [texto: string] }>()
@@ -47,6 +47,30 @@ defineExpose({ abrirAgregar })
 const rotulando = ref<Asistente | null>(null)
 const abiertoRotulo = computed({ get: () => !!rotulando.value, set: (si: boolean) => !si && (rotulando.value = null) })
 const rotulo = useAccion((_c, codigo: string | null) => asignarRotulo(props.entidadId, props.reunionId, rotulando.value?.id ?? '', codigo))
+
+// Confirmación por WhatsApp: sin ella, las preguntas no le llegan al celular.
+const avisando = ref<Asistente | null>(null)
+const abiertoWhatsapp = computed({ get: () => !!avisando.value, set: (si: boolean) => !si && (avisando.value = null) })
+const celular = ref('')
+const errorCelular = ref<string | null>(null)
+const reenviar = useAccion((_c, a: Asistente, telefono: string) => reenviarConfirmacion(props.entidadId, props.reunionId, a.id, telefono))
+
+function abrirWhatsapp(a: Asistente) {
+  reenviar.reiniciar()
+  errorCelular.value = null
+  celular.value = a.telefono ?? ''
+  avisando.value = a
+}
+
+async function enviarConfirmacion() {
+  const a = avisando.value
+  if (!a) return
+  const numero = celular.value.trim()
+  errorCelular.value = numero ? problemaCelular(numero, a.telefono) : 'Escriba el celular.'
+  if (errorCelular.value || !(await reenviar.ejecutar(a, numero)).ok) return
+  avisando.value = null
+  emit('cambio', `Confirmación de WhatsApp en camino a ${a.nombre}: debe tocar «Confirmar» para votar por ahí.`)
+}
 
 async function confirmarSalida() {
   const nombre = saliendo.value?.nombre
@@ -121,7 +145,7 @@ function abrirSalida(a: Asistente) {
           <strong>{{ a.nombre }}</strong>
           <small>
             {{ resumenBienes(a) }}
-            · {{ coeficiente(coeficienteDe(a)) }}{{ a.rotulo ? ` · rótulo ${a.rotulo}` : '' }}
+            · {{ coeficiente(coeficienteDe(a)) }}{{ a.rotulo ? ` · rótulo ${a.rotulo}` : '' }} · {{ estadoWhatsapp(a) }}
           </small>
           <small
             v-if="a.tardio_en"
@@ -158,6 +182,13 @@ function abrirSalida(a: Asistente) {
             @click="abrirRotulo(a)"
           >
             Rótulo<span class="solo-lector"> de {{ a.nombre }}</span>
+          </HudBoton>
+          <HudBoton
+            v-if="!a.whatsapp_confirmado"
+            variante="fantasma"
+            @click="abrirWhatsapp(a)"
+          >
+            {{ a.telefono ? 'Reenviar WhatsApp' : 'Enviar WhatsApp' }}<span class="solo-lector"> a {{ a.nombre }}</span>
           </HudBoton>
         </div>
       </li>
@@ -247,6 +278,52 @@ function abrirSalida(a: Asistente) {
           @click="rotulando = null"
         >
           Cerrar
+        </HudBoton>
+      </template>
+    </HudDialogo>
+
+    <HudDialogo
+      v-model:abierto="abiertoWhatsapp"
+      :titulo="avisando ? `WhatsApp de ${avisando.nombre}` : ''"
+    >
+      <form
+        id="formulario-whatsapp"
+        class="campos"
+        novalidate
+        @submit.prevent="enviarConfirmacion"
+      >
+        <p class="texto-2">
+          Le llega un mensaje con el botón «Confirmar». Al tocarlo recibe las votaciones abiertas y las que se abran después.
+        </p>
+        <HudCampo
+          v-model="celular"
+          etiqueta="Celular de WhatsApp"
+          tipo="tel"
+          autocompletar="off"
+          :error="errorCelular"
+          ayuda="Si el mensaje no le llegó, puede escribir otro número."
+        />
+        <p
+          v-if="reenviar.error.value"
+          class="error"
+          role="alert"
+        >
+          {{ reenviar.error.value }}
+        </p>
+      </form>
+      <template #acciones>
+        <HudBoton
+          variante="fantasma"
+          @click="avisando = null"
+        >
+          Volver
+        </HudBoton>
+        <HudBoton
+          tipo="submit"
+          form="formulario-whatsapp"
+          :cargando="reenviar.cargando.value"
+        >
+          Enviar confirmación
         </HudBoton>
       </template>
     </HudDialogo>

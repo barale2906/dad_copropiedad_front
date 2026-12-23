@@ -275,6 +275,16 @@ export function reingreso(id: string, reunion: string, asistente: string, autori
   )
 }
 
+/** Reenvía por WhatsApp la confirmación de asistencia, si se quiere a otro número (422 si no hay teléfono o línea activa). */
+export function reenviarConfirmacion(id: string, reunion: string, asistente: string, telefono: string): Promise<Asistente> {
+  return exigir(
+    api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/asistentes/{asistente_id}/confirmacion', {
+      params: asis(id, reunion, asistente),
+      body: { telefono },
+    }),
+  )
+}
+
 /** Asigna (o quita con `null`) el rótulo Code 128 con que el asistente vota en papel. */
 export function asignarRotulo(id: string, reunion: string, asistente: string, codigo: string | null): Promise<Asistente> {
   return exigir(

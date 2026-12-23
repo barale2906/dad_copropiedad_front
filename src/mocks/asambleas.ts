@@ -885,6 +885,12 @@ export const asambleas: Manejador = async (req, ruta) => {
       a.rotulo = codigo ?? null
       return json(a)
     }
+    if (asi[2] === 'confirmacion') {
+      const { telefono } = await cuerpo<{ telefono?: string | null }>(req)
+      if (telefono && telefono !== a.telefono) Object.assign(a, { telefono, whatsapp_confirmado: false })
+      if (!a.telefono) return error(422, 'validacion', 'No hay teléfono o línea de WhatsApp activa para enviar la confirmación.')
+      return json(a)
+    }
     if (asi[2] === 'poderes') {
       const d = await cuerpo<{ bien_privado_id: string; soporte_archivo_id?: string | null; soporte_aparte?: boolean }>(req)
       if (reu.registro_cerrado_en && q.get('autorizar_tardio') !== 'true') return error(409, 'conflicto', REGISTRO_CERRADO)

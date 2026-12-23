@@ -167,7 +167,8 @@ test.describe('asambleas', () => {
     await expect(preguntas).toContainText('¿Aprueba los estados financieros de 2026?')
     await expect(page.getByRole('list', { name: /Resultado parcial de «¿Aprueba los estados financieros/ })).toBeVisible()
     await preguntas.getByRole('button', { name: `Abrir la votación «${enunciado}»` }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'Votación abierta: se avisó' })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'Votación abierta.' })).toBeVisible()
+    await expect(preguntas.getByRole('link', { name: 'Pasar rótulos por Seguridad Andina' })).toBeVisible()
 
     await page.getByRole('main').getByRole('link', { name: 'Voto presencial' }).click()
     await page.getByLabel('Pregunta abierta').selectOption({ label: `2. ${enunciado}` })
@@ -187,6 +188,12 @@ test.describe('asambleas', () => {
     await page.getByLabel('Rótulo del asistente').fill('ASM-9999')
     await page.getByLabel('Rótulo del asistente').press('Enter')
     await expect(page.getByRole('status').filter({ hasText: 'Rótulo ASM-9999: no está presente' })).toBeVisible()
+
+    // Desde la conducción, cada opción lleva directo a pasar sus rótulos, con el cursor en el campo.
+    await page.getByRole('link', { name: 'Conducir' }).click()
+    await preguntas.getByRole('link', { name: 'Pasar rótulos por Vigías del Norte' }).click()
+    await expect(page.getByText('Cada rótulo que pase vota: Vigías del Norte')).toBeVisible()
+    await expect(page.getByLabel('Rótulo del asistente')).toBeFocused()
 
     await page.getByRole('link', { name: 'Conducir' }).click()
     await page.getByRole('button', { name: `Cerrar la votación «${enunciado}»` }).click()

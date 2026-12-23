@@ -263,7 +263,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', abrirEnlace))
               v-if="actual.pregunta.tipo_voto === 'reservado'"
               class="nota"
             >
-              Voto secreto: nadie verá lo que usted elija.
+              Votación reservada: solo se publican los totales. El detalle solo lo ve quien esté autorizado y cada consulta queda registrada.
             </p>
             <label
               v-for="o in actual.pregunta.opciones"

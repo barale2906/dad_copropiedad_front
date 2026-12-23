@@ -23,7 +23,7 @@ import VideosProyeccion from '@/modulos/asambleas/componentes/VideosProyeccion.v
 import { useEntidad } from '@/stores/entidad'
 import { useSesion } from '@/stores/sesion'
 import { compararCodigos } from '@/formato/codigos'
-import { prepararConDemo } from './ayudantes'
+import { conRespuesta, prepararConDemo } from './ayudantes'
 
 const PH = '01930000-0000-7000-8000-000000000001'
 const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }] })
@@ -736,6 +736,35 @@ describe('ListaAsistentes: ingreso tardío', () => {
     limpiar(false)
     prepararConDemo()
     await useSesion().iniciar('admin', 'x')
+  })
+
+  it('envía la confirmación de WhatsApp al número que se escriba y muestra el error del servidor', async () => {
+    const [c] = await buscarEnMesa(PH, REGISTRO, 'T1-401')
+    const { asistente: a } = await registrarAsistente(PH, REGISTRO, { persona_id: c!.representante_persona_id, bienes_propios: [c!.bien_privado_id] }, 'k-wa')
+    const w = mount(ListaAsistentes, { props: { entidadId: PH, reunionId: REGISTRO, asistentes: await listarAsistentes(PH, REGISTRO) }, attachTo: document.body, global: { plugins: [router] } })
+    await w.findAll('button').find((b) => b.text().includes(`WhatsApp a ${a.nombre}`))!.trigger('click')
+    await flushPromises()
+    const campo = () => document.querySelector<HTMLInputElement>('#formulario-whatsapp input')!
+    const enviar = async (numero: string) => {
+      campo().value = numero
+      campo().dispatchEvent(new Event('input'))
+      await flushPromises()
+      document.querySelector('#formulario-whatsapp')!.dispatchEvent(new Event('submit', { cancelable: true }))
+      await flushPromises()
+    }
+    await enviar('12')
+    expect(document.querySelector('#formulario-whatsapp [role="alert"]')).not.toBeNull()
+    expect(w.emitted('cambio')).toBeUndefined()
+
+    conRespuesta('POST', /\/confirmacion$/, () => Response.json({ error: { codigo: 'validacion', mensaje: 'no hay línea de WhatsApp activa' } }, { status: 422 }))
+    await enviar('3009998877')
+    await vi.waitFor(() => expect(document.querySelector('#formulario-whatsapp [role="alert"]')?.textContent).toContain('línea de WhatsApp'))
+
+    conRespuesta('POST', /^$/, () => new Response())
+    await enviar('3009998877')
+    await vi.waitFor(() => expect(w.emitted('cambio')?.[0]?.[0]).toContain('Confirmación de WhatsApp en camino'))
+    expect((await listarAsistentes(PH, REGISTRO)).find((x) => x.id === a.id)?.telefono).toBe('3009998877')
+    w.unmount()
   })
 
   it('marca al tardío con quien lo aprobó y el reingreso de un prerregistrado pide la autorización', async () => {

@@ -220,6 +220,26 @@ export const CARGO_ELECCION: Record<CargoEleccion, string> = {
 /** Cargos cuya elección crea roles en la copropiedad (los de la asamblea solo quedan en el acta). */
 export const CARGOS_CON_ROL: readonly CargoEleccion[] = ['consejero', 'revisor_fiscal', 'comite_convivencia']
 
+/** Estado del WhatsApp del asistente para la mesa: confirmado, o el último acuse de la plantilla enviada. */
+export function estadoWhatsapp(a: Pick<Asistente, 'telefono' | 'whatsapp_confirmado' | 'entrega_confirmacion'>): string {
+  if (a.whatsapp_confirmado) return 'WhatsApp confirmado'
+  if (!a.telefono) return 'sin celular'
+  if (a.entrega_confirmacion === 'failed') return 'WhatsApp no le llegó'
+  if (a.entrega_confirmacion === 'delivered' || a.entrega_confirmacion === 'read') return 'WhatsApp entregado, falta que confirme'
+  return 'WhatsApp sin confirmar'
+}
+
+/**
+ * Mensaje al abrir una votación. El backend envía la pregunta por WhatsApp solo a los presentes
+ * que ya confirmaron ese canal (botón «Confirmar» o un mensaje suyo); los demás votan en la sala.
+ */
+export function avisoAlAbrir(asistentes: Pick<Asistente, 'presente' | 'whatsapp_confirmado'>[]): string {
+  const presentes = asistentes.filter((a) => a.presente)
+  const conWhatsapp = presentes.filter((a) => a.whatsapp_confirmado).length
+  if (conWhatsapp === 0) return 'Votación abierta. Ningún presente ha confirmado WhatsApp: los votos se registran en la sala o con la papeleta.'
+  return `Votación abierta. Confirmaron WhatsApp ${conWhatsapp} de ${presentes.length} presentes: los demás votan en la sala o con la papeleta.`
+}
+
 export const CANAL_VOTO: Record<CanalVoto, string> = { web: 'Papeleta web', whatsapp: 'WhatsApp', presencial: 'Mesa', rotulo: 'Rótulo' }
 
 export const ACCION_PREGUNTA: Record<AccionPregunta, string> = { abrir: 'Abrir la votación', cerrar: 'Cerrar la votación', anular: 'Anular' }
