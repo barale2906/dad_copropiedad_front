@@ -441,6 +441,65 @@ describe('AgregarBienAsistente', () => {
     w.unmount()
   })
 
+  /** Abre el campo del celular del primer resultado con «Registrar». */
+  async function abrirCelular(w: ReturnType<typeof mount>) {
+    await w.findAll('button').find((b) => b.text().startsWith('Registrar a '))!.trigger('click')
+    await flushPromises()
+    return campoDe(w, 'Celular para votar por WhatsApp')
+  }
+  const montarMesa = () =>
+    mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'presencial', exigeSoporte: false }, attachTo: document.body, global: { plugins: [router] } })
+  const asistenteDe = async (codigo: string) => (await listarAsistentes(PH, REGISTRO)).find((a) => a.bienes.some((b) => b.codigo === codigo))
+
+  it('«Registrar» no registra todavía: pide el celular, con el del censo listo para confirmar o reemplazar', async () => {
+    const w = montarMesa()
+    const libre = await buscarBienLibre(w)
+    const campo = await abrirCelular(w)
+    expect(document.activeElement).toBe(campo.element)
+    expect(campo.element.value).toBe(libre.representante_telefono)
+    expect(w.emitted('registrado')).toBeUndefined()
+    expect(await asistenteDe(libre.codigo)).toBeUndefined()
+    w.unmount()
+  })
+
+  it('con el celular digitado y Enter, registra la asistencia con ese número', async () => {
+    const w = montarMesa()
+    const libre = await buscarBienLibre(w)
+    await (await abrirCelular(w)).setValue('3009876543')
+    await w.get('form.campo-celular').trigger('submit')
+    await vi.waitFor(() => expect(w.emitted('registrado')).toHaveLength(1))
+    expect((await asistenteDe(libre.codigo))!.telefono).toBe('3009876543')
+    expect(w.find('.campo-celular').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('un celular incompleto no registra y el campo sigue abierto con lo escrito', async () => {
+    const w = montarMesa()
+    const libre = await buscarBienLibre(w)
+    const campo = await abrirCelular(w)
+    await campo.setValue('300987654')
+    await w.get('form.campo-celular').trigger('submit')
+    await flushPromises()
+    expect(w.get('[role="alert"]').text()).toContain('10 dígitos')
+    expect(campo.element.value).toBe('300987654')
+    expect(w.emitted('registrado')).toBeUndefined()
+    expect(await asistenteDe(libre.codigo)).toBeUndefined()
+    w.unmount()
+  })
+
+  it('el campo del celular y el del rótulo no se abren a la vez, y Escape regresa a la búsqueda', async () => {
+    const w = montarMesa()
+    await buscarBienLibre(w)
+    await abrirCelular(w)
+    await w.findAll('button').find((b) => b.text().startsWith('Rótulo'))!.trigger('click')
+    expect(w.find('.campo-celular').exists()).toBe(false)
+    expect(w.find('.campo-rotulo').exists()).toBe(true)
+    await (await abrirCelular(w)).trigger('keydown', { key: 'Escape' })
+    expect(w.find('.campo-captura').exists()).toBe(false)
+    expect(document.activeElement).toBe(campoDe(w, 'Buscar en el padrón').element)
+    w.unmount()
+  })
+
   it('con el rótulo leído y Enter, registra la asistencia y liga el rótulo en una sola petición', async () => {
     const w = mount(BuscadorMesa, { props: { entidadId: PH, reunionId: REGISTRO, modalidad: 'presencial', exigeSoporte: false }, attachTo: document.body, global: { plugins: [router] } })
     const libre = await buscarBienLibre(w)

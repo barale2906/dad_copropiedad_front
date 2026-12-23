@@ -15,6 +15,7 @@ import {
   grupoReunion,
   pasosReunion,
   porcentajeUnidades,
+  problemaCelular,
   problemaRotulos,
   preparable,
   resumenBienes,
@@ -376,6 +377,12 @@ describe('rótulos para votar en papel', () => {
     expect(copiasSugeridas(0)).toBe(1)
     expect(copiasSugeridas(6)).toBe(6)
     expect(copiasSugeridas(99)).toBe(20)
+  })
+
+  it('el celular de la mesa: colombiano, extranjero con +, vacío o el del censo', () => {
+    for (const v of ['', '3001234567', '300 123 4567', '573001234567', '+57 300-123-4567', '+34600111222']) expect(problemaCelular(v)).toBeNull()
+    for (const v of ['300123456', '30012345678', '6015551234', '+57300123456', '34600111222', 'abc']) expect(problemaCelular(v)).toContain('10 dígitos')
+    expect(problemaCelular('34600111222', '34600111222')).toBeNull()
   })
 
   it('valida el paquete igual que el backend', () => {

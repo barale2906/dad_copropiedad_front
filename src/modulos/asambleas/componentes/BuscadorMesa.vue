@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Búsqueda en el padrón por código del bien o documento. «Registrar» inscribe **en un toque** al
- * representante con todos sus bienes libres; «Con poder» registra a otra persona como apoderada
+ * Búsqueda en el padrón por código del bien o documento. «Registrar» abre el campo del celular (con el del
+ * censo ya escrito y seleccionado) y con Enter inscribe al representante con todos sus bienes libres y ese
+ * número para votar por WhatsApp; vacío, se registra igual. «Con poder» registra a otra persona como apoderada
  * de ese bien (con el soporte si la asamblea lo exige). Si alguien adelantó el registro de ese
  * inmueble con su código, el resultado lo muestra y la mesa lo aprueba desde aquí («Aprobar en la
  * sala» cuenta para el quórum en ese momento) o corrige sus datos («Corregir datos»: nombre, documento y
@@ -28,7 +29,7 @@ import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { buscarEnMesa, registrarAsistente } from '../api'
-import { bienesDelRepresentante } from '../reglas'
+import { bienesDelRepresentante, problemaCelular } from '../reglas'
 
 const props = defineProps<{ entidadId: string; reunionId: string; modalidad: Modalidad; exigeSoporte: boolean; autorizarTardio?: boolean }>()
 const emit = defineEmits<{ registrado: [r: RegistroAsistente]; agregarInmueble: [asistenteId: string]; aprobarPendiente: [autorregistroId: string, enSala: boolean]; corregirPendiente: [autorregistroId: string] }>()
@@ -40,18 +41,21 @@ const errorBusqueda = ref<string | null>(null)
 let temporizador: ReturnType<typeof setTimeout> | undefined
 let turno = 0
 
-// Registro del representante (un toque)
-const registrar = useAccion((clave, c: CoincidenciaMesa, rotulo?: string) =>
+// Registro del representante, con el celular que da en la mesa o con su rótulo
+const registrar = useAccion((clave, c: CoincidenciaMesa, medio: { telefono?: string; rotulo?: string }) =>
   registrarAsistente(
     props.entidadId,
     props.reunionId,
-    { persona_id: c.representante_persona_id, bienes_propios: bienesDelRepresentante(c, coincidencias.value), telefono: c.representante_telefono, rotulo: rotulo ?? null, metodo: 'mesa', autorizar_tardio: props.autorizarTardio ?? false },
+    { persona_id: c.representante_persona_id, bienes_propios: bienesDelRepresentante(c, coincidencias.value), telefono: medio.telefono || c.representante_telefono, rotulo: medio.rotulo ?? null, metodo: 'mesa', autorizar_tardio: props.autorizarTardio ?? false },
     clave,
   ),
 )
 
-// Rótulo del representante: el bien de la card que tiene el campo abierto y el código que se lee.
-const rotuloAbierto = ref<string | null>(null)
+// El campo abierto en la card de un bien (uno a la vez): el celular de «Registrar» o el lector de «Rótulo».
+type Medio = 'celular' | 'rotulo'
+const captura = ref<{ bien: string; medio: Medio } | null>(null)
+const celular = ref('')
+const errorCelular = ref<string | null>(null)
 const codigoRotulo = ref('')
 
 // Registro con poder
@@ -106,7 +110,7 @@ function buscar(t: string, espera = 300) {
 }
 
 watch(texto, (t) => {
-  rotuloAbierto.value = null
+  captura.value = null
   buscar(t)
 })
 
@@ -126,26 +130,40 @@ defineExpose({ repetir, enfocar })
 
 const enSalaSePuede = computed(() => props.modalidad === 'presencial' || props.modalidad === 'mixta')
 
-async function registrarRepresentante(c: CoincidenciaMesa) {
-  const r = await registrar.ejecutar(c)
-  if (!r.ok) return
-  texto.value = ''
-  emit('registrado', r.valor)
-}
+const capturando = (c: CoincidenciaMesa, medio: Medio) => captura.value?.bien === c.bien_privado_id && captura.value.medio === medio
 
-/** Abre (o cierra) el campo del lector en la card de ese bien y deja el cursor en él. */
-async function alternarRotulo(c: CoincidenciaMesa) {
+/** Abre (o cierra) el campo del celular o del rótulo en la card de ese bien y deja el cursor en él. */
+async function alternarCaptura(c: CoincidenciaMesa, medio: Medio) {
   registrar.reiniciar()
   codigoRotulo.value = ''
-  rotuloAbierto.value = rotuloAbierto.value === c.bien_privado_id ? null : c.bien_privado_id
-  if (!rotuloAbierto.value) return
+  celular.value = c.representante_telefono ?? ''
+  errorCelular.value = null
+  captura.value = capturando(c, medio) ? null : { bien: c.bien_privado_id, medio }
+  if (!captura.value) return
   await nextTick()
-  raiz.value?.querySelector<HTMLInputElement>('.campo-rotulo input')?.focus()
+  const campo = raiz.value?.querySelector<HTMLInputElement>('.campo-captura input')
+  campo?.focus()
+  campo?.select() // lo que se digite reemplaza el celular del censo
 }
 
-function cerrarRotulo() {
-  rotuloAbierto.value = null
+function cerrarCaptura() {
+  captura.value = null
   enfocar()
+}
+
+/** Enter en el celular: registra al representante con ese número. */
+async function registrarConCelular(c: CoincidenciaMesa) {
+  errorCelular.value = problemaCelular(celular.value, c.representante_telefono)
+  if (errorCelular.value) return
+  if (registrar.error.value) registrar.reiniciar()
+  const r = await registrar.ejecutar(c, { telefono: celular.value.trim() })
+  if (r.ok) terminar(r.valor)
+}
+
+function terminar(r: RegistroAsistente) {
+  captura.value = null
+  texto.value = ''
+  emit('registrado', r)
 }
 
 /** Enter del lector: registra al representante con el rótulo leído. */
@@ -154,14 +172,12 @@ async function registrarConRotulo(c: CoincidenciaMesa) {
   if (!codigo) return
   // El back guarda también las respuestas de error de una clave: cada lectura lleva la suya.
   if (registrar.error.value) registrar.reiniciar()
-  const r = await registrar.ejecutar(c, codigo)
+  const r = await registrar.ejecutar(c, { rotulo: codigo })
   if (!r.ok) {
     codigoRotulo.value = '' // el campo sigue abierto: la próxima lectura no se pega a la anterior
     return
   }
-  rotuloAbierto.value = null
-  texto.value = ''
-  emit('registrado', r.valor)
+  terminar(r.valor)
 }
 
 function abrirPoder(c: CoincidenciaMesa) {
@@ -302,16 +318,16 @@ onBeforeUnmount(() => clearTimeout(temporizador))
         >
           <HudBoton
             v-if="c.representante_persona_id"
-            :cargando="registrar.cargando.value"
-            @click="registrarRepresentante(c)"
+            :aria-expanded="capturando(c, 'celular')"
+            @click="alternarCaptura(c, 'celular')"
           >
             Registrar<span class="solo-lector"> a {{ c.representante_nombre }} con {{ c.codigo }}</span>
           </HudBoton>
           <HudBoton
             v-if="c.representante_persona_id"
             variante="secundario"
-            :aria-expanded="rotuloAbierto === c.bien_privado_id"
-            @click="alternarRotulo(c)"
+            :aria-expanded="capturando(c, 'rotulo')"
+            @click="alternarCaptura(c, 'rotulo')"
           >
             Rótulo<span class="solo-lector"> de {{ c.representante_nombre }} con {{ c.codigo }}</span>
           </HudBoton>
@@ -323,8 +339,33 @@ onBeforeUnmount(() => clearTimeout(temporizador))
           </HudBoton>
         </div>
         <form
-          v-if="rotuloAbierto === c.bien_privado_id"
-          class="campo-rotulo"
+          v-if="capturando(c, 'celular')"
+          class="campo-captura campo-celular"
+          novalidate
+          @submit.prevent="registrarConCelular(c)"
+        >
+          <HudCampo
+            v-model="celular"
+            etiqueta="Celular para votar por WhatsApp"
+            tipo="tel"
+            autocompletar="off"
+            :maximo="20"
+            :error="errorCelular"
+            :ayuda="c.representante_telefono
+              ? 'Confirme el del censo o escriba otro y pulse Enter para registrar. Vacío, se usa el del censo. Escape cancela.'
+              : 'Escríbalo y pulse Enter para registrar. Vacío, se registra sin WhatsApp. Escape cancela.'"
+            @keydown.esc.stop="cerrarCaptura"
+          />
+          <HudBoton
+            tipo="submit"
+            :cargando="registrar.cargando.value"
+          >
+            Guardar y registrar
+          </HudBoton>
+        </form>
+        <form
+          v-if="capturando(c, 'rotulo')"
+          class="campo-captura campo-rotulo"
           novalidate
           @submit.prevent="registrarConRotulo(c)"
         >
@@ -334,7 +375,7 @@ onBeforeUnmount(() => clearTimeout(temporizador))
             autocompletar="off"
             :maximo="32"
             ayuda="Pase el rótulo por el lector: al terminar (Enter) se registra a la persona con ese rótulo. Escape cancela."
-            @keydown.esc.stop="cerrarRotulo"
+            @keydown.esc.stop="cerrarCaptura"
           />
         </form>
       </li>
@@ -442,7 +483,18 @@ onBeforeUnmount(() => clearTimeout(temporizador))
 
 <style scoped src="../vistas/asambleas.css"></style>
 <style scoped>
-.campo-rotulo {
+.campo-captura {
   flex: 1 1 100%;
+}
+
+/* El botón es para tabletas y celulares, cuyo teclado numérico puede no tener Enter. */
+.campo-celular {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.campo-celular > :first-child {
+  width: 100%;
 }
 </style>

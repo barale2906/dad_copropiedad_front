@@ -488,3 +488,17 @@ export const MAX_VIDEO_MB = 24
 
 /** Tamaño de un video para mostrar: MB con un decimal (o KB si es muy pequeño). */
 export const tamanoVideo = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
+
+/**
+ * Problema del celular que se digita en la mesa, o `null` si sirve. Vacío sirve (hay quien no tiene) y el
+ * que ya estaba en el censo se acepta tal cual. Sin indicativo debe ser un celular colombiano; uno de otro
+ * país se escribe con `+`: así un dígito de más o de menos no se guarda como si fuera un número extranjero.
+ */
+export function problemaCelular(valor: string, delCenso?: string | null): string | null {
+  const v = valor.trim()
+  if (!v || v === delCenso?.trim()) return null
+  const digitos = v.replace(/[\s()+-]/g, '')
+  const colombiano = /^(57)?3\d{9}$/.test(digitos)
+  const extranjero = v.startsWith('+') && /^(?!57)[1-9]\d{7,14}$/.test(digitos)
+  return colombiano || extranjero ? null : 'Escriba un celular de 10 dígitos (3001234567) o, si es de otro país, con + e indicativo.'
+}

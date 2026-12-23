@@ -52,6 +52,7 @@ test.describe('asambleas', () => {
     await page.getByLabel('Mostrar la papeleta (QR) del asistente al registrarlo').check()
     await page.getByLabel('Buscar en el padrón').fill('T1-401')
     await page.getByRole('list', { name: 'Coincidencias en el padrón' }).getByRole('button', { name: /Registrar a Titular T1-401/ }).click()
+    await page.getByLabel('Celular para votar por WhatsApp').press('Enter')
     const papeleta = page.getByRole('region', { name: 'Papeleta de Titular T1-401' })
     await expect(papeleta).toBeVisible()
     const ancho = page.viewportSize()!.width
@@ -91,19 +92,24 @@ test.describe('asambleas', () => {
     await expect(coincidencias.getByRole('listitem').nth(0).getByRole('button').nth(1)).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(campo).toBeFocused()
-    // Registrar sin tocar el ratón: Intro sobre el primer resultado y el cursor regresa al campo.
+    // Registrar sin tocar el ratón: Intro sobre el primer resultado, el celular, Intro y el cursor regresa al campo.
     await campo.fill('T1-401')
     await campo.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(page.getByLabel('Celular para votar por WhatsApp')).toBeFocused()
+    await page.keyboard.type('3009876543') // reemplaza el del censo, que llega seleccionado
+    await expect(page.getByLabel('Celular para votar por WhatsApp')).toHaveValue('3009876543')
     await page.keyboard.press('Enter')
     await expect(page.getByRole('status').filter({ hasText: 'Titular T1-401 registrado' })).toBeVisible()
     await expect(campo).toBeFocused()
   })
 
-  test('la mesa registra en un toque y exige el soporte de los poderes', async ({ page }) => {
+  test('la mesa registra con el celular y exige el soporte de los poderes', async ({ page }) => {
     await abrir(page, `registro/${vid(4003)}`)
     await page.getByLabel('Buscar en el padrón').fill('T1-401')
     const coincidencias = page.getByRole('list', { name: 'Coincidencias en el padrón' })
     await coincidencias.getByRole('button', { name: /Registrar a Titular T1-401/ }).click()
+    await page.getByLabel('Celular para votar por WhatsApp').press('Enter')
     await expect(page.getByRole('status').filter({ hasText: 'Titular T1-401 registrado con 1 bien(es)' })).toBeVisible()
     // La papeleta es opcional (apagada por omisión): no estorba el registro y el cursor vuelve al campo de búsqueda.
     await expect(page.getByRole('region', { name: /Papeleta de/ })).toHaveCount(0)
