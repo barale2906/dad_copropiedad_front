@@ -8,6 +8,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { CampanaCenso, RespuestaCampana } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { fechaHora } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -133,12 +134,12 @@ onMounted(cargar)
         >
           {{ c.por_atender }} por atender
         </HudInsignia>
-        <HudBoton
-          variante="fantasma"
+        <HudAccion
+          icono="mensajes"
           @click="ver(c)"
         >
           Ver respuestas<span class="solo-lector"> de la campaña del {{ fechaHora(c.campana.creada_en, zona) }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
     <HudTabla
@@ -163,13 +164,13 @@ onMounted(cargar)
         </span>
       </template>
       <template #celda-acciones="{ fila }">
-        <HudBoton
+        <HudAccion
           v-if="editable && fila.respuesta === 'cambios' && !fila.atendida_en"
-          variante="secundario"
+          icono="aplicar"
           @click="marcar(fila)"
         >
           Marcar atendida<span class="solo-lector"> la respuesta de {{ fila.codigo }}</span>
-        </HudBoton>
+        </HudAccion>
         <span
           v-else-if="fila.atendida_en"
           class="texto-2"

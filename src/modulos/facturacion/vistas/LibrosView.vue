@@ -9,11 +9,10 @@ import { computed, ref } from 'vue'
 import type { Descarga } from '@/api/archivos'
 import { useAccion } from '@/composables/useAccion'
 import { hoyEn } from '@/formato/fechas'
-import HudBoton from '@/hud/componentes/HudBoton.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudFecha from '@/hud/componentes/HudFecha.vue'
 import HudPanel from '@/hud/componentes/HudPanel.vue'
 import { useEntidad } from '@/stores/entidad'
-import IDescargar from '~icons/tabler/download'
 import { libroCompras, libroVentas, type Periodo, paquetePeriodo } from '../api'
 
 type Tipo = 'ventas' | 'compras' | 'paquete'
@@ -86,13 +85,13 @@ async function alDescargar(tipo: Tipo) {
           <strong>{{ a.texto }}</strong>
           <small>{{ a.ayuda }}</small>
         </span>
-        <HudBoton
-          variante="secundario"
+        <HudAccion
+          icono="descargar"
           :cargando="descargar.cargando.value"
           @click="alDescargar(a.tipo)"
         >
-          <IDescargar aria-hidden="true" /> Descargar<span class="solo-lector"> {{ a.texto }}</span>
-        </HudBoton>
+           Descargar<span class="solo-lector"> {{ a.texto }}</span>
+        </HudAccion>
       </li>
     </ul>
     <p

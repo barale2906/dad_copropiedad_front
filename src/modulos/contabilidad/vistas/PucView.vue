@@ -9,6 +9,7 @@ import type { CambioCuentaContable, CentroCosto, CuentaContable, NivelCuenta, Nu
 import { useAccion } from '@/composables/useAccion'
 import { usePestana } from '@/composables/usePestana'
 import { opcionesDe } from '@/composables/textos-acceso'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -222,13 +223,13 @@ onMounted(cargar)
             {{ reglas(fila) }}
           </template>
           <template #celda-acciones="{ fila }">
-            <HudBoton
+            <HudAccion
               v-if="configura"
-              variante="fantasma"
+              icono="editar"
               @click="editandoCuenta = fila"
             >
               Editar<span class="solo-lector"> la cuenta {{ fila.codigo }}</span>
-            </HudBoton>
+            </HudAccion>
           </template>
         </HudTabla>
         <p
@@ -289,13 +290,13 @@ onMounted(cargar)
           <HudInsignia :tono="c.activo ? 'exito' : 'neutro'">
             {{ c.activo ? 'Activo' : 'Inactivo' }}
           </HudInsignia>
-          <HudBoton
+          <HudAccion
             v-if="configura"
-            variante="fantasma"
+            icono="editar"
             @click="abrirCentro(c)"
           >
             Editar<span class="solo-lector"> el centro {{ c.codigo }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
     </template>

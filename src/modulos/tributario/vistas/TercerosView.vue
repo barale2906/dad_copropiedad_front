@@ -11,6 +11,7 @@ import { useAccion } from '@/composables/useAccion'
 import { useListado } from '@/composables/useListado'
 import { documentoLegible, REGIMEN_IVA, TIPO_PERSONA } from '@/formato/tributario'
 import FormularioTercero from '@/hud/componentes/FormularioTercero.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCargarMas from '@/hud/componentes/HudCargarMas.vue'
@@ -129,13 +130,13 @@ async function alGuardar(datos: DatosFiscales) {
         titulo="Terceros"
       >
         <template #celda-acciones="{ fila }">
-          <HudBoton
+          <HudAccion
             v-if="gestiona"
-            variante="fantasma"
+            icono="fiscal"
             @click="editando = fila"
           >
             Datos fiscales<span class="solo-lector"> de {{ fila.nombre }}</span>
-          </HudBoton>
+          </HudAccion>
         </template>
       </HudTabla>
       <HudCargarMas

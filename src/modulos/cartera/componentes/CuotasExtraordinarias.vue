@@ -10,6 +10,7 @@ import type { CuotaExtraordinaria } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { comparar, esDecimal, moneda } from '@/formato/decimales'
 import { hoyEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCampoMonto from '@/hud/componentes/HudCampoMonto.vue'
@@ -115,14 +116,14 @@ onMounted(cargar)
         <HudInsignia :tono="c.estado === 'vigente' ? 'info' : 'neutro'">
           {{ c.estado === 'vigente' ? 'Vigente' : 'Anulada' }}
         </HudInsignia>
-        <HudBoton
+        <HudAccion
           v-if="props.puede && c.estado === 'vigente'"
-          variante="fantasma"
+          icono="anular"
           :cargando="anular.cargando.value"
           @click="alAnular(c)"
         >
           Anular<span class="solo-lector"> {{ c.finalidad }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
     <p

@@ -6,6 +6,7 @@
 import { computed, ref } from 'vue'
 import type { ModuloContribucion } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -55,12 +56,12 @@ async function alAlternar(m: ModuloContribucion) {
         <HudInsignia :tono="m.activo ? 'exito' : 'neutro'">
           {{ m.activo ? 'Activo' : 'Inactivo' }}
         </HudInsignia>
-        <HudBoton
-          variante="fantasma"
+        <HudAccion
+          :icono="m.activo ? 'desactivar' : 'activar'"
           @click="alAlternar(m)"
         >
           {{ m.activo ? 'Desactivar' : 'Activar' }}<span class="solo-lector"> {{ m.nombre }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
     <form

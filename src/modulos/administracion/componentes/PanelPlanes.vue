@@ -5,6 +5,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { Activo, Frecuencia, NuevoPlan, PlanMantenimiento } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { fechaCalendario, hoyEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -169,19 +170,19 @@ onMounted(cargar)
           v-if="puedePlanificar"
           class="botones"
         >
-          <HudBoton
-            variante="secundario"
+          <HudAccion
+            icono="editar"
             @click="abrir(p)"
           >
             Editar<span class="solo-lector"> {{ p.actividad }}</span>
-          </HudBoton>
-          <HudBoton
-            variante="fantasma"
+          </HudAccion>
+          <HudAccion
+            :icono="p.activo ? 'pausar' : 'iniciar'"
             :cargando="pausar.cargando.value"
             @click="cambiar(p)"
           >
             {{ p.activo ? 'Pausar' : 'Reanudar' }}<span class="solo-lector"> {{ p.actividad }}</span>
-          </HudBoton>
+          </HudAccion>
         </div>
       </li>
     </ul>

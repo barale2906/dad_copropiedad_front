@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { mensajeDeError } from '@/api/errores'
 import type { PreguntaFrecuente } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -141,19 +142,19 @@ onMounted(cargar)
           v-if="puedeEditar"
           class="botones"
         >
-          <HudBoton
-            variante="secundario"
+          <HudAccion
+            icono="editar"
             @click="abrir(p)"
           >
             Editar<span class="solo-lector"> {{ p.pregunta }}</span>
-          </HudBoton>
-          <HudBoton
-            variante="fantasma"
+          </HudAccion>
+          <HudAccion
+            :icono="p.activa ? 'desactivar' : 'activar'"
             :cargando="alternar.cargando.value"
             @click="cambiar(p)"
           >
             {{ p.activa ? 'Desactivar' : 'Activar' }}<span class="solo-lector"> {{ p.pregunta }}</span>
-          </HudBoton>
+          </HudAccion>
         </div>
       </li>
     </ol>

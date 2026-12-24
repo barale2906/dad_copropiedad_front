@@ -8,6 +8,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { Puente } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { fechaHora } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -114,20 +115,20 @@ onMounted(cargar)
             v-if="p.estado === 'activo'"
             class="botones"
           >
-            <HudBoton
-              variante="secundario"
+            <HudAccion
+              icono="permisos"
               :cargando="renovar.cargando.value"
               @click="nuevoToken(p)"
             >
               Nuevo token<span class="solo-lector"> para {{ p.nombre }}</span>
-            </HudBoton>
-            <HudBoton
-              variante="fantasma"
+            </HudAccion>
+            <HudAccion
+              icono="quitar"
               :cargando="retirar.cargando.value"
               @click="sacar(p)"
             >
               Retirar<span class="solo-lector"> {{ p.nombre }}</span>
-            </HudBoton>
+            </HudAccion>
           </div>
         </li>
       </ul>

@@ -13,6 +13,7 @@ import { useAdjuntos } from '@/composables/useAdjuntos'
 import { moneda } from '@/formato/decimales'
 import { fechaCalendario, fechaHora } from '@/formato/fechas'
 import HudAdjuntos from '@/hud/componentes/HudAdjuntos.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -219,12 +220,12 @@ onMounted(cargar)
             :key="f.archivo_id"
           >
             <span class="crece">{{ TIPO_ARCHIVO_ACTIVO[f.tipo] }} {{ i + 1 }}</span>
-            <HudBoton
-              variante="fantasma"
+            <HudAccion
+              icono="ver"
               @click="archivos.abrir(f.archivo_id)"
             >
               Ver<span class="solo-lector"> {{ TIPO_ARCHIVO_ACTIVO[f.tipo] }} {{ i + 1 }}</span>
-            </HudBoton>
+            </HudAccion>
           </li>
         </ul>
         <p

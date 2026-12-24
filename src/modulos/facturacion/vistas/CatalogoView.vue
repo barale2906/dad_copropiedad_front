@@ -9,6 +9,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { DatosItemFacturacion, ItemFacturacion } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { moneda } from '@/formato/decimales'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -156,12 +157,12 @@ onMounted(cargar)
         </HudInsignia>
       </template>
       <template #celda-acciones="{ fila }">
-        <HudBoton
-          variante="fantasma"
+        <HudAccion
+          icono="editar"
           @click="abrir(fila)"
         >
           Editar<span class="solo-lector"> {{ fila.codigo }}</span>
-        </HudBoton>
+        </HudAccion>
       </template>
     </HudTabla>
 

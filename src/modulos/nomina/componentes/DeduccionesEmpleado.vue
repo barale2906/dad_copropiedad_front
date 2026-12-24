@@ -14,6 +14,7 @@ import { moneda } from '@/formato/decimales'
 import { fechaCalendario } from '@/formato/fechas'
 import { TIPO_DEDUCCION } from '@/formato/nomina'
 import HudAdjuntos from '@/hud/componentes/HudAdjuntos.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampoMonto from '@/hud/componentes/HudCampoMonto.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -144,13 +145,13 @@ onMounted(cargar)
           v-if="d.tipo !== 'dependientes'"
           class="cifra"
         >{{ moneda(d.valor_mensual) }} al mes</span>
-        <HudBoton
+        <HudAccion
           v-if="puedeGestionar && !d.vigente_hasta"
-          variante="fantasma"
+          icono="terminar"
           @click="pedirTerminar(d)"
         >
           Terminar<span class="solo-lector"> la deducción {{ TIPO_DEDUCCION[d.tipo] }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
     <div

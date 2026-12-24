@@ -4,13 +4,13 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAccion } from '@/composables/useAccion'
 import { fechaHora } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudPanel from '@/hud/componentes/HudPanel.vue'
 import { useCuenta } from '@/stores/cuenta'
 import { useEntidad } from '@/stores/entidad'
-import IBorrar from '~icons/tabler/trash'
 
 const cuenta = useCuenta()
 const entidad = useEntidad()
@@ -87,14 +87,13 @@ onMounted(cargar)
           <strong>{{ d.nombre ?? (d.plataforma === 'ios' ? 'iPhone' : 'Android') }}</strong>
           <small>Desde {{ fechaHora(d.registrado_en, entidad.zonaHoraria) }}</small>
         </span>
-        <button
-          type="button"
-          class="quitar"
-          :disabled="quitar.cargando.value"
+        <HudAccion
+          icono="quitar"
+          :deshabilitado="quitar.cargando.value"
           @click="quitar.ejecutar(d.id)"
         >
-          <IBorrar aria-hidden="true" /><span class="solo-lector">Quitar {{ d.nombre ?? d.plataforma }}</span>
-        </button>
+          Quitar<span class="solo-lector"> {{ d.nombre ?? d.plataforma }}</span>
+        </HudAccion>
       </li>
     </ul>
     <p
@@ -173,23 +172,6 @@ h3 {
 
 small {
   color: var(--texto-3);
-}
-
-.quitar {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--linea);
-  background: none;
-  color: var(--texto-2);
-  font-size: 18px;
-  cursor: pointer;
-}
-
-.quitar:hover {
-  color: var(--magenta);
-  border-color: var(--magenta);
 }
 
 .error {

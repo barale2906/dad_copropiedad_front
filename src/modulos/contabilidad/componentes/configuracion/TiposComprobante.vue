@@ -3,6 +3,7 @@
 import { computed, ref } from 'vue'
 import type { TipoComprobante } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -112,13 +113,13 @@ async function alGuardar() {
         <HudInsignia :tono="t.activo ? 'exito' : 'neutro'">
           {{ t.activo ? 'Activo' : 'Inactivo' }}
         </HudInsignia>
-        <HudBoton
+        <HudAccion
           v-if="editable"
-          variante="fantasma"
+          icono="editar"
           @click="abrir(t)"
         >
           Editar<span class="solo-lector"> el tipo {{ t.codigo }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
     <HudDialogo

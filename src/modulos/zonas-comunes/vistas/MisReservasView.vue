@@ -9,6 +9,7 @@ import type { Reserva } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { comparar, moneda } from '@/formato/decimales'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import { useEntidad } from '@/stores/entidad'
@@ -120,13 +121,13 @@ onMounted(cargar)
       :mostrar-bien="false"
     >
       <template #acciones="{ fila }">
-        <HudBoton
+        <HudAccion
           v-if="accionesDeReserva(fila.estado).includes('cancelar')"
-          variante="fantasma"
+          icono="anular"
           @click="abrirCancelar(fila)"
         >
           Cancelar<span class="solo-lector"> la reserva de {{ fila.recurso_nombre }}</span>
-        </HudBoton>
+        </HudAccion>
       </template>
     </ListaReservas>
 

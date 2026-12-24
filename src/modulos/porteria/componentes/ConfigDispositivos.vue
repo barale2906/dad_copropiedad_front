@@ -5,6 +5,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { DispositivoAcceso, Puente, PuntoAcceso, TipoDispositivoAcceso } from '@/api/tipos'
 import { opcionesDe } from '@/composables/textos-acceso'
 import { useAccion } from '@/composables/useAccion'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -96,13 +97,13 @@ onMounted(cargar)
             <strong>{{ TIPO_DISPOSITIVO[d.tipo] }} · {{ d.fabricante }}{{ d.modelo ? ` ${d.modelo}` : '' }}</strong>
             <small>{{ nombrePunto(d.punto_acceso_id) }} · {{ nombrePuente(d.puente_id) }}</small>
           </span>
-          <HudBoton
-            variante="fantasma"
+          <HudAccion
+            :icono="d.activo === false ? 'activar' : 'desactivar'"
             :cargando="alternar.cargando.value"
             @click="cambiar(d)"
           >
             {{ d.activo === false ? 'Activar' : 'Desactivar' }}<span class="solo-lector"> {{ TIPO_DISPOSITIVO[d.tipo] }} {{ d.fabricante }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
       <p

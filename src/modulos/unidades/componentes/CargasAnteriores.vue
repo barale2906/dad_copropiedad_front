@@ -9,7 +9,7 @@ import { useAccion } from '@/composables/useAccion'
 import { useListado } from '@/composables/useListado'
 import { fechaHora } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
-import HudBoton from '@/hud/componentes/HudBoton.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudCargarMas from '@/hud/componentes/HudCargarMas.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -132,14 +132,14 @@ async function revertir(motivo: string) {
             {{ revisarla.error.value }}
           </p>
         </div>
-        <HudBoton
+        <HudAccion
           v-if="c.estado === 'aplicada'"
-          variante="secundario"
+          icono="deshacer"
           :cargando="elegida?.id === c.id && revisarla.cargando.value"
           @click="pedirReversion(c)"
         >
           Revertir
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
     <HudCargarMas

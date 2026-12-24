@@ -9,6 +9,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { Restriccion } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { aUtc, fecha } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -170,12 +171,12 @@ onMounted(cargar)
         Desde {{ fecha(fila.desde, zona) }}{{ fila.hasta ? ` hasta ${fecha(fila.hasta, zona)}` : ' (indefinida)' }}
       </template>
       <template #celda-acciones="{ fila }">
-        <HudBoton
-          variante="fantasma"
+        <HudAccion
+          icono="liberar"
           @click="abrirLevantar(fila)"
         >
           Levantar<span class="solo-lector"> la restricción de {{ bienes.codigo(fila.bien_privado_id) }}</span>
-        </HudBoton>
+        </HudAccion>
       </template>
     </HudTabla>
 

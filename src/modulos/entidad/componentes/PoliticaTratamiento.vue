@@ -9,6 +9,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { Politica } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { aUtc, fechaHora } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -148,13 +149,13 @@ onMounted(cargar)
               {{ v.texto }}
             </p>
           </details>
-          <HudBoton
+          <HudAccion
             v-if="v.archivo_id"
-            variante="fantasma"
+            icono="pdf"
             @click="abrir(v.archivo_id)"
           >
             Abrir el PDF<span class="solo-lector"> de la versión {{ v.version }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ol>
       <p

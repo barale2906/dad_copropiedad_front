@@ -10,6 +10,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { Cuadro, DetalleCuadro, RevisionCuadro } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { fecha } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -302,12 +303,12 @@ onMounted(cargar)
           </HudInsignia>
         </template>
         <template #celda-acciones="{ fila }">
-          <HudBoton
+          <HudAccion
+            :icono="fila.estado === 'borrador' && puedeEditar ? 'editar' : 'ver'"
             :a="ruta(fila.id)"
-            variante="fantasma"
           >
             {{ fila.estado === 'borrador' && puedeEditar ? 'Editar' : 'Ver' }}<span class="solo-lector"> el cuadro {{ fila.version }}</span>
-          </HudBoton>
+          </HudAccion>
         </template>
       </HudTabla>
     </template>

@@ -7,7 +7,7 @@
 import { computed, ref } from 'vue'
 import type { EntidadPlataforma, Modulo } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
-import HudBoton from '@/hud/componentes/HudBoton.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { habilitarModulo, terminarModulo } from '../api-clientes'
 import { modulosDe, NOMBRE_MODULO, textoCobro } from '../reglas'
@@ -58,14 +58,14 @@ async function alternar(m: Modulo) {
       <HudInsignia :tono="activo(m) ? 'exito' : 'neutro'">
         {{ activo(m) ? 'Contratado' : 'Sin contratar' }}
       </HudInsignia>
-      <HudBoton
+      <HudAccion
         v-if="puedeGestionar"
-        :variante="activo(m) ? 'fantasma' : 'secundario'"
+        :icono="activo(m) ? 'desactivar' : 'activar'"
         :cargando="enCurso === m"
         @click="alternar(m)"
       >
         {{ activo(m) ? 'Apagar' : 'Habilitar' }}<span class="solo-lector"> {{ NOMBRE_MODULO[m] }}</span>
-      </HudBoton>
+      </HudAccion>
     </li>
   </ul>
   <p

@@ -11,6 +11,7 @@ import { useListado } from '@/composables/useListado'
 import { moneda, numero } from '@/formato/decimales'
 import { fecha, fechaCalendario, hoyEn } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCargarMas from '@/hud/componentes/HudCargarMas.vue'
@@ -205,12 +206,12 @@ function enviarCalculo() {
           <HudInsignia :tono="ESTADO_CORTE[c.estado].tono">
             {{ ESTADO_CORTE[c.estado].texto }}
           </HudInsignia>
-          <HudBoton
-            variante="fantasma"
+          <HudAccion
+            icono="abrir"
             @click="abrir(c)"
           >
             Abrir<span class="solo-lector"> el corte de {{ nombreDe(c) }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
       <HudCargarMas

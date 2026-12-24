@@ -13,6 +13,7 @@ import { moneda } from '@/formato/decimales'
 import { numeroDocumento } from '@/formato/facturacion'
 import { fechaHora } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -158,13 +159,13 @@ onMounted(cargar)
         <HudInsignia :tono="ESTADO_DOCUMENTO[d.estado].tono">
           {{ ESTADO_DOCUMENTO[d.estado].texto }}
         </HudInsignia>
-        <HudBoton
+        <HudAccion
           v-if="emite && d.tipo === 'documento_soporte' && d.estado === 'validado' && !ajustados.has(d.id)"
-          variante="fantasma"
+          icono="anular"
           @click="ajustando = d"
         >
           Anular con nota de ajuste<span class="solo-lector"> {{ numeroDocumento(d) }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
 

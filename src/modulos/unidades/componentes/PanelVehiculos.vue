@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ErrorApi, mensajeDeError } from '@/api/errores'
 import type { TipoVehiculo, Vehiculo } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -155,13 +156,13 @@ onMounted(cargar)
         </span>
       </template>
       <template #celda-acciones="{ fila }">
-        <HudBoton
+        <HudAccion
           v-if="editable"
-          variante="fantasma"
+          icono="quitar"
           @click="abrirRetirar(fila)"
         >
           Retirar<span class="solo-lector"> el vehículo {{ fila.placa }}</span>
-        </HudBoton>
+        </HudAccion>
       </template>
     </HudTabla>
 

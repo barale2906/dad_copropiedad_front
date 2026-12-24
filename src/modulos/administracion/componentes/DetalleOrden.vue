@@ -14,6 +14,7 @@ import { moneda, sumar } from '@/formato/decimales'
 import { fechaCalendario, fechaHora } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
 import HudAdjuntos from '@/hud/componentes/HudAdjuntos.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCampoMonto from '@/hud/componentes/HudCampoMonto.vue'
@@ -281,12 +282,12 @@ onMounted(() => {
             :key="e.archivo_id"
           >
             <span class="crece">{{ MOMENTO_EVIDENCIA[e.momento] }} · evidencia {{ i + 1 }}</span>
-            <HudBoton
-              variante="fantasma"
+            <HudAccion
+              icono="ver"
               @click="evidencias.abrir(e.archivo_id)"
             >
               Ver<span class="solo-lector"> evidencia {{ i + 1 }}</span>
-            </HudBoton>
+            </HudAccion>
           </li>
         </ul>
         <template v-if="acciones.includes('evidencias')">

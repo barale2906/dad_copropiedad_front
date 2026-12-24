@@ -14,6 +14,7 @@ import { moneda, numero } from '@/formato/decimales'
 import { fechaCalendario, hoyEn } from '@/formato/fechas'
 import { TIPO_NOVEDAD } from '@/formato/nomina'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -209,13 +210,13 @@ onMounted(cargar)
         <span class="cifra">{{ cantidadDe(fila) }}</span>
       </template>
       <template #celda-acciones="{ fila }">
-        <HudBoton
+        <HudAccion
           v-if="fila.anulable"
-          variante="fantasma"
+          icono="anular"
           @click="pedirAnular(fila)"
         >
           Anular<span class="solo-lector"> {{ fila.tipoTexto }} de {{ fila.empleado }}</span>
-        </HudBoton>
+        </HudAccion>
       </template>
     </HudTabla>
 

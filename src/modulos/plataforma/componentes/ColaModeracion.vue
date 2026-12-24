@@ -6,7 +6,7 @@
  */
 import { ref } from 'vue'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
-import HudBoton from '@/hud/componentes/HudBoton.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import type { Tono } from '../reglas'
 
@@ -85,18 +85,20 @@ defineExpose({ cerrar })
         </li>
       </ul>
       <div class="botones">
-        <HudBoton
+        <HudAccion
+          icono="aprobar"
+          principal
           :cargando="procesando === e.id && !abierto"
           @click="emit('aprobar', e.id)"
         >
           {{ textoAprobar }}<span class="solo-lector"> {{ e.titulo }}</span>
-        </HudBoton>
-        <HudBoton
-          variante="secundario"
+        </HudAccion>
+        <HudAccion
+          icono="rechazar"
           @click="pedirRechazo(e)"
         >
           {{ textoRechazar }}<span class="solo-lector"> {{ e.titulo }}</span>
-        </HudBoton>
+        </HudAccion>
       </div>
     </li>
   </ul>

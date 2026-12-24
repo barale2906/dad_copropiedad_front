@@ -13,6 +13,7 @@ import { useAccion } from '@/composables/useAccion'
 import { usePestana } from '@/composables/usePestana'
 import { comparar, moneda } from '@/formato/decimales'
 import { fechaCalendario, fechaHora, hoyEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -309,14 +310,14 @@ watch(corte, () => pestana.value === 'informe' && void cargar())
             >
               Deshecha
             </HudInsignia>
-            <HudBoton
+            <HudAccion
               v-else-if="c.accion === 'conciliar' && concilia"
-              variante="fantasma"
+              icono="deshacer"
               :cargando="deshacer.cargando.value"
               @click="alDeshacer(c)"
             >
               Deshacer<span class="solo-lector"> la conciliación del {{ fechaHora(c.en, zona) }}</span>
-            </HudBoton>
+            </HudAccion>
           </li>
         </ul>
       </HudPanel>

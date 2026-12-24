@@ -10,6 +10,7 @@ import { useAccion } from '@/composables/useAccion'
 import { useBuscarTerceros } from '@/composables/useBuscarTerceros'
 import { opcionesDe } from '@/composables/textos-acceso'
 import { fechaCalendario, hoyEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -182,13 +183,13 @@ onMounted(cargar)
           <HudInsignia :tono="terminados.includes(b) ? 'neutro' : 'exito'">
             {{ terminados.includes(b) ? 'Terminado' : 'Vigente' }}
           </HudInsignia>
-          <HudBoton
+          <HudAccion
             v-if="prepara && !b.vigente_hasta"
-            variante="fantasma"
+            icono="terminar"
             @click="terminando = b"
           >
             Terminar<span class="solo-lector"> la vigencia de {{ conocidos.nombre(b.persona_id, 'esta persona') }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
     </HudPanel>

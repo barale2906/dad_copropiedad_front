@@ -11,6 +11,7 @@ import { catalogoPermisos, crearRol, listarRoles } from '@/api/usuarios'
 import { agruparPermisos } from '@/formato/permisos'
 import { useAccion } from '@/composables/useAccion'
 import FormularioRol from '@/hud/componentes/FormularioRol.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -171,13 +172,13 @@ onMounted(cargar)
         {{ fila.permisos.length }}
       </template>
       <template #celda-acciones="{ fila }">
-        <HudBoton
+        <HudAccion
+          :icono="puedeGestionar && !fila.es_plantilla ? 'editar' : 'ver'"
           :a="rutaRol(fila.id)"
-          variante="fantasma"
         >
           {{ puedeGestionar && !fila.es_plantilla ? 'Editar permisos' : 'Ver permisos' }}<span class="solo-lector">
             de {{ fila.nombre }}</span>
-        </HudBoton>
+        </HudAccion>
       </template>
     </HudTabla>
 

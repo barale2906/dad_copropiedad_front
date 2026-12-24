@@ -11,6 +11,7 @@ import { useAccion } from '@/composables/useAccion'
 import { useAdjuntos } from '@/composables/useAdjuntos'
 import { aUtc, hoyEn, sumarDias } from '@/formato/fechas'
 import HudAdjuntos from '@/hud/componentes/HudAdjuntos.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCampoMonto from '@/hud/componentes/HudCampoMonto.vue'
@@ -145,27 +146,27 @@ onMounted(cargar)
       titulo="Reservas del día"
     >
       <template #acciones="{ fila }">
-        <HudBoton
+        <HudAccion
           v-if="accionesDeReserva(fila.estado).includes('entregar')"
-          variante="secundario"
+          icono="entregar"
           @click="abrir(fila, 'entregar')"
         >
           Entregar<span class="solo-lector"> {{ fila.recurso_nombre }}</span>
-        </HudBoton>
-        <HudBoton
+        </HudAccion>
+        <HudAccion
           v-if="accionesDeReserva(fila.estado).includes('recibir')"
-          variante="secundario"
+          icono="recibir"
           @click="abrir(fila, 'recibir')"
         >
           Recibir<span class="solo-lector"> {{ fila.recurso_nombre }}</span>
-        </HudBoton>
-        <HudBoton
+        </HudAccion>
+        <HudAccion
           v-if="accionesDeReserva(fila.estado).includes('no_asistio')"
-          variante="fantasma"
+          icono="no-asistio"
           @click="abrir(fila, 'no_asistio')"
         >
           No asistió<span class="solo-lector"> a {{ fila.recurso_nombre }}</span>
-        </HudBoton>
+        </HudAccion>
       </template>
     </ListaReservas>
 

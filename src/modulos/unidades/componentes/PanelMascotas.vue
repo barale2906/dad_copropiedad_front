@@ -8,6 +8,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { EspecieMascota, EstadoMascota, Mascota } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { fechaCalendario, hoyEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -178,13 +179,13 @@ onMounted(cargar)
         </span>
       </template>
       <template #celda-acciones="{ fila }">
-        <HudBoton
+        <HudAccion
           v-if="editable"
-          variante="fantasma"
+          icono="editar"
           @click="abrir(fila)"
         >
           Actualizar<span class="solo-lector"> los datos de {{ fila.nombre }}</span>
-        </HudBoton>
+        </HudAccion>
       </template>
     </HudTabla>
 

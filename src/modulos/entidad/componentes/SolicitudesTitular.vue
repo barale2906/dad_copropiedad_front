@@ -10,6 +10,7 @@ import { useAccion } from '@/composables/useAccion'
 import { useListado } from '@/composables/useListado'
 import { fechaCalendario, fechaHora, hoyEn } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCargarMas from '@/hud/componentes/HudCargarMas.vue'
@@ -231,28 +232,28 @@ async function enviarRespuesta() {
         </template>
         <template #celda-acciones="{ fila }">
           <span class="acciones">
-            <HudBoton
+            <HudAccion
               v-if="accionesDeSolicitud(fila).includes('tramitar')"
-              variante="fantasma"
+              icono="tramitar"
               :cargando="tramitar.cargando.value && elegida?.id === fila.id"
               @click="ejecutarTramite(fila)"
             >
               Tramitar<span class="solo-lector"> la solicitud de {{ titular(fila) }}</span>
-            </HudBoton>
-            <HudBoton
+            </HudAccion>
+            <HudAccion
               v-if="accionesDeSolicitud(fila).includes('prorrogar')"
-              variante="fantasma"
+              icono="prorrogar"
               @click="abrirProrroga(fila)"
             >
               Prorrogar<span class="solo-lector"> la solicitud de {{ titular(fila) }}</span>
-            </HudBoton>
-            <HudBoton
+            </HudAccion>
+            <HudAccion
               v-if="accionesDeSolicitud(fila).includes('responder')"
-              variante="secundario"
+              icono="responder"
               @click="abrirRespuesta(fila)"
             >
               Responder<span class="solo-lector"> la solicitud de {{ titular(fila) }}</span>
-            </HudBoton>
+            </HudAccion>
           </span>
         </template>
       </HudTabla>

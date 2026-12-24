@@ -12,6 +12,7 @@ import type { BienCartera, CuentaCobro, EstadoCuenta } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { comparar, moneda } from '@/formato/decimales'
 import { fechaCalendario } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -234,12 +235,12 @@ onMounted(cargar)
             <span>N.º {{ c.numero }} · {{ fechaCalendario(c.periodo) }}</span>
             <strong>{{ moneda(c.total) }}</strong>
             <small>Vence el {{ fechaCalendario(c.vencimiento) }}</small>
-            <HudBoton
-              variante="fantasma"
+            <HudAccion
+              icono="pdf"
               @click="bajar(c)"
             >
-              <IDescargar aria-hidden="true" /> PDF<span class="solo-lector"> de la cuenta de cobro {{ c.numero }}</span>
-            </HudBoton>
+               PDF<span class="solo-lector"> de la cuenta de cobro {{ c.numero }}</span>
+            </HudAccion>
           </li>
         </ul>
       </HudPanel>

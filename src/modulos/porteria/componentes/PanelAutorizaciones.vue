@@ -8,6 +8,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { AutorizacionAcceso } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { aUtc, fecha, hoyEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -141,14 +142,14 @@ watch(
               Desde {{ fecha(a.vigente_desde, zona) }}{{ a.vigente_hasta ? ` hasta ${fecha(a.vigente_hasta, zona)}` : '' }}{{ a.motivo ? ` · ${a.motivo}` : '' }}
             </small>
           </span>
-          <HudBoton
+          <HudAccion
             v-if="a.origen === 'manual' && !a.revocada_en"
-            variante="fantasma"
+            icono="anular"
             :cargando="revocar.cargando.value"
             @click="quitar(a)"
           >
             Revocar<span class="solo-lector"> autorización {{ a.motivo ?? '' }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
       <div class="botones">

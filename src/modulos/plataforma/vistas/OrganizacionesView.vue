@@ -10,6 +10,7 @@ import { useAccion } from '@/composables/useAccion'
 import { fechaHora } from '@/formato/fechas'
 import { TIPO_ORGANIZACION } from '@/formato/organizaciones'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -169,30 +170,32 @@ onMounted(cargar)
           <small>Organización {{ r.organizacion_id.slice(-6) }} · cuenta {{ r.cuenta_id.slice(-6) }}</small>
         </span>
         <div class="botones">
-          <HudBoton
+          <HudAccion
+            icono="aprobar"
+            principal
             :cargando="resolver.cargando.value && !dialogoRechazo"
             @click="aprobar(r)"
           >
             Aprobar
-          </HudBoton>
-          <HudBoton
-            variante="secundario"
+          </HudAccion>
+          <HudAccion
+            icono="rechazar"
             @click="pedirRechazo(r)"
           >
             Rechazar
-          </HudBoton>
-          <HudBoton
-            variante="fantasma"
+          </HudAccion>
+          <HudAccion
+            icono="corregir"
             @click="abrirFicha(r)"
           >
             Corregir ficha
-          </HudBoton>
-          <HudBoton
-            variante="fantasma"
+          </HudAccion>
+          <HudAccion
+            icono="asignar"
             @click="abrirMiembro(r)"
           >
             Agregar miembro
-          </HudBoton>
+          </HudAccion>
         </div>
       </li>
     </ul>

@@ -9,6 +9,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { LineaReglaContable, ReglaContable } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { fechaCalendario, hoyEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -152,13 +153,13 @@ onMounted(cargar)
               :key="i"
             >{{ l.cara === 'debito' ? 'Débito' : 'Crédito' }}: {{ cuenta(l.cuenta_id) }} ({{ l.concepto }})</small>
           </span>
-          <HudBoton
+          <HudAccion
             v-if="editable && g.versiones[0]"
-            variante="fantasma"
+            icono="version"
             @click="nueva(g.versiones[0])"
           >
             Nueva versión<span class="solo-lector"> de {{ g.evento }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
     </template>

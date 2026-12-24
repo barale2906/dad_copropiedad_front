@@ -13,6 +13,7 @@ import { comparar, esDecimal, moneda } from '@/formato/decimales'
 import { hoyEn, sumarDias } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
 import EstadoCuenta from '@/hud/componentes/EstadoCuenta.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCampoMonto from '@/hud/componentes/HudCampoMonto.vue'
@@ -209,19 +210,19 @@ onMounted(async () => {
       >
         <template #acciones="{ obligacion }">
           <span class="botones">
-            <HudBoton
-              variante="fantasma"
+            <HudAccion
+              icono="nota-credito"
               @click="nota = { obligacion, valor: '', motivo: '' }"
             >
               Nota crédito<span class="solo-lector"> a {{ obligacion.concepto_nombre }} de {{ textoPeriodo(obligacion.periodo) }}</span>
-            </HudBoton>
-            <HudBoton
+            </HudAccion>
+            <HudAccion
               v-if="anulable(obligacion)"
-              variante="fantasma"
+              icono="anular"
               @click="anulando = obligacion"
             >
               Anular<span class="solo-lector"> {{ obligacion.concepto_nombre }}</span>
-            </HudBoton>
+            </HudAccion>
           </span>
         </template>
       </EstadoCuenta>

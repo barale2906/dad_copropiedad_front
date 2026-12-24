@@ -5,6 +5,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { NotaEstados } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { hoyEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -104,13 +105,13 @@ watch(anio, cargar, { immediate: true })
             <strong>Nota {{ n.numero }}. {{ n.titulo }} <small>(versión {{ n.version }})</small></strong>
             <span>{{ n.texto }}</span>
           </span>
-          <HudBoton
+          <HudAccion
             v-if="editable"
-            variante="fantasma"
+            icono="editar"
             @click="editar(n)"
           >
             Editar<span class="solo-lector"> la nota {{ n.numero }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ol>
       <form

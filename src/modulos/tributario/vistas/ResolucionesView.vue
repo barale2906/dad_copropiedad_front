@@ -10,6 +10,7 @@ import type { NuevaResolucion, Resolucion, TipoNumeracion } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { opcionesDe } from '@/composables/textos-acceso'
 import { fechaCalendario, hoyEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -140,14 +141,14 @@ onMounted(cargar)
         <HudInsignia :tono="ESTADO_RESOLUCION[estadoResolucion(r, hoy)].tono">
           {{ ESTADO_RESOLUCION[estadoResolucion(r, hoy)].texto }}
         </HudInsignia>
-        <HudBoton
+        <HudAccion
           v-if="configura && estadoResolucion(r, hoy) !== 'vencida'"
-          variante="fantasma"
+          :icono="r.activa ? 'desactivar' : 'activar'"
           :cargando="activar.cargando.value"
           @click="alternar(r)"
         >
           {{ r.activa ? 'Desactivar' : 'Activar' }}<span class="solo-lector"> la resolución {{ r.numero_resolucion }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
     <HudDialogo

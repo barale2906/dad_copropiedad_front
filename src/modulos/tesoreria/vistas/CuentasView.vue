@@ -9,6 +9,7 @@ import { useAccion } from '@/composables/useAccion'
 import { opcionesDe } from '@/composables/textos-acceso'
 import { moneda } from '@/formato/decimales'
 import { hoyEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -163,20 +164,20 @@ onMounted(cargar)
           Inactiva
         </HudInsignia>
         <div class="botones">
-          <HudBoton
+          <HudAccion
             v-if="c.tipo === 'banco' && entidad.tienePermiso('tesoreria.conciliar')"
-            variante="secundario"
+            icono="conciliar"
             :a="ruta('conciliacion', c.id)"
           >
             Conciliar<span class="solo-lector"> {{ c.nombre }}</span>
-          </HudBoton>
-          <HudBoton
+          </HudAccion>
+          <HudAccion
             v-if="configura"
-            variante="fantasma"
+            icono="editar"
             @click="abrir(c)"
           >
             Editar<span class="solo-lector"> {{ c.nombre }}</span>
-          </HudBoton>
+          </HudAccion>
         </div>
       </li>
     </ul>

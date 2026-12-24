@@ -11,6 +11,7 @@ import { listarRoles } from '@/api/usuarios'
 import { useAccion } from '@/composables/useAccion'
 import { moneda } from '@/formato/decimales'
 import { fecha } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -189,20 +190,20 @@ onMounted(cargar)
           v-if="fila.estado === 'vigente'"
           class="acciones"
         >
-          <HudBoton
+          <HudAccion
             v-if="puedeAsignar"
-            variante="fantasma"
+            icono="asignar"
             @click="abrirAsignar(fila)"
           >
             Asignar personal<span class="solo-lector"> de {{ organizacion(fila) }}</span>
-          </HudBoton>
-          <HudBoton
+          </HudAccion>
+          <HudAccion
             v-if="puedeTerminar"
-            variante="fantasma"
+            icono="terminar"
             @click="abrirTerminar(fila)"
           >
             Terminar<span class="solo-lector"> el contrato con {{ organizacion(fila) }}</span>
-          </HudBoton>
+          </HudAccion>
         </span>
       </template>
     </HudTabla>

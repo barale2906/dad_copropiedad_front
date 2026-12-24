@@ -12,7 +12,7 @@ import { moneda, porcentaje } from '@/formato/decimales'
 import { fechaCalendario, hoyEn } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
 import FlujoDosPasos, { type PasoFlujo } from '@/hud/componentes/FlujoDosPasos.vue'
-import HudBoton from '@/hud/componentes/HudBoton.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudFecha from '@/hud/componentes/HudFecha.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -208,19 +208,19 @@ onMounted(cargar)
             <HudInsignia :tono="c.estado === 'anulada' ? 'neutro' : 'exito'">
               {{ c.estado === 'anulada' ? 'Anulada' : 'Contabilizada' }}
             </HudInsignia>
-            <HudBoton
-              variante="fantasma"
+            <HudAccion
+              icono="ver"
               @click="alVerDetalle(c)"
             >
               Detalle<span class="solo-lector"> de {{ textoPeriodo(c.periodo) }}</span>
-            </HudBoton>
-            <HudBoton
+            </HudAccion>
+            <HudAccion
               v-if="c.estado === 'contabilizada'"
-              variante="fantasma"
+              icono="anular"
               @click="anulando = c"
             >
               Anular<span class="solo-lector"> la causación de {{ textoPeriodo(c.periodo) }}</span>
-            </HudBoton>
+            </HudAccion>
           </li>
         </ul>
         <ul

@@ -9,6 +9,7 @@ import { computed, ref, watch } from 'vue'
 import type { Usuario } from '@/api/tipos'
 import { type AsignacionVisible, type EstadoDetalleUsuario, estadoDeUsuario, textoOrigen } from '@/formato/usuarios'
 import EdicionUsuario from './EdicionUsuario.vue'
+import HudAccion from './HudAccion.vue'
 import HudBoton from './HudBoton.vue'
 import HudDialogo from './HudDialogo.vue'
 import HudEstado from './HudEstado.vue'
@@ -132,13 +133,13 @@ async function confirmarQuitar(id: string) {
             <strong>{{ a.rol }}</strong>
             <small v-if="!a.quitable">{{ textoOrigen(a.origen) }}: se retira solo cuando cambie esa condición</small>
           </span>
-          <HudBoton
+          <HudAccion
             v-if="a.quitable && puedeAsignar"
-            variante="fantasma"
+            icono="quitar"
             @click="porQuitar = a"
           >
             Quitar
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
 

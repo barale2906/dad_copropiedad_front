@@ -9,6 +9,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { TipoTitularidad, Titular } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { fecha } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -180,13 +181,13 @@ onMounted(cargar)
           >
             Representante
           </HudInsignia>
-          <HudBoton
+          <HudAccion
             v-if="editaPersonas"
-            variante="fantasma"
+            icono="editar"
             @click="editandoPersona = t.titularidad.persona_id"
           >
             Editar datos<span class="solo-lector"> de {{ t.nombre }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
 

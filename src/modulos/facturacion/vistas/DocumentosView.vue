@@ -14,7 +14,7 @@ import { useRefresco } from '@/composables/useRefresco'
 import { moneda } from '@/formato/decimales'
 import { numeroDocumento } from '@/formato/facturacion'
 import { fechaHora } from '@/formato/fechas'
-import HudBoton from '@/hud/componentes/HudBoton.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -155,28 +155,28 @@ useRefresco(cargar, { cada: 30_000 })
           {{ ESTADO_DOCUMENTO[d.estado].texto }}
         </HudInsignia>
         <span class="botones">
-          <HudBoton
+          <HudAccion
             v-if="emite && reintentable(d)"
-            variante="secundario"
+            icono="actualizar"
             :cargando="reintentar.cargando.value"
             @click="alReintentar(d)"
           >
             Reintentar<span class="solo-lector"> {{ numeroDocumento(d) }}</span>
-          </HudBoton>
-          <HudBoton
+          </HudAccion>
+          <HudAccion
             v-if="d.numero"
-            variante="fantasma"
+            icono="pdf"
             @click="alVerPdf(d)"
           >
             Ver PDF<span class="solo-lector"> de {{ numeroDocumento(d) }}</span>
-          </HudBoton>
-          <HudBoton
+          </HudAccion>
+          <HudAccion
             v-if="d.numero"
-            variante="fantasma"
+            icono="zip"
             @click="alPaquete(d)"
           >
             ZIP<span class="solo-lector"> de {{ numeroDocumento(d) }}</span>
-          </HudBoton>
+          </HudAccion>
         </span>
       </li>
     </ul>

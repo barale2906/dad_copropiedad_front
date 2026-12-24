@@ -12,6 +12,7 @@ import type { DesprendibleDeCuenta } from '@/api/tipos'
 import { moneda } from '@/formato/decimales'
 import { fechaCalendario } from '@/formato/fechas'
 import { ESTADO_PERIODO, textoPeriodo } from '@/formato/nomina'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -119,13 +120,13 @@ onMounted(cargar)
             <HudInsignia :tono="ESTADO_PERIODO[d.estado].tono">
               {{ ESTADO_PERIODO[d.estado].texto }}
             </HudInsignia>
-            <HudBoton
-              variante="secundario"
+            <HudAccion
+              icono="descargar"
               :cargando="pidiendo === d.liquidacion_id"
               @click="descargar(d)"
             >
-              <IDescargar aria-hidden="true" /> Desprendible<span class="solo-lector"> de {{ textoPeriodo(d) }}</span>
-            </HudBoton>
+               Desprendible<span class="solo-lector"> de {{ textoPeriodo(d) }}</span>
+            </HudAccion>
           </li>
         </ul>
         <HudBoton

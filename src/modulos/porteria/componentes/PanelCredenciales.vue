@@ -9,6 +9,8 @@ import { mensajeDeError } from '@/api/errores'
 import type { Credencial, EstadoCredencial, TipoCredencial } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { aUtc, fecha } from '@/formato/fechas'
+import type { NombreAccion } from '@/hud/acciones'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -23,6 +25,7 @@ import { ESTADO_CREDENCIAL, pideValor, rotable, TIPO_CREDENCIAL, TIPOS_EMITIBLES
 
 const props = defineProps<{ entidadId: string; personaId: string; zona: string }>()
 
+const ICONO_ESTADO: Record<EstadoCredencial, NombreAccion> = { activa: 'activar', suspendida: 'pausar', perdida: 'reportar', revocada: 'anular' }
 const ACCION_ESTADO: Record<EstadoCredencial, string> = { activa: 'Reactivar', suspendida: 'Suspender', perdida: 'Reportar perdida', revocada: 'Revocar' }
 
 const estado = ref<'cargando' | 'listo' | 'error'>('cargando')
@@ -174,23 +177,23 @@ watch(
             <small>Desde {{ fecha(c.vigente_desde, zona) }}{{ c.vigente_hasta ? ` hasta ${fecha(c.vigente_hasta, zona)}` : '' }}</small>
           </span>
           <div class="botones">
-            <HudBoton
+            <HudAccion
               v-for="a in transicionesCredencial(c.estado)"
               :key="a"
-              :variante="a === 'activa' ? 'secundario' : 'fantasma'"
+              :icono="ICONO_ESTADO[a]"
               :cargando="cambio.cargando.value"
               @click="cambiar(c, a)"
             >
               {{ ACCION_ESTADO[a] }}<span class="solo-lector"> {{ TIPO_CREDENCIAL[c.tipo] }}</span>
-            </HudBoton>
-            <HudBoton
+            </HudAccion>
+            <HudAccion
               v-if="rotable(c.tipo) && c.estado === 'activa'"
-              variante="fantasma"
+              icono="actualizar"
               :cargando="rotar.cargando.value"
               @click="rotarla(c)"
             >
               Rotar<span class="solo-lector"> {{ TIPO_CREDENCIAL[c.tipo] }}</span>
-            </HudBoton>
+            </HudAccion>
           </div>
         </li>
       </ul>

@@ -13,6 +13,7 @@ import { usePestana } from '@/composables/usePestana'
 import { comparar, esDecimal, moneda } from '@/formato/decimales'
 import { fechaCalendario, hoyEn, sumarDias } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCampoMonto from '@/hud/componentes/HudCampoMonto.vue'
@@ -272,12 +273,12 @@ onMounted(cargar)
               >{{ concepto(a.obligacion_id) }}: {{ moneda(a.valor) }}</small>
               <small v-if="comparar(r.anticipo, '0') > 0">Anticipo: {{ moneda(r.anticipo) }}</small>
             </span>
-            <HudBoton
-              variante="fantasma"
+            <HudAccion
+              icono="anular"
               @click="anulando = r"
             >
               Anular<span class="solo-lector"> el pago de {{ cartera.codigo(r.bien_privado_id) }}</span>
-            </HudBoton>
+            </HudAccion>
           </li>
         </ul>
       </HudPanel>
@@ -380,14 +381,14 @@ onMounted(cargar)
             :etiqueta="`Unidad del recibo de ${moneda(r.valor)}`"
             @update:model-value="destino = { ...destino, [r.id]: $event }"
           />
-          <HudBoton
-            variante="secundario"
+          <HudAccion
+            icono="aplicar"
             :cargando="aplicar.cargando.value"
             :deshabilitado="!destino[r.id]"
             @click="alAplicar(r)"
           >
             Aplicar<span class="solo-lector"> el recibo de {{ moneda(r.valor) }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
       <p

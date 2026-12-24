@@ -10,6 +10,7 @@ import type { DetalleSuscripcion, Producto, Suscripcion } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { leerDecimal, moneda } from '@/formato/decimales'
 import { fechaCalendario, hoyEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCampoMonto from '@/hud/componentes/HudCampoMonto.vue'
@@ -230,12 +231,12 @@ async function enviarCambios() {
         <HudInsignia :tono="ESTADO_SUSCRIPCION[s.estado].tono">
           {{ ESTADO_SUSCRIPCION[s.estado].texto }}
         </HudInsignia>
-        <HudBoton
-          variante="fantasma"
+        <HudAccion
+          icono="abrir"
           @click="abrir(s.id)"
         >
           Abrir<span class="solo-lector"> la suscripción de {{ clientes.nombre(s.entidad_id) }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
     <p
@@ -282,14 +283,14 @@ async function enviarCambios() {
                 v-model="fin"
                 :etiqueta="`Deja de cobrarse ${l.nombre} desde`"
               />
-              <HudBoton
-                variante="fantasma"
+              <HudAccion
+                :icono="terminando === l.id ? 'aprobar' : 'terminar'"
                 :deshabilitado="terminando === l.id && !fin"
                 :cargando="terminar.cargando.value && terminando === l.id"
                 @click="terminando === l.id ? terminarLaLinea(l.id) : pedirFin(l.id)"
               >
                 {{ terminando === l.id ? 'Confirmar fin' : 'Terminar' }}<span class="solo-lector"> {{ l.nombre }}</span>
-              </HudBoton>
+              </HudAccion>
             </template>
           </li>
         </ul>

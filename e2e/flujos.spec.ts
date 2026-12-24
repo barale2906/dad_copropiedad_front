@@ -77,7 +77,9 @@ test.describe('maqueta del conjunto (PH)', () => {
     const panel = page.getByRole('complementary', { name: 'Zona Salón social' })
     await expect(panel).toBeVisible()
     await expect(panel.getByRole('link', { name: /Reservar/ })).toBeVisible()
-    await expect(panel.getByRole('link', { name: /Tablero en vivo/ })).toBeVisible()
+    // De asambleas solo sale el listado: el tablero y las demás pantallas se abren desde cada asamblea.
+    await expect(panel.getByRole('link', { name: /En curso, próximas y anteriores/ })).toBeVisible()
+    await expect(panel.getByRole('link', { name: /Tablero en vivo/ })).toHaveCount(0)
     await expect(page).toHaveURL(/zona=salon-social/)
   })
 

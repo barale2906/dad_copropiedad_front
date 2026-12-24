@@ -8,6 +8,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { NaturalezaParqueadero, OrigenAsignacionParqueadero, Parqueadero, TipoParqueadero } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { aUtc, fecha } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -232,20 +233,20 @@ onMounted(cargar)
       </template>
       <template #celda-acciones="{ fila }">
         <template v-if="puedeAsignar">
-          <HudBoton
+          <HudAccion
             v-if="fila.asignacion"
-            variante="fantasma"
+            icono="liberar"
             @click="abrirLiberar(fila)"
           >
             Liberar<span class="solo-lector"> {{ fila.recurso.parqueadero?.codigo }}</span>
-          </HudBoton>
-          <HudBoton
+          </HudAccion>
+          <HudAccion
             v-else
-            variante="secundario"
+            icono="asignar"
             @click="abrirAsignar(fila)"
           >
             Asignar<span class="solo-lector"> {{ fila.recurso.parqueadero?.codigo }}</span>
-          </HudBoton>
+          </HudAccion>
         </template>
       </template>
     </HudTabla>

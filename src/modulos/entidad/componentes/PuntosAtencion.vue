@@ -8,6 +8,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { Horario, PuntoAtencion, TipoPuntoAtencion } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { fechaCalendario } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -170,13 +171,13 @@ onMounted(cargar)
             {{ fechaCalendario(x.fecha) }}: {{ x.inicio ? 'horario especial' : 'no se atiende' }}{{ x.motivo ? ` (${x.motivo})` : '' }}
           </li>
         </ul>
-        <HudBoton
+        <HudAccion
           v-if="editable"
-          variante="fantasma"
+          icono="horario"
           @click="abrirHorario(p)"
         >
           Cambiar horario<span class="solo-lector"> de {{ p.nombre }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
     <HudBoton

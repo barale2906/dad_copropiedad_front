@@ -14,6 +14,7 @@ import { opcionesDe } from '@/composables/textos-acceso'
 import { leerDecimal, numero } from '@/formato/decimales'
 import { hoyEn, sumarDias } from '@/formato/fechas'
 import { PARAMETRO_LABORAL, TABLA_LABORAL, TIPO_ADMINISTRADORA, UNIDAD_PARAMETRO } from '@/formato/nomina'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -438,12 +439,12 @@ onMounted(cargar)
           <HudInsignia :tono="fila.activa ? 'exito' : 'neutro'">
             {{ fila.activa ? 'Activa' : 'Inactiva' }}
           </HudInsignia>
-          <HudBoton
-            variante="fantasma"
+          <HudAccion
+            :icono="fila.activa ? 'desactivar' : 'activar'"
             @click="alternar(fila)"
           >
             {{ fila.activa ? 'Inactivar' : 'Activar' }}<span class="solo-lector"> {{ fila.nombre }}</span>
-          </HudBoton>
+          </HudAccion>
         </template>
       </HudTabla>
     </EditorTablaNormativa>

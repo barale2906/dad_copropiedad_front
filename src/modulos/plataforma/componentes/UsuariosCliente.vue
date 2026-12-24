@@ -14,6 +14,7 @@ import { useListado } from '@/composables/useListado'
 import { estadoDeUsuario, nombresDeRoles } from '@/formato/usuarios'
 import DetalleUsuario from '@/hud/componentes/DetalleUsuario.vue'
 import FormularioUsuario from '@/hud/componentes/FormularioUsuario.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCargarMas from '@/hud/componentes/HudCargarMas.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -165,12 +166,12 @@ onMounted(async () => {
           <HudInsignia :tono="estadoDeUsuario(u).tono">
             {{ estadoDeUsuario(u).texto }}
           </HudInsignia>
-          <HudBoton
-            variante="fantasma"
+          <HudAccion
+            icono="permisos"
             @click="gestionar(u)"
           >
             Roles<span class="solo-lector"> de {{ u.nombre }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
       <HudCargarMas

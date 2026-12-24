@@ -10,6 +10,7 @@ import type { DestinoCobro, Reserva } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { usePestana } from '@/composables/usePestana'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -182,36 +183,36 @@ onMounted(cargar)
     >
       <template #acciones="{ fila }">
         <template v-if="pestana === 'pendientes'">
-          <HudBoton
-            variante="secundario"
+          <HudAccion
+            icono="aprobar"
             :cargando="aprobar.cargando.value && elegida?.id === fila.id"
             @click="ejecutarAprobar(fila)"
           >
             Aprobar<span class="solo-lector"> la reserva de {{ fila.bien_codigo }}</span>
-          </HudBoton>
-          <HudBoton
-            variante="fantasma"
+          </HudAccion>
+          <HudAccion
+            icono="rechazar"
             @click="abrirRechazo(fila)"
           >
             Rechazar<span class="solo-lector"> la reserva de {{ fila.bien_codigo }}</span>
-          </HudBoton>
+          </HudAccion>
         </template>
         <template v-else>
-          <HudBoton
+          <HudAccion
             v-if="admitePagoManual(fila, destinos[fila.recurso_id])"
-            variante="secundario"
+            icono="pagar"
             @click="abrirPago(fila)"
           >
             Registrar pago<span class="solo-lector"> de {{ fila.bien_codigo }}</span>
-          </HudBoton>
-          <HudBoton
+          </HudAccion>
+          <HudAccion
             v-if="puedeFacturar && admiteFactura(fila, destinos[fila.recurso_id])"
-            variante="secundario"
+            icono="facturar"
             :cargando="facturar.cargando.value && elegida?.id === fila.id"
             @click="ejecutarFactura(fila)"
           >
             Facturar<span class="solo-lector"> la reserva de {{ fila.bien_codigo }}</span>
-          </HudBoton>
+          </HudAccion>
         </template>
       </template>
     </ListaReservas>

@@ -11,6 +11,7 @@ import { useAccion } from '@/composables/useAccion'
 import { useAdjuntos } from '@/composables/useAdjuntos'
 import { aUtc, fechaCalendario, hoyEn } from '@/formato/fechas'
 import HudAdjuntos from '@/hud/componentes/HudAdjuntos.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -203,19 +204,19 @@ onMounted(cargar)
           :vencido="vencida(o)"
         />
         <div class="botones">
-          <HudBoton
-            variante="fantasma"
+          <HudAccion
+            :icono="historial[o.id] ? 'ocultar' : 'historial'"
             @click="verHistorial(o)"
           >
             {{ historial[o.id] ? 'Ocultar' : 'Historial' }}<span class="solo-lector"> de {{ o.nombre }}</span>
-          </HudBoton>
-          <HudBoton
+          </HudAccion>
+          <HudAccion
             v-if="puedePlanificar && o.activa"
-            variante="secundario"
+            icono="aplicar"
             @click="abrirCumplimiento(o)"
           >
             Registrar cumplimiento<span class="solo-lector"> de {{ o.nombre }}</span>
-          </HudBoton>
+          </HudAccion>
         </div>
       </li>
     </ul>

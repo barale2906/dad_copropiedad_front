@@ -10,6 +10,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { TipoRecurso } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { comparar, moneda } from '@/formato/decimales'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -202,12 +203,12 @@ onMounted(cargar)
         </HudInsignia>
       </template>
       <template #celda-acciones="{ fila }">
-        <HudBoton
+        <HudAccion
+          icono="ver"
           :a="ruta(fila.id)"
-          variante="fantasma"
         >
           Ver ficha<span class="solo-lector"> de {{ fila.nombre }}</span>
-        </HudBoton>
+        </HudAccion>
       </template>
     </HudTabla>
   </section>

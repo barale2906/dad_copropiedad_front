@@ -9,6 +9,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { Sorteo } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { aUtc, fecha } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -192,12 +193,12 @@ onMounted(cargar)
         </HudInsignia>
       </template>
       <template #celda-acciones="{ fila }">
-        <HudBoton
+        <HudAccion
+          icono="ver"
           :a="ruta(fila.id)"
-          variante="fantasma"
         >
           Ver<span class="solo-lector"> el sorteo {{ fila.nombre }}</span>
-        </HudBoton>
+        </HudAccion>
       </template>
     </HudTabla>
 

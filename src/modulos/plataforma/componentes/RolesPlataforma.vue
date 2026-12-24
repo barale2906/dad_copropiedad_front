@@ -11,6 +11,7 @@ import { catalogoPermisos } from '@/api/usuarios'
 import { useAccion } from '@/composables/useAccion'
 import { agruparPermisos, diferencia, noOtorgables } from '@/formato/permisos'
 import FormularioRol from '@/hud/componentes/FormularioRol.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -102,13 +103,13 @@ onMounted(async () => {
         <HudInsignia :tono="r.es_plantilla ? 'info' : 'neutro'">
           {{ r.es_plantilla ? 'Plantilla' : 'Propio' }}
         </HudInsignia>
-        <HudBoton
-          variante="fantasma"
+        <HudAccion
+          :icono="elegidoId === r.id ? 'ocultar' : 'ver'"
           :aria-pressed="elegidoId === r.id"
           @click="elegidoId = elegidoId === r.id ? '' : r.id"
         >
           {{ elegidoId === r.id ? 'Ocultar permisos' : 'Ver permisos' }}<span class="solo-lector"> de {{ r.nombre }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
 

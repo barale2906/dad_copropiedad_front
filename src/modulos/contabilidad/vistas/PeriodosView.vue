@@ -10,6 +10,8 @@ import type { PeriodoContable, Reapertura } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { puedeAprobar } from '@/composables/reglas'
 import { fechaHora, hoyEn } from '@/formato/fechas'
+import type { NombreAccion } from '@/hud/acciones'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -40,6 +42,7 @@ const resultado = ref<string | null>(null)
 const meses = computed(() => Array.from({ length: 13 }, (_, k) => ({ mes: k + 1, periodo: lista.value.find((p) => p.mes === k + 1) ?? null })))
 const pendientesDe = (p: PeriodoContable) => solicitudes.value.filter((s) => s.periodo_id === p.id)
 
+const ICONO_ACCION_PERIODO: Record<AccionPeriodo, NombreAccion> = { revision: 'tramitar', cerrar: 'bloquear', devolver: 'deshacer', reabrir: 'liberar' }
 const abrir = useAccion((_c, mes: number) => abrirPeriodo(id.value, anio.value, mes))
 const cambiar = useAccion((_c, p: PeriodoContable, a: Exclude<AccionPeriodo, 'reabrir'>) => cambiarPeriodo(id.value, p.id, ESTADO_DESTINO[a]), { alConflicto: () => cargar() })
 const decidir = useAccion((_c, s: Reapertura, aprobar: boolean) => decidirReapertura(id.value, s.id, aprobar))
@@ -192,24 +195,25 @@ watch(anio, () => {
         </div>
         <small v-if="m.periodo?.cerrado_en">Cerrado el {{ fechaHora(m.periodo.cerrado_en, zona) }}</small>
         <div class="botones">
-          <HudBoton
+          <HudAccion
             v-if="!m.periodo && q.cerrar"
-            variante="secundario"
+            icono="abrir"
             :cargando="abrir.cargando.value"
             @click="alAbrir(m.mes)"
           >
             Abrir<span class="solo-lector"> {{ nombrePeriodo({ anio, mes: m.mes }) }}</span>
-          </HudBoton>
+          </HudAccion>
           <template v-if="m.periodo">
-            <HudBoton
+            <HudAccion
               v-for="a in accionesPeriodo(m.periodo.estado, q)"
               :key="a"
-              :variante="a === 'cerrar' ? 'primario' : 'fantasma'"
+              :icono="ICONO_ACCION_PERIODO[a]"
+              :principal="a === 'cerrar'"
               :cargando="cambiar.cargando.value"
               @click="m.periodo && hacer(m.periodo, a)"
             >
               {{ TEXTO_ACCION_PERIODO[a] }}<span class="solo-lector"> de {{ nombrePeriodo(m.periodo) }}</span>
-            </HudBoton>
+            </HudAccion>
           </template>
         </div>
         <ul
@@ -231,19 +235,21 @@ watch(anio, () => {
               class="botones"
             >
               <template v-if="aprueba && puedeAprobar([s.solicitada_por], cuenta.id)">
-                <HudBoton
+                <HudAccion
+                  icono="aprobar"
+                  principal
                   :cargando="decidir.cargando.value"
                   @click="alDecidir(s, true)"
                 >
                   Aprobar la reapertura
-                </HudBoton>
-                <HudBoton
-                  variante="fantasma"
+                </HudAccion>
+                <HudAccion
+                  icono="rechazar"
                   :cargando="decidir.cargando.value"
                   @click="alDecidir(s, false)"
                 >
                   Rechazar
-                </HudBoton>
+                </HudAccion>
               </template>
               <small v-else>La aprueba otra persona con permiso para hacerlo.</small>
             </div>

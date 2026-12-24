@@ -13,6 +13,7 @@ import { useAdjuntos } from '@/composables/useAdjuntos'
 import { fechaCalendario, fechaHora, hoyEn } from '@/formato/fechas'
 import { CANAL_FACTURACION, RESPONSABILIDAD } from '@/formato/tributario'
 import HudAdjuntos from '@/hud/componentes/HudAdjuntos.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -293,13 +294,15 @@ onMounted(cargar)
             <HudInsignia :tono="p.estado === 'confirmado' ? (p.id === perfil.vigente?.id ? 'exito' : 'neutro') : 'aviso'">
               {{ p.estado === 'borrador' ? 'Borrador' : p.id === perfil.vigente?.id ? 'Vigente' : 'Confirmada' }}
             </HudInsignia>
-            <HudBoton
+            <HudAccion
               v-if="p.estado === 'borrador' && confirma"
+              icono="aprobar"
+              principal
               :cargando="confirmar.cargando.value"
               @click="confirmando = p"
             >
               Confirmar<span class="solo-lector"> la versión {{ p.version }}</span>
-            </HudBoton>
+            </HudAccion>
           </li>
         </ol>
         <p

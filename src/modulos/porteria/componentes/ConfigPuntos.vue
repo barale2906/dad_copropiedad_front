@@ -5,6 +5,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { PuntoAcceso, SentidoAcceso, TipoPuntoAcceso } from '@/api/tipos'
 import { opcionesDe } from '@/composables/textos-acceso'
 import { useAccion } from '@/composables/useAccion'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -84,13 +85,13 @@ onMounted(cargar)
             <strong>{{ p.nombre }}</strong>
             <small>{{ TIPO_PUNTO[p.tipo] }} · {{ SENTIDO[p.sentido] }}</small>
           </span>
-          <HudBoton
-            variante="fantasma"
+          <HudAccion
+            :icono="p.activo === false ? 'activar' : 'desactivar'"
             :cargando="alternar.cargando.value"
             @click="cambiar(p)"
           >
             {{ p.activo === false ? 'Activar' : 'Desactivar' }}<span class="solo-lector"> {{ p.nombre }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
       <p

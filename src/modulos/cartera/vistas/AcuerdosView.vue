@@ -10,6 +10,7 @@ import type { AcuerdoPago, EstadoAcuerdo } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { moneda } from '@/formato/decimales'
 import { fechaCalendario, hoyEn, sumarDias } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -223,22 +224,22 @@ onMounted(cargar)
           {{ SITUACION_ACUERDO[a.situacion]!.texto }}
         </HudInsignia>
         <span class="botones">
-          <HudBoton
+          <HudAccion
             v-if="acciones.includes('aprobar')"
-            variante="secundario"
+            icono="aprobar"
             :cargando="aprobar.cargando.value"
             @click="alAprobar(a)"
           >
             Aprobar<span class="solo-lector"> el acuerdo de {{ cartera.codigo(a.bien_privado_id) }}</span>
-          </HudBoton>
-          <HudBoton
+          </HudAccion>
+          <HudAccion
             v-if="acciones.includes('anular')"
-            variante="fantasma"
+            icono="anular"
             :cargando="anular.cargando.value"
             @click="alAnular(a)"
           >
             Anular<span class="solo-lector"> el acuerdo de {{ cartera.codigo(a.bien_privado_id) }}</span>
-          </HudBoton>
+          </HudAccion>
         </span>
       </li>
     </ul>

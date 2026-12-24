@@ -12,6 +12,7 @@ import { useAccion } from '@/composables/useAccion'
 import { moneda } from '@/formato/decimales'
 import { fechaCalendario, fechaHora } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -145,12 +146,12 @@ watch(() => props.liquidacionId, cargar, { immediate: true })
           <small>{{ c.referencia_pago ? `Referencia ${c.referencia_pago}` : 'Sin referencia de pago' }}</small>
         </span>
         <span class="cifra">{{ moneda(c.total) }}</span>
-        <HudBoton
-          variante="fantasma"
+        <HudAccion
+          icono="pdf"
           @click="alVerPdf(c)"
         >
           PDF<span class="solo-lector"> de {{ c.numero }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
     <VisorPdf

@@ -9,7 +9,7 @@ import type { CambioCenso } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { fechaHora } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
-import HudBoton from '@/hud/componentes/HudBoton.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { useBienes } from '@/stores/bienes'
@@ -129,20 +129,20 @@ onMounted(cargar)
             </div>
           </dl>
           <div class="botones">
-            <HudBoton
-              variante="secundario"
+            <HudAccion
+              icono="aprobar"
               :cargando="aprobar.cargando.value && elegido?.id === c.id"
               @click="ejecutarAprobar(c)"
             >
               Aprobar<span class="solo-lector">
                 el cambio de {{ bienes.codigo(c.bien_privado_id) }}</span
               >
-            </HudBoton>
-            <HudBoton variante="fantasma" @click="abrirRechazo(c)">
+            </HudAccion>
+            <HudAccion icono="rechazar" @click="abrirRechazo(c)">
               Rechazar<span class="solo-lector">
                 el cambio de {{ bienes.codigo(c.bien_privado_id) }}</span
               >
-            </HudBoton>
+            </HudAccion>
           </div>
         </article>
       </li>

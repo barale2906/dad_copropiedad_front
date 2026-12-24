@@ -8,6 +8,7 @@ import { useListado } from '@/composables/useListado'
 import { usePestana } from '@/composables/usePestana'
 import { fechaHora } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCargarMas from '@/hud/componentes/HudCargarMas.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -145,15 +146,15 @@ const titulo = (c: Correspondencia) => `${TIPO_PAQUETE[c.tipo]}${c.remitente ? `
             v-if="c.estado === 'recibida' && puedeEntregar"
             class="botones"
           >
-            <HudBoton @click="abrir(c, 'entregar')">
+            <HudAccion icono="entregar" principal @click="abrir(c, 'entregar')">
               Entregar<span class="solo-lector"> {{ titulo(c) }} de {{ bienes.codigo(c.bien_privado_id) }}</span>
-            </HudBoton>
-            <HudBoton
-              variante="fantasma"
+            </HudAccion>
+            <HudAccion
+              icono="deshacer"
               @click="abrir(c, 'devolver')"
             >
               Devolver<span class="solo-lector"> {{ titulo(c) }} de {{ bienes.codigo(c.bien_privado_id) }}</span>
-            </HudBoton>
+            </HudAccion>
           </div>
         </li>
       </ul>

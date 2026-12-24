@@ -14,7 +14,7 @@ import { usePestana } from '@/composables/usePestana'
 import { comparar, moneda, sumar } from '@/formato/decimales'
 import { fechaCalendario, hoyEn } from '@/formato/fechas'
 import EstadoCuenta from '@/hud/componentes/EstadoCuenta.vue'
-import HudBoton from '@/hud/componentes/HudBoton.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudFecha from '@/hud/componentes/HudFecha.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -170,12 +170,12 @@ watch([bienId, pestana, corte], cargar, { immediate: true })
               <small>Vence el {{ fechaCalendario(c.vencimiento) }} · saldo anterior {{ moneda(c.saldo_anterior) }}</small>
             </span>
             <span class="cifra">{{ moneda(c.total) }}</span>
-            <HudBoton
-              variante="fantasma"
+            <HudAccion
+              icono="pdf"
               @click="alVerPdf(c)"
             >
               PDF<span class="solo-lector"> de la cuenta de cobro {{ c.numero }}</span>
-            </HudBoton>
+            </HudAccion>
           </li>
         </ul>
         <VisorPdf

@@ -8,6 +8,7 @@ import type { Modulo, ModeloTarifa, NuevoProducto, Producto } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { leerDecimal, moneda } from '@/formato/decimales'
 import { fechaCalendario, hoyEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCampoMonto from '@/hud/componentes/HudCampoMonto.vue'
@@ -211,19 +212,19 @@ async function enviarTarifa() {
           {{ p.activo ? 'Activo' : 'Inactivo' }}
         </HudInsignia>
         <template v-if="puedeGestionar">
-          <HudBoton
-            variante="fantasma"
+          <HudAccion
+            icono="editar"
             @click="editar(p)"
           >
             Editar<span class="solo-lector"> {{ p.nombre }}</span>
-          </HudBoton>
-          <HudBoton
-            variante="fantasma"
+          </HudAccion>
+          <HudAccion
+            icono="tarifa"
             :aria-expanded="tarifaDe === p.id"
             @click="abrirTarifa(p)"
           >
             Nueva tarifa<span class="solo-lector"> de {{ p.nombre }}</span>
-          </HudBoton>
+          </HudAccion>
         </template>
       </li>
     </ul>

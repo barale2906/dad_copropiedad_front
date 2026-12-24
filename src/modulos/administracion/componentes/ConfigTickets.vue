@@ -6,6 +6,7 @@ import type { CategoriaTicket, ConfiguracionTickets, PrioridadTicket, ReglaPlazo
 import { opcionesDe } from '@/composables/textos-acceso'
 import { PRIORIDAD_TICKET, TIPO_TICKET } from '@/composables/textos-gestion'
 import { useAccion } from '@/composables/useAccion'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -219,13 +220,13 @@ onMounted(cargar)
             :key="c.id"
           >
             <span class="crece">{{ c.nombre }}<small v-if="!c.activa"> · inactiva</small></span>
-            <HudBoton
-              variante="fantasma"
+            <HudAccion
+              :icono="c.activa ? 'desactivar' : 'activar'"
               :cargando="alternar.cargando.value"
               @click="cambiar(c)"
             >
               {{ c.activa ? 'Desactivar' : 'Activar' }}<span class="solo-lector"> {{ c.nombre }}</span>
-            </HudBoton>
+            </HudAccion>
           </li>
         </ul>
         <form

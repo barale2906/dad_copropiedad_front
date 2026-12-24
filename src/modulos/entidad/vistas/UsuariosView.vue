@@ -12,6 +12,7 @@ import { useDetalleUsuario } from '@/composables/useDetalleUsuario'
 import { useListado } from '@/composables/useListado'
 import { estadoDeUsuario, nombresDeRoles } from '@/formato/usuarios'
 import { fechaHora } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import FormularioUsuario from '@/hud/componentes/FormularioUsuario.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
@@ -226,12 +227,12 @@ onMounted(cargarRoles)
           {{ fila.ultimo_acceso_en ? fechaHora(fila.ultimo_acceso_en, entidad.zonaHoraria) : 'Nunca' }}
         </template>
         <template #celda-acciones="{ fila }">
-          <HudBoton
-            variante="fantasma"
+          <HudAccion
+            icono="gestionar"
             @click="gestionar(fila)"
           >
             Gestionar<span class="solo-lector"> a {{ fila.nombre }}</span>
-          </HudBoton>
+          </HudAccion>
         </template>
       </HudTabla>
       <HudCargarMas

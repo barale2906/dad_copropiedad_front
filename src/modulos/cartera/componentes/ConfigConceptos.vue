@@ -8,6 +8,7 @@ import { computed, ref } from 'vue'
 import type { ConceptoCobro, CriterioDistribucion, ModuloContribucion, TipoConceptoCobro } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { moneda } from '@/formato/decimales'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCampoMonto from '@/hud/componentes/HudCampoMonto.vue'
@@ -94,13 +95,13 @@ async function alAlternar(c: ConceptoCobro) {
         <HudInsignia :tono="c.activo ? 'exito' : 'neutro'">
           {{ c.activo ? 'Activo' : 'Inactivo' }}
         </HudInsignia>
-        <HudBoton
-          variante="fantasma"
+        <HudAccion
+          :icono="c.activo ? 'desactivar' : 'activar'"
           :cargando="alternar.cargando.value"
           @click="alAlternar(c)"
         >
           {{ c.activo ? 'Desactivar' : 'Activar' }}<span class="solo-lector"> {{ c.codigo }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
     <form

@@ -7,6 +7,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ErrorApi, mensajeDeError } from '@/api/errores'
 import type { EstadoPlantillaContable, PlantillaContable, PlantillaContableResumen } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -161,13 +162,13 @@ onMounted(cargar)
         <HudInsignia :tono="ESTADO_PLANTILLA[p.estado].tono">
           {{ ESTADO_PLANTILLA[p.estado].texto }}
         </HudInsignia>
-        <HudBoton
-          variante="fantasma"
+        <HudAccion
+          icono="abrir"
           :cargando="abrir.cargando.value && abierta?.id !== p.id"
           @click="abrir.ejecutar(p.id)"
         >
           Abrir<span class="solo-lector"> {{ p.nombre }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
     <p

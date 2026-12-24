@@ -10,7 +10,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { Visita } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { useRefresco } from '@/composables/useRefresco'
-import HudBoton from '@/hud/componentes/HudBoton.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import { useEntidad } from '@/stores/entidad'
 import { usePreferencias } from '@/stores/preferencias'
@@ -187,27 +187,31 @@ onMounted(cargar)
       :ahora="ahora"
     >
       <template #acciones="{ visita: v }">
-        <HudBoton
+        <HudAccion
           v-if="v.estado === 'requiere_llamada'"
+          icono="llamar"
+          principal
           :a="detalle(v)"
         >
           Llamar<span class="solo-lector"> por {{ v.visitante_nombre }}</span>
-        </HudBoton>
-        <HudBoton
+        </HudAccion>
+        <HudAccion
           v-if="accionesDeVisita(v.estado).includes('ingreso')"
+          icono="ingreso"
+          principal
           :cargando="paso.cargando.value"
           @click="registrar(v, 'ingreso')"
         >
           Dejar pasar<span class="solo-lector"> a {{ v.visitante_nombre }}</span>
-        </HudBoton>
-        <HudBoton
+        </HudAccion>
+        <HudAccion
           v-if="accionesDeVisita(v.estado).includes('salida')"
-          variante="secundario"
+          icono="salida"
           :cargando="paso.cargando.value"
           @click="registrar(v, 'salida')"
         >
           Salida<span class="solo-lector"> de {{ v.visitante_nombre }}</span>
-        </HudBoton>
+        </HudAccion>
       </template>
     </ListaVisitas>
 

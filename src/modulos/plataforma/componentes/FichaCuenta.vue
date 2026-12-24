@@ -11,6 +11,7 @@ import { useAccion } from '@/composables/useAccion'
 import { fecha, fechaHora } from '@/formato/fechas'
 import { vigente } from '@/formato/usuarios'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -197,14 +198,14 @@ onMounted(cargarRoles)
               <strong>{{ nombreRol(a.rol_id) }}</strong>
               <small>Desde el {{ fecha(a.vigente_desde, entidad.zonaHoraria) }}<template v-if="a.vigente_hasta"> · hasta el {{ fecha(a.vigente_hasta, entidad.zonaHoraria) }}</template></small>
             </span>
-            <HudBoton
+            <HudAccion
               v-if="puede('plataforma.roles.asignar')"
-              variante="fantasma"
+              icono="quitar"
               :cargando="quitar.cargando.value"
               @click="quitar.ejecutar(a.id)"
             >
               Quitar<span class="solo-lector"> {{ nombreRol(a.rol_id) }}</span>
-            </HudBoton>
+            </HudAccion>
           </li>
         </ul>
         <p

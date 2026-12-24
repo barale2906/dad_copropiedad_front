@@ -6,6 +6,7 @@
 import { computed, ref } from 'vue'
 import type { CategoriaDirectorio } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -159,12 +160,12 @@ async function enviar() {
         >
           Inactiva
         </HudInsignia>
-        <HudBoton
-          variante="fantasma"
+        <HudAccion
+          icono="editar"
           @click="editar(c)"
         >
           Editar<span class="solo-lector"> {{ c.nombre }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
   </div>

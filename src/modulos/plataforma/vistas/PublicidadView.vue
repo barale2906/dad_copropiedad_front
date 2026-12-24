@@ -11,6 +11,7 @@ import { useAccion } from '@/composables/useAccion'
 import { usePestana } from '@/composables/usePestana'
 import { leerDecimal, moneda, sumar } from '@/formato/decimales'
 import { fecha, fechaCalendario, hoyEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCampoMonto from '@/hud/componentes/HudCampoMonto.vue'
@@ -308,27 +309,27 @@ onMounted(cargar)
           </template>
           <template #celda-acciones="{ fila }">
             <span class="botones">
-              <HudBoton
+              <HudAccion
                 v-if="fila.estado === 'calculada' && puede('plataforma.cobros.aprobar')"
-                variante="fantasma"
+                icono="facturar"
                 @click="corte.ejecutar(fila.id)"
               >
                 Crear corte<span class="solo-lector"> de {{ comercios.get(fila.anunciante_id) ?? 'el comercio' }}</span>
-              </HudBoton>
-              <HudBoton
+              </HudAccion>
+              <HudAccion
                 v-if="fila.estado === 'calculada'"
-                variante="fantasma"
+                icono="facturar"
                 @click="marcar.ejecutar(fila, 'facturada')"
               >
                 Marcar facturada
-              </HudBoton>
-              <HudBoton
+              </HudAccion>
+              <HudAccion
                 v-if="fila.estado === 'facturada'"
-                variante="fantasma"
+                icono="pagar"
                 @click="marcar.ejecutar(fila, 'pagada')"
               >
                 Marcar pagada
-              </HudBoton>
+              </HudAccion>
             </span>
           </template>
         </HudTabla>
@@ -356,13 +357,13 @@ onMounted(cargar)
             <strong>{{ clientes.nombre(x.entidad_id) }}</strong>
             <small>{{ x.motivo }} · desde el {{ fecha(x.creada_en, entidad.zonaHoraria) }}</small>
           </span>
-          <HudBoton
-            variante="fantasma"
+          <HudAccion
+            icono="deshacer"
             :cargando="volverAIncluir.cargando.value"
             @click="volverAIncluir.ejecutar(x.entidad_id)"
           >
             Volver a incluir<span class="solo-lector"> {{ clientes.nombre(x.entidad_id) }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
       <p

@@ -10,6 +10,7 @@ import { useAccion } from '@/composables/useAccion'
 import { FORMATO_PIEZA } from '@/composables/textos-publicidad'
 import { moneda, numero } from '@/formato/decimales'
 import { fechaCalendario } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -225,12 +226,12 @@ watch(() => props.campanaId, cargar, { immediate: true })
           <HudInsignia :tono="ESTADO_CREATIVO[x.estado].tono">
             {{ ESTADO_CREATIVO[x.estado].texto }}
           </HudInsignia>
-          <HudBoton
-            variante="fantasma"
+          <HudAccion
+            icono="editar"
             @click="editarPieza(x)"
           >
             Editar<span class="solo-lector"> la pieza {{ x.titulo }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
       <div>

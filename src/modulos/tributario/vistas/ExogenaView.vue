@@ -11,6 +11,7 @@ import type { ExogenaGenerada, FormatoExogena, GeneracionExogena } from '@/api/t
 import { useAccion } from '@/composables/useAccion'
 import { moneda } from '@/formato/decimales'
 import { fechaHora, hoyEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudPanel from '@/hud/componentes/HudPanel.vue'
@@ -144,12 +145,14 @@ watch(anio, cargar, { immediate: true })
               <strong>{{ f.codigo }} · {{ f.nombre }}</strong>
               <small>{{ f.resolucion }} · cuantía menor {{ moneda(f.cuantia_menor) }} (se agrega en el NIT 222222222)</small>
             </span>
-            <HudBoton
+            <HudAccion
+              icono="generar"
+              principal
               :cargando="generar.cargando.value"
               @click="alGenerar(f)"
             >
               Generar<span class="solo-lector"> el formato {{ f.codigo }}</span>
-            </HudBoton>
+            </HudAccion>
           </li>
         </ul>
       </HudPanel>

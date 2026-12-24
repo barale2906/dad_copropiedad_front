@@ -9,6 +9,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { Archivo, ClasificacionArchivo } from '@/api/tipos'
 import { useListado } from '@/composables/useListado'
 import { fechaCalendario, fechaHora } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCargarMas from '@/hud/componentes/HudCargarMas.vue'
@@ -243,13 +244,13 @@ async function abrir(id: string) {
             {{ fechaHora(fila.creado_en, entidad.zonaHoraria) }}
           </template>
           <template #celda-acciones="{ fila }">
-            <HudBoton
+            <HudAccion
               v-if="puedeAbrir(fila.clasificacion, entidad.tienePermiso)"
-              variante="fantasma"
+              icono="abrir"
               @click="abrir(fila.id)"
             >
               Abrir<span class="solo-lector"> {{ fila.nombre }}</span>
-            </HudBoton>
+            </HudAccion>
             <span
               v-else
               class="texto-3"

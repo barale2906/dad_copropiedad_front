@@ -11,6 +11,7 @@ import { useRouter } from 'vue-router'
 import type { AsambleaPlataforma, EntidadPlataforma, Permiso } from '@/api/tipos'
 import { useListado } from '@/composables/useListado'
 import { fechaHora } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudCargarMas from '@/hud/componentes/HudCargarMas.vue'
@@ -21,7 +22,6 @@ import HudSelector from '@/hud/componentes/HudSelector.vue'
 import { ESTADO_REUNION, GRUPO_REUNION, type GrupoDeReunion, TIPO_REUNION } from '@/modulos/asambleas/reglas'
 import { useEntidad } from '@/stores/entidad'
 import { useSesion } from '@/stores/sesion'
-import IGestionar from '~icons/tabler/arrow-right'
 import IMas from '~icons/tabler/plus'
 import { listarAsambleas, permisosEn } from '../api-clientes'
 import ElegirClienteAsamblea from '../componentes/ElegirClienteAsamblea.vue'
@@ -144,13 +144,13 @@ async function nueva(c: EntidadPlataforma) {
             <span>{{ a.titulo }}</span>
             <small>{{ fechaHora(a.fecha_programada, a.zona_horaria) }} · {{ TIPO_REUNION[a.tipo] }}</small>
           </span>
-          <HudBoton
-            variante="secundario"
+          <HudAccion
+            icono="gestionar"
             :cargando="entrando === a.id"
             @click="gestionar(a)"
           >
-            <IGestionar aria-hidden="true" /> Gestionar<span class="solo-lector"> «{{ a.titulo }}» de {{ a.entidad }}</span>
-          </HudBoton>
+             Gestionar<span class="solo-lector"> «{{ a.titulo }}» de {{ a.entidad }}</span>
+          </HudAccion>
         </li>
       </ul>
       <HudCargarMas

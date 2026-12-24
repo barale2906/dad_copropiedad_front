@@ -8,6 +8,7 @@ import { mensajeDeError } from '@/api/errores'
 import type { CalidadResidencia, Persona, Residencia } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { fecha } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -241,28 +242,28 @@ onMounted(cargar)
         </span>
       </template>
       <template #celda-acciones="{ fila }">
-        <HudBoton
+        <HudAccion
           v-if="editaPersonas"
-          variante="fantasma"
+          icono="editar"
           @click="editandoPersona = fila.persona.id"
         >
           Editar datos<span class="solo-lector"> de {{ fila.persona.nombre }}</span>
-        </HudBoton>
+        </HudAccion>
         <template v-if="editable">
-          <HudBoton
+          <HudAccion
             v-if="fila.calidad === 'tenedor'"
-            variante="fantasma"
+            :icono="fila.autorizado_por ? 'quitar' : 'calendario'"
             :cargando="autorizar.cargando.value && elegida?.id === fila.id"
             @click="alternarAutorizacion(fila)"
           >
             {{ fila.autorizado_por ? 'Retirar reservas' : 'Autorizar reservas' }}<span class="solo-lector"> de {{ fila.persona.nombre }}</span>
-          </HudBoton>
-          <HudBoton
-            variante="fantasma"
+          </HudAccion>
+          <HudAccion
+            icono="terminar"
             @click="abrirTerminar(fila)"
           >
             Terminar<span class="solo-lector"> la residencia de {{ fila.persona.nombre }}</span>
-          </HudBoton>
+          </HudAccion>
         </template>
       </template>
     </HudTabla>

@@ -11,6 +11,7 @@ import { TIPO_PAQUETE, TIPO_VISITA } from '@/composables/textos-acceso'
 import { useAccion } from '@/composables/useAccion'
 import { usePestana } from '@/composables/usePestana'
 import { aUtc, fechaHora } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -215,18 +216,20 @@ onMounted(cargar)
               <small>{{ TIPO_VISITA[v.tipo] }}{{ v.placa ? ` · placa ${v.placa}` : '' }} · {{ fechaHora(v.creada_en, zona) }}</small>
             </span>
             <span class="botones">
-              <HudBoton
+              <HudAccion
+                icono="aprobar"
+                principal
                 :cargando="responder.cargando.value && elegida?.id === v.id"
                 @click="decidir(v, true)"
               >
                 Autorizar<span class="solo-lector"> a {{ v.visitante_nombre }}</span>
-              </HudBoton>
-              <HudBoton
-                variante="fantasma"
+              </HudAccion>
+              <HudAccion
+                icono="rechazar"
                 @click="decidir(v, false)"
               >
                 Rechazar<span class="solo-lector"> a {{ v.visitante_nombre }}</span>
-              </HudBoton>
+              </HudAccion>
             </span>
           </li>
         </ul>
@@ -254,13 +257,13 @@ onMounted(cargar)
               <strong>{{ v.visitante_nombre }}</strong>
               <small>Hasta {{ v.ventana_hasta ? fechaHora(v.ventana_hasta, zona) : '—' }} · {{ v.usos }} de {{ v.usos_permitidos }} ingresos</small>
             </span>
-            <HudBoton
-              variante="secundario"
+            <HudAccion
+              icono="qr"
               :cargando="verQr.cargando.value"
               @click="compartirDe(v)"
             >
               Compartir QR<span class="solo-lector"> de {{ v.visitante_nombre }}</span>
-            </HudBoton>
+            </HudAccion>
           </li>
         </ul>
       </HudPanel>
