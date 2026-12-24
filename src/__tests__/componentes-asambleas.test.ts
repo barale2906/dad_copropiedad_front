@@ -15,7 +15,7 @@ import CierreRegistro from '@/modulos/asambleas/componentes/CierreRegistro.vue'
 import CorregirRegistro from '@/modulos/asambleas/componentes/CorregirRegistro.vue'
 import OrdenDelDia from '@/modulos/asambleas/componentes/OrdenDelDia.vue'
 import SegundaConvocatoria from '@/modulos/asambleas/componentes/SegundaConvocatoria.vue'
-import { agregarPoder, agregarVideoUrl, aprobarAutorregistro, asignarRotulo, asistentes as listarAsistentes, buscarEnMesa, detalleReunion, listarAutorregistros, poderes as listarPoderes, registrarAsistente, transicionReunion } from '@/modulos/asambleas/api'
+import { agregarPoder, agregarVideoUrl, aprobarAutorregistro, asignarRotulo, asistentes as listarAsistentes, buscarEnMesa, detalleReunion, listarAutorregistros, poderes as listarPoderes, reenviarConfirmacion, registrarAsistente, transicionReunion } from '@/modulos/asambleas/api'
 import RegistrosPorValidar from '@/modulos/asambleas/componentes/RegistrosPorValidar.vue'
 import ListaAsistentes from '@/modulos/asambleas/componentes/ListaAsistentes.vue'
 import PanelConvocada from '@/modulos/asambleas/componentes/PanelConvocada.vue'
@@ -410,6 +410,14 @@ describe('AgregarBienAsistente', () => {
     w.unmount()
   })
 
+  it('con un código, abre con ese inmueble ya buscado', async () => {
+    const { asistente, libre } = await preparar()
+    const w = mount(AgregarBienAsistente, { props: { entidadId: PH, reunionId: REGISTRO, asistente, exigeSoporte: false, abierto: false }, global: { plugins: [router] } })
+    await w.setProps({ codigo: libre.codigo, abierto: true })
+    await vi.waitFor(() => expect(w.find('ul[aria-label="Inmuebles encontrados"]').text()).toContain(libre.codigo))
+    w.unmount()
+  })
+
   it('el asistente que suma un bien sube al primer lugar de la lista de la mesa', async () => {
     const { asistente, libre } = await preparar()
     await agregarPoder(PH, REGISTRO, asistente.id, libre.bien_privado_id, null, true)
@@ -481,6 +489,48 @@ describe('AgregarBienAsistente', () => {
     await vi.waitFor(() => expect(w.emitted('registrado')).toHaveLength(1))
     expect((await asistenteDe(libre.codigo))!.telefono).toBe('3009876543')
     expect(w.find('.campo-celular').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('si el celular ya es de otro asistente no registra y ofrece agregarle ese inmueble', async () => {
+    const w = montarMesa()
+    const ana = (await listarAsistentes(PH, REGISTRO))[0]!
+    await reenviarConfirmacion(PH, REGISTRO, ana.id, '573009876543')
+    const libre = await buscarBienLibre(w)
+    await (await abrirCelular(w)).setValue('300 987 6543')
+    await w.get('form.campo-celular').trigger('submit')
+    const oferta = `Agregar ${libre.codigo} a ${ana.nombre}`
+    await vi.waitFor(() => expect(w.findAll('button').some((b) => b.text() === oferta)).toBe(true))
+    expect(w.get('[role="alert"]').text()).toContain(`ya está registrado en esta asamblea con ${ana.nombre}`)
+    expect(w.emitted('registrado')).toBeUndefined()
+    expect(await asistenteDe(libre.codigo)).toBeUndefined()
+
+    await w.findAll('button').find((b) => b.text() === oferta)!.trigger('click')
+    expect(w.emitted('agregarInmueble')).toEqual([[ana.id, libre.codigo]])
+    expect(w.find('[role="alert"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('«Con poder» con un celular en uso también lo ofrece, y con el registro cerrado no', async () => {
+    const w = montarMesa()
+    const ana = (await listarAsistentes(PH, REGISTRO))[0]!
+    await reenviarConfirmacion(PH, REGISTRO, ana.id, '3009876543')
+    const libre = await buscarBienLibre(w)
+    const oferta = () => [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === `Agregar ${libre.codigo} a ${ana.nombre}`)
+    await w.findAll('button').find((b) => b.text().startsWith('Con poder'))!.trigger('click')
+    await flushPromises()
+    await campoDe(w, 'Nombre del apoderado').setValue('Pedro Gómez')
+    await campoDe(w, 'Documento del apoderado').setValue('1020304050')
+    await campoDe(w, 'Celular (opcional, para votar por WhatsApp)').setValue('3009876543')
+    await w.get('#formulario-poder input[type="checkbox"]').setValue(true) // la asamblea de la demo exige soporte
+    await w.get('#formulario-poder').trigger('submit')
+    await vi.waitFor(() => expect(oferta()).toBeDefined())
+
+    await w.setProps({ registroCerrado: true, autorizacionTardio: PRESIDENTA })
+    await w.get('#formulario-poder').trigger('submit')
+    await vi.waitFor(() => expect(w.get('#formulario-poder [role="alert"]').text()).toContain('ya está registrado en esta asamblea'))
+    await flushPromises()
+    expect(oferta()).toBeUndefined()
     w.unmount()
   })
 

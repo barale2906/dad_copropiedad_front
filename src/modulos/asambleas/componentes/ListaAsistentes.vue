@@ -40,10 +40,15 @@ const volver = useAccion((_c, a: Asistente) => reingreso(props.entidadId, props.
 
 // Agregar inmuebles al mismo asistente: solo con el registro abierto (cerrado sería seguir recibiendo registros)
 const agregando = ref<Asistente | null>(null)
+const codigoAgregar = ref('')
 const abiertoAgregar = computed({ get: () => !!agregando.value && !props.registroCerrado, set: (si: boolean) => !si && (agregando.value = null) })
 
-/** Abre «Agregar inmueble» para un asistente (lo usa el buscador cuando el bien ya está registrado). */
-function abrirAgregar(asistenteId: string) {
+/**
+ * Abre «Agregar inmueble» para un asistente (lo usa el buscador cuando el bien ya está registrado, o
+ * cuando el celular digitado ya es de ese asistente: entonces con el inmueble `codigo` ya buscado).
+ */
+function abrirAgregar(asistenteId: string, codigo = '') {
+  codigoAgregar.value = codigo
   agregando.value = props.asistentes.find((a) => a.id === asistenteId) ?? null
 }
 defineExpose({ abrirAgregar })
@@ -179,7 +184,7 @@ function abrirSalida(a: Asistente) {
           <HudAccion
             v-if="!registroCerrado"
             icono="agregar-inmueble"
-            @click="agregando = a"
+            @click="abrirAgregar(a.id)"
           >
             Agregar inmueble<span class="solo-lector"> a {{ a.nombre }}</span>
           </HudAccion>
@@ -358,6 +363,7 @@ function abrirSalida(a: Asistente) {
       :reunion-id="reunionId"
       :asistente="agregando"
       :exige-soporte="exigeSoporte ?? false"
+      :codigo="codigoAgregar"
       @agregado="(t) => emit('cambio', t)"
     />
   </div>

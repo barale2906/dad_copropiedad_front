@@ -26989,7 +26989,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Bien en otro asistente, cargo prohibido, máximo de poderes, o registro cerrado sin autorizar el ingreso tardío o con una persona que ya es asistente (`conflicto`) */
+                /** @description Bien en otro asistente, cargo prohibido, máximo de poderes, o registro cerrado sin autorizar el ingreso tardío o con una persona que ya es asistente (`conflicto`); el celular ya es de otro asistente: agréguele el bien con `POST …/poderes` (`telefono_en_uso`) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -27486,6 +27486,15 @@ export interface paths {
                 };
                 /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description El número nuevo ya es de otro asistente (`telefono_en_uso`) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -53414,7 +53423,7 @@ export interface components {
          *     | `no_disponible` | 503 | Una dependencia (p. ej. la base de datos) no está disponible. |
          * @enum {string}
          */
-        CodigoError: "peticion_invalida" | "no_autenticado" | "credenciales_invalidas" | "sin_permiso" | "segundo_factor_requerido" | "conflicto" | "demasiados_intentos" | "demasiadas_peticiones" | "no_encontrado" | "conflicto_estado" | "ya_voto" | "no_inscrito" | "enlace_invalido" | "modulo_no_habilitado" | "validacion" | "idempotencia_reusada" | "coeficientes_no_suman_uno" | "regla_contable" | "interno" | "no_disponible";
+        CodigoError: "peticion_invalida" | "no_autenticado" | "credenciales_invalidas" | "sin_permiso" | "segundo_factor_requerido" | "conflicto" | "demasiados_intentos" | "demasiadas_peticiones" | "no_encontrado" | "conflicto_estado" | "ya_voto" | "telefono_en_uso" | "no_inscrito" | "enlace_invalido" | "modulo_no_habilitado" | "validacion" | "idempotencia_reusada" | "coeficientes_no_suman_uno" | "regla_contable" | "interno" | "no_disponible";
         /** @description Código de 6 dígitos. */
         CodigoPeticion: {
             /** @example 123456 */

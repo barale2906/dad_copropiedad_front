@@ -5,7 +5,8 @@
  * propietario, se agrega con poder (con el soporte si la asamblea lo exige, o marcando que se
  * entregó aparte —en físico o por WhatsApp— para no frenar la fila). El asistente sigue siendo
  * uno solo y vota una vez por todos sus bienes. Solo con el registro abierto: quien lo usa no lo
- * ofrece cuando está cerrado (el back responde 409).
+ * ofrece cuando está cerrado (el back responde 409). Con `codigo`, abre con ese inmueble ya buscado
+ * (la mesa llega aquí cuando el celular que digitó ya es de este asistente).
  */
 import { ref, watch } from 'vue'
 import type { Asistente, CoincidenciaMesa } from '@/api/tipos'
@@ -20,7 +21,7 @@ import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { agregarPoder, buscarEnMesa, registrarAsistente } from '../api'
 
-const props = defineProps<{ entidadId: string; reunionId: string; asistente: Asistente | null; exigeSoporte: boolean }>()
+const props = defineProps<{ entidadId: string; reunionId: string; asistente: Asistente | null; exigeSoporte: boolean; codigo?: string }>()
 const abierto = defineModel<boolean>('abierto', { required: true })
 const emit = defineEmits<{ agregado: [texto: string] }>()
 
@@ -49,8 +50,8 @@ const agregarConPoder = useAccion(() =>
 )
 
 watch(abierto, (si) => {
+  texto.value = si ? (props.codigo ?? '') : ''
   if (!si) return
-  texto.value = ''
   coincidencias.value = []
   errorBusqueda.value = null
   conPoder.value = null

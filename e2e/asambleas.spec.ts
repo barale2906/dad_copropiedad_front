@@ -117,6 +117,26 @@ test.describe('asambleas', () => {
     await expect(campo).toBeFocused()
   })
 
+  test('con un celular ya usado, la mesa agrega el inmueble a ese asistente', async ({ page }) => {
+    await abrir(page, `registro/${vid(4003)}`)
+    const registrar = async (codigo: string) => {
+      await page.getByLabel('Buscar en el padrón').fill(codigo)
+      await page.getByRole('button', { name: `Registrar a Titular ${codigo} con ${codigo}` }).click()
+      await page.getByLabel('Celular para votar por WhatsApp').fill('3009876543')
+      await page.keyboard.press('Enter')
+    }
+    await registrar('T1-401')
+    await expect(page.getByRole('status').filter({ hasText: 'Titular T1-401 registrado' })).toBeVisible()
+    await registrar('T1-402')
+    await expect(page.getByRole('alert').filter({ hasText: 'ya está registrado en esta asamblea con Titular T1-401' })).toBeVisible()
+    await page.getByRole('button', { name: 'Agregar T1-402 a Titular T1-401' }).click()
+    const dialogo = page.getByRole('dialog', { name: 'Agregar inmueble a Titular T1-401' })
+    await dialogo.getByRole('button', { name: 'Con poder para T1-402' }).click()
+    await dialogo.getByLabel('El poder se entregó en físico o por WhatsApp').check()
+    await dialogo.getByRole('button', { name: 'Agregar con poder' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'T1-402 agregado a Titular T1-401' })).toBeVisible()
+  })
+
   test('la mesa registra con el celular y exige el soporte de los poderes', async ({ page }) => {
     await abrir(page, `registro/${vid(4003)}`)
     await page.getByLabel('Buscar en el padrón').fill('T1-401')

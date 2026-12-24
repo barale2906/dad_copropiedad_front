@@ -123,6 +123,15 @@ async function cambio(texto: string) {
   await volverAlCampo()
 }
 
+/** «Agregar inmueble» desde el buscador. A ese asistente pudo registrarlo otra mesa hace un momento. */
+async function agregarInmueble(asistenteId: string, codigo?: string) {
+  if (!lista.value.some((a) => a.id === asistenteId)) {
+    await recargarAsistentes()
+    await nextTick()
+  }
+  listaRef.value?.abrirAgregar(asistenteId, codigo)
+}
+
 async function recargarAsistentes() {
   void recargarQuorum()
   try {
@@ -285,7 +294,7 @@ watch(reunionId, () => {
               :registro-cerrado="cerrado"
               :autorizacion-tardio="autorizacionTardio"
               @registrado="registrado"
-              @agregar-inmueble="(a) => listaRef?.abrirAgregar(a)"
+              @agregar-inmueble="agregarInmueble"
               @aprobar-pendiente="(a, enSala) => registrosRef?.aprobarPorId(a, enSala)"
               @corregir-pendiente="(a) => registrosRef?.corregirPorId(a)"
             />

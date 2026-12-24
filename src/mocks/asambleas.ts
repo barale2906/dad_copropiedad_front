@@ -31,6 +31,7 @@ import type {
   VideoProyeccion,
   Voto,
 } from '@/api/tipos'
+import { mismoCelular } from '@/formato/celular'
 import { compararCodigos } from '@/formato/codigos'
 import { cuerpo, error, json, type Manejador, sinContenido } from './http'
 import { bienesDemo } from './unidades'
@@ -103,6 +104,9 @@ function reunion(n: number, titulo: string, estado: Reunion['estado'], extra: Pa
 const punto = (n: number, orden: number, titulo: string, estado: PuntoOrdenDia['estado'] = 'pendiente'): PuntoOrdenDia => ({ id: id(n), orden, titulo, estado })
 
 /** Asistente con los bienes de los índices dados (como propietario, o como apoderado si se indica). */
+const celularEnUso = (a: Asistente) =>
+  error(409, 'telefono_en_uso', `el celular ya está registrado en esta asamblea con ${a.nombre} (${a.bienes.map((b) => b.codigo).join(', ')}): agréguele este inmueble con un poder o use otro celular`)
+
 function asistente(n: number, indices: number[], extra: Partial<Asistente> = {}, apoderado = false): Asistente {
   const b = bienesDemo()
   const t = titular(indices[0] ?? 0)
@@ -864,6 +868,8 @@ export const asambleas: Manejador = async (req, ruta) => {
       const rotulo = normalizarRotulo(d.rotulo)
       const propia = d.persona_id ? r.asistentes.find((x) => x.persona_id === d.persona_id) : undefined
       if (rotulo && r.asistentes.some((x) => x.rotulo === rotulo && x !== propia)) return error(409, 'conflicto', `El rótulo ${rotulo} ya lo tiene otro asistente.`)
+      const conCelular = r.asistentes.find((x) => x !== propia && mismoCelular(x.telefono, d.telefono))
+      if (conCelular) return celularEnUso(conCelular)
       const todos = bienesDemo()
       const indice = (bid: string) => todos.findIndex((x) => x.id === bid)
       const nuevo: Asistente = {
@@ -917,6 +923,8 @@ export const asambleas: Manejador = async (req, ruta) => {
     }
     if (asi[2] === 'confirmacion') {
       const { telefono } = await cuerpo<{ telefono?: string | null }>(req)
+      const conCelular = r.asistentes.find((x) => x !== a && mismoCelular(x.telefono, telefono))
+      if (conCelular && !mismoCelular(a.telefono, telefono)) return celularEnUso(conCelular)
       if (telefono && telefono !== a.telefono) Object.assign(a, { telefono, whatsapp_confirmado: false })
       if (!a.telefono) return error(422, 'validacion', 'No hay teléfono o línea de WhatsApp activa para enviar la confirmación.')
       return json(a)

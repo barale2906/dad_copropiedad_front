@@ -16,12 +16,16 @@
  * escribe el código y termina en Enter, y con ese Enter se registra la asistencia **y** se liga el
  * rótulo en una sola petición. Si el rótulo ya lo tiene otro asistente, el back rechaza todo (no queda
  * registrado a medias) y el campo sigue abierto para leer otro.
+ *
+ * Un celular es de un solo asistente por asamblea: si el digitado ya lo tiene otro, el back no registra
+ * (`telefono_en_uso`) y aquí se ofrece agregarle este inmueble a ese asistente, con poder.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import type { AutorizacionRegistro, CoincidenciaMesa, Modalidad, RegistroAsistente } from '@/api/tipos'
+import type { Asistente, AutorizacionRegistro, CoincidenciaMesa, Modalidad, RegistroAsistente } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { useAdjuntos } from '@/composables/useAdjuntos'
 import { teclaEnCampo, teclaEnLista } from '@/composables/navegacionFilas'
+import { mismoCelular } from '@/formato/celular'
 import { coeficiente } from '@/formato/decimales'
 import HudAdjuntos from '@/hud/componentes/HudAdjuntos.vue'
 import HudAccion from '@/hud/componentes/HudAccion.vue'
@@ -29,11 +33,11 @@ import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
-import { buscarEnMesa, registrarAsistente } from '../api'
+import { asistentes, buscarEnMesa, registrarAsistente } from '../api'
 import { bienesDelRepresentante, problemaCelular } from '../reglas'
 
 const props = defineProps<{ entidadId: string; reunionId: string; modalidad: Modalidad; exigeSoporte: boolean; registroCerrado?: boolean; autorizacionTardio?: AutorizacionRegistro | null }>()
-const emit = defineEmits<{ registrado: [r: RegistroAsistente]; agregarInmueble: [asistenteId: string]; aprobarPendiente: [autorregistroId: string, enSala: boolean]; corregirPendiente: [autorregistroId: string] }>()
+const emit = defineEmits<{ registrado: [r: RegistroAsistente]; agregarInmueble: [asistenteId: string, codigo?: string]; aprobarPendiente: [autorregistroId: string, enSala: boolean]; corregirPendiente: [autorregistroId: string] }>()
 
 const texto = ref('')
 const coincidencias = ref<CoincidenciaMesa[]>([])
@@ -51,6 +55,28 @@ const registrar = useAccion((clave, c: CoincidenciaMesa, medio: { telefono?: str
     clave,
   ),
 )
+
+// Quién tiene ya el celular con que se intentó registrar `codigo`: se ofrece sumarle ese inmueble.
+const duenoDelCelular = ref<{ asistente: Asistente; codigo: string } | null>(null)
+
+async function buscarDuenoDelCelular(error: string | null, telefono: string | null | undefined, c: CoincidenciaMesa | null) {
+  if (error !== 'telefono_en_uso' || !telefono || !c || props.registroCerrado) return
+  // Si la consulta falla queda el mensaje del back, que ya dice quién tiene el celular.
+  const lista = await asistentes(props.entidadId, props.reunionId).catch(() => [])
+  const asistente = lista.find((a) => a.bienes.length > 0 && mismoCelular(a.telefono, telefono))
+  if (asistente) duenoDelCelular.value = { asistente, codigo: c.codigo }
+}
+
+function agregarAlDueno() {
+  if (!duenoDelCelular.value) return
+  const { asistente, codigo } = duenoDelCelular.value
+  duenoDelCelular.value = null
+  abiertoPoder.value = false
+  captura.value = null
+  registrar.reiniciar()
+  registrarPoder.reiniciar()
+  emit('agregarInmueble', asistente.id, codigo)
+}
 
 // El campo abierto en la card de un bien (uno a la vez): el celular de «Registrar» o el lector de «Rótulo».
 type Medio = 'celular' | 'rotulo'
@@ -112,6 +138,7 @@ function buscar(t: string, espera = 300) {
 
 watch(texto, (t) => {
   captura.value = null
+  duenoDelCelular.value = null
   buscar(t)
 })
 
@@ -136,6 +163,7 @@ const capturando = (c: CoincidenciaMesa, medio: Medio) => captura.value?.bien ==
 /** Abre (o cierra) el campo del celular o del rótulo en la card de ese bien y deja el cursor en él. */
 async function alternarCaptura(c: CoincidenciaMesa, medio: Medio) {
   registrar.reiniciar()
+  duenoDelCelular.value = null
   codigoRotulo.value = ''
   celular.value = c.representante_telefono ?? ''
   errorCelular.value = null
@@ -157,8 +185,10 @@ async function registrarConCelular(c: CoincidenciaMesa) {
   errorCelular.value = problemaCelular(celular.value, c.representante_telefono)
   if (errorCelular.value) return
   if (registrar.error.value) registrar.reiniciar()
+  duenoDelCelular.value = null
   const r = await registrar.ejecutar(c, { telefono: celular.value.trim() })
   if (r.ok) terminar(r.valor)
+  else await buscarDuenoDelCelular(registrar.codigo.value, celular.value.trim() || c.representante_telefono, c)
 }
 
 function terminar(r: RegistroAsistente) {
@@ -173,8 +203,10 @@ async function registrarConRotulo(c: CoincidenciaMesa) {
   if (!codigo) return
   // El back guarda también las respuestas de error de una clave: cada lectura lleva la suya.
   if (registrar.error.value) registrar.reiniciar()
+  duenoDelCelular.value = null
   const r = await registrar.ejecutar(c, { rotulo: codigo })
   if (!r.ok) {
+    await buscarDuenoDelCelular(registrar.codigo.value, c.representante_telefono, c)
     codigoRotulo.value = '' // el campo sigue abierto: la próxima lectura no se pega a la anterior
     return
   }
@@ -188,6 +220,7 @@ function abrirPoder(c: CoincidenciaMesa) {
   soporteAparte.value = false
   soporte.limpiar()
   errorPoder.value = null
+  duenoDelCelular.value = null
   registrarPoder.reiniciar()
   abiertoPoder.value = true
 }
@@ -199,8 +232,10 @@ async function confirmarPoder() {
         : null
   if (errorPoder.value) return
   if (registrarPoder.error.value) registrarPoder.reiniciar() // la clave de un intento fallido no sirve con otros datos
+  duenoDelCelular.value = null
   const r = await registrarPoder.ejecutar()
   if (!r.ok) {
+    await buscarDuenoDelCelular(registrarPoder.codigo.value, telefono.value.trim(), conPoder.value)
     if (rotuloPoderAbierto.value) await seleccionarRotuloPoder()
     return
   }
@@ -393,6 +428,12 @@ onBeforeUnmount(() => clearTimeout(temporizador))
     >
       {{ registrar.error.value }}
     </p>
+    <HudBoton
+      v-if="duenoDelCelular && !abiertoPoder"
+      @click="agregarAlDueno"
+    >
+      Agregar {{ duenoDelCelular.codigo }} a {{ duenoDelCelular.asistente.nombre }}
+    </HudBoton>
 
     <HudDialogo
       v-model:abierto="abiertoPoder"
@@ -466,6 +507,12 @@ onBeforeUnmount(() => clearTimeout(temporizador))
         >
           {{ errorPoder ?? registrarPoder.error.value ?? soporte.error.value }}
         </p>
+        <HudBoton
+          v-if="duenoDelCelular"
+          @click="agregarAlDueno"
+        >
+          Agregar {{ duenoDelCelular.codigo }} a {{ duenoDelCelular.asistente.nombre }}
+        </HudBoton>
       </form>
       <template #acciones>
         <HudBoton
