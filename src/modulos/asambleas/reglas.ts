@@ -310,7 +310,6 @@ export interface BorradorPregunta {
   sobre: 'presentes' | 'total'
   /** En elecciones, cada opción es una plancha o candidato con sus integrantes (personas de la PH). */
   opciones: OpcionBorrador[]
-  con_abstencion: boolean
   max_selecciones: number
   cupos: number
   cargo: CargoEleccion | ''
@@ -322,7 +321,7 @@ export interface BorradorPregunta {
 export function borradorVacio(): BorradorPregunta {
   return {
     enunciado: '', tipo: 'si_no', tipo_voto: 'nominal', base: '', mayoria: 'simple', umbral: '', sobre: 'presentes',
-    opciones: [opcionVacia(), opcionVacia()], con_abstencion: true, max_selecciones: 2, cupos: 1, cargo: '', con_blanco: true, punto_id: '', temporizador: '',
+    opciones: [opcionVacia(), opcionVacia()], max_selecciones: 2, cupos: 1, cargo: '', con_blanco: true, punto_id: '', temporizador: '',
   }
 }
 
@@ -333,7 +332,7 @@ export function borradorDe(p: Pregunta): BorradorPregunta {
     enunciado: p.enunciado, tipo: p.tipo, tipo_voto: p.tipo_voto, base: p.base_computo,
     mayoria: (p.regla_mayoria.regla as MayoriaElegible) ?? 'simple', umbral: p.regla_mayoria.porcentaje ?? '',
     sobre: p.regla_mayoria.sobre === 'total' ? 'total' : 'presentes',
-    opciones: p.tipo === 'si_no' ? [opcionVacia(), opcionVacia()] : opciones, con_abstencion: p.tipo === 'si_no' ? p.opciones.length > 2 : true,
+    opciones: p.tipo === 'si_no' ? [opcionVacia(), opcionVacia()] : opciones,
     max_selecciones: Math.max(2, p.max_selecciones), cupos: p.cupos ?? 1, cargo: p.cargo ?? '',
     con_blanco: p.opciones.some((o) => o.en_blanco), punto_id: p.punto_id ?? '',
     temporizador: p.temporizador_segundos == null ? '' : String(p.temporizador_segundos),
@@ -372,7 +371,6 @@ export function peticionPregunta(b: BorradorPregunta): { error: string } | { dat
       cupos: eleccion ? b.cupos : null,
       cargo: eleccion && b.cargo ? b.cargo : null,
       opciones: b.tipo === 'si_no' ? undefined : [...opciones.map((o) => ({ texto: o.texto, candidatos: eleccion ? o.candidatos.map((c) => c.id) : undefined })), ...(eleccion && b.con_blanco ? [{ texto: 'Voto en blanco', en_blanco: true }] : [])],
-      con_abstencion: b.tipo === 'si_no' ? b.con_abstencion : undefined,
       punto_id: b.punto_id || null,
       temporizador_segundos: temporizador ? Number(temporizador) : null,
     },

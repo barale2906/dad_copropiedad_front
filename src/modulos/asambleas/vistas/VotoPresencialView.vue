@@ -17,6 +17,7 @@ import type { Asistente, CanalVoto, Voto } from '@/api/tipos'
 import { uuid } from '@/api/uuid'
 import { useAccion } from '@/composables/useAccion'
 import { porcentaje } from '@/formato/decimales'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -293,13 +294,14 @@ watch(reunionId, (r) => r && void cargarAsistentes(), { immediate: true })
                 <strong>{{ a.nombre }}</strong>
                 <small>{{ resumenBienes(a) }}</small>
               </span>
-              <HudBoton
-                :variante="asistente?.id === a.id ? 'primario' : 'secundario'"
+              <HudAccion
+                icono="elegir"
+                :principal="asistente?.id === a.id"
                 :aria-pressed="asistente?.id === a.id"
                 @click="elegirAsistente(a)"
               >
                 Elegir<span class="solo-lector"> a {{ a.nombre }}</span>
-              </HudBoton>
+              </HudAccion>
             </li>
           </ul>
           <p

@@ -11,6 +11,7 @@ import { useAccion } from '@/composables/useAccion'
 import { usePestana } from '@/composables/usePestana'
 import { coeficiente, moneda } from '@/formato/decimales'
 import { fechaHora, horaEn } from '@/formato/fechas'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudPanel from '@/hud/componentes/HudPanel.vue'
@@ -176,13 +177,13 @@ watch(reunionId, () => {
                 <small>{{ porCanal(c) }}</small>
                 <small v-if="c.primero">Primer voto {{ fechaHora(c.primero, zona) }}<template v-if="c.ultimo">; último {{ fechaHora(c.ultimo, zona) }}</template></small>
               </span>
-              <HudBoton
-                variante="fantasma"
+              <HudAccion
+                icono="descargar"
                 :cargando="csvVotos.cargando.value"
                 @click="csvVotos.ejecutar(c.pregunta_id)"
               >
                 Votos (CSV)<span class="solo-lector"> de «{{ c.enunciado }}»</span>
-              </HudBoton>
+              </HudAccion>
             </li>
           </ul>
         </HudPanel>

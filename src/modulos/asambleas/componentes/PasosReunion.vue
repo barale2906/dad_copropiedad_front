@@ -8,12 +8,13 @@ import { computed, type Component, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Reunion } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
+import type { NombreAccion } from '@/hud/acciones'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import { useEntidad } from '@/stores/entidad'
 import IReportes from '~icons/tabler/file-analytics'
 import IActa from '~icons/tabler/file-certificate'
 import IVotaciones from '~icons/tabler/checkbox'
-import ICancelar from '~icons/tabler/ban'
 import IResultados from '~icons/tabler/chart-bar'
 import ITablero from '~icons/tabler/gauge'
 import IVotoPresencial from '~icons/tabler/hand-stop'
@@ -34,7 +35,7 @@ const route = useRoute()
 const router = useRouter()
 const entidad = useEntidad()
 
-const ICONOS: Record<IdPaso, Component> = {
+const ICONOS: Record<IdPaso, NombreAccion | Component> = {
   preparar: IPreparar,
   convocatoria: IConvocatoria,
   planilla: IPlanilla,
@@ -48,7 +49,7 @@ const ICONOS: Record<IdPaso, Component> = {
   resultados: IResultados,
   acta: IActa,
   reportes: IReportes,
-  cancelar: ICancelar,
+  cancelar: 'anular',
 }
 /** Pantalla de cada paso (y la parte de ella a la que baja). */
 const DESTINO: Partial<Record<IdPaso, { accion: string; hash?: string }>> = {
@@ -113,32 +114,23 @@ async function confirmarCancelacion(motivo: string) {
       v-for="p in pasos"
       :key="p.id"
     >
-      <RouterLink
+      <HudAccion
         v-if="destino(p.id)"
-        :to="destino(p.id)!"
-        class="paso"
-        :class="{ siguiente: p.siguiente }"
+        :icono="ICONOS[p.id]"
+        :a="destino(p.id)!"
+        :principal="p.siguiente"
       >
-        <component
-          :is="ICONOS[p.id]"
-          aria-hidden="true"
-        />
-        <span>{{ p.etiqueta }}</span>
-      </RouterLink>
-      <button
+        {{ p.etiqueta }}
+      </HudAccion>
+      <HudAccion
         v-else
-        type="button"
-        class="paso"
-        :class="{ siguiente: p.siguiente, peligro: p.id === 'cancelar' }"
-        :disabled="planilla.cargando.value || iniciar.cargando.value"
+        :icono="ICONOS[p.id]"
+        :principal="p.siguiente"
+        :deshabilitado="planilla.cargando.value || iniciar.cargando.value"
         @click="hacer(p.id)"
       >
-        <component
-          :is="ICONOS[p.id]"
-          aria-hidden="true"
-        />
-        <span>{{ p.etiqueta }}</span>
-      </button>
+        {{ p.etiqueta }}
+      </HudAccion>
     </template>
   </nav>
   <p
@@ -165,51 +157,6 @@ async function confirmarCancelacion(motivo: string) {
   flex-wrap: wrap;
   gap: 6px;
   width: 100%;
-}
-
-.paso {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 4px;
-  width: 84px;
-  min-height: 56px;
-  padding: 8px 4px;
-  border: 1px solid var(--linea);
-  background: transparent;
-  color: var(--texto-2);
-  font: inherit;
-  font-size: 11px;
-  line-height: 1.2;
-  text-align: center;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.paso svg {
-  font-size: 22px;
-  color: var(--cian);
-}
-
-.paso:hover,
-.paso:focus-visible {
-  background: var(--superficie-alta);
-  color: var(--texto);
-}
-
-.paso.siguiente {
-  border-color: var(--cian);
-  background: var(--cian-tenue);
-  color: var(--texto);
-}
-
-.paso.peligro svg {
-  color: var(--magenta);
-}
-
-.paso:disabled {
-  cursor: progress;
-  opacity: 0.6;
 }
 
 .error {

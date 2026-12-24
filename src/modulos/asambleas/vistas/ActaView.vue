@@ -296,6 +296,25 @@ watch(reunionId, () => {
               </template>
             </HudTabla>
           </HudPanel>
+          <HudPanel
+            v-if="datos.autorizaciones.length"
+            etiqueta="Autorizaciones con el registro cerrado"
+          >
+            <ul
+              class="lista"
+              aria-label="Autorizaciones con el registro cerrado"
+            >
+              <li
+                v-for="(a, i) in datos.autorizaciones"
+                :key="i"
+              >
+                <span class="crece">
+                  <strong>{{ a.hora }} · {{ a.motivo }}</strong>
+                  <small>Autorizó: {{ a.autorizado_por }}{{ a.comentario ? ` · ${a.comentario}` : '' }}</small>
+                </span>
+              </li>
+            </ul>
+          </HudPanel>
           <HudPanel etiqueta="Votaciones">
             <HudEstado
               v-if="!preguntasActa.length"

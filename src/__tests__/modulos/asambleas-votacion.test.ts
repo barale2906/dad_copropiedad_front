@@ -27,7 +27,7 @@ const vid = (n: number) => `01930000-0000-7000-8000-${String(n).padStart(12, '0'
 const conteo = (unidades: number) => ({ coeficiente: (unidades * 0.025).toFixed(8), unidades })
 function escrutinio(extra: Partial<Escrutinio> = {}): Escrutinio {
   return {
-    base_computo: 'coeficiente', regla: { regla: 'simple' }, habilitados: conteo(20), total: conteo(40), votantes: conteo(15), sin_votar: conteo(5),
+    base_computo: 'coeficiente', regla: { regla: 'simple' }, habilitados: conteo(20), total: conteo(40), votantes: conteo(15), sin_votar: conteo(5), abstencion: { conteo: conteo(5), porcentaje_coeficiente: '25.0000', porcentaje_unidades: '25.0000' },
     opciones: [
       { opcion_id: 'si', texto: 'Sí', en_blanco: false, votos: conteo(12), porcentaje_coeficiente: '60.0000', porcentaje_unidades: '60.0000', aprobada: true, aprobada_en_otra_base: true, cupos: null },
       { opcion_id: 'no', texto: 'No', en_blanco: false, votos: conteo(3), porcentaje_coeficiente: '15.0000', porcentaje_unidades: '15.0000', aprobada: null, aprobada_en_otra_base: null, cupos: null },
@@ -60,9 +60,9 @@ describe('reglas de las votaciones', () => {
   })
 
   it('arma la petición de una pregunta y rechaza las incoherentes', () => {
-    const b = { ...borradorVacio(), enunciado: '  ¿Aprueba el presupuesto?  ', con_abstencion: false }
+    const b = { ...borradorVacio(), enunciado: '  ¿Aprueba el presupuesto?  ' }
     const r = peticionPregunta(b)
-    expect('datos' in r && r.datos).toMatchObject({ enunciado: '¿Aprueba el presupuesto?', tipo: 'si_no', con_abstencion: false, opciones: undefined, regla_mayoria: { regla: 'simple' } })
+    expect('datos' in r && r.datos).toMatchObject({ enunciado: '¿Aprueba el presupuesto?', tipo: 'si_no', opciones: undefined, regla_mayoria: { regla: 'simple' } })
     expect(peticionPregunta(borradorVacio())).toEqual({ error: 'Escriba la pregunta.' })
     const unica = { ...b, tipo: 'seleccion_unica' as const, opciones: [{ texto: 'A', candidatos: [] }, { texto: 'a', candidatos: [] }] }
     expect(peticionPregunta(unica)).toEqual({ error: 'Las opciones no pueden repetirse.' })
@@ -176,9 +176,9 @@ describe('votaciones contra el demo', { timeout: 25_000 }, () => {
   it('crea, edita y quita preguntas en borrador con las reglas del backend', async () => {
     const B = vid(4001)
     const p = await a.crearPregunta(PH, B, { enunciado: '¿Aprueba el presupuesto?', tipo: 'si_no' }, 'q1')
-    expect(p.opciones.map((o) => o.texto)).toEqual(['Sí', 'No', 'Abstención'])
+    expect(p.opciones.map((o) => o.texto)).toEqual(['Sí', 'No'])
     await expect(a.crearPregunta(PH, B, { enunciado: 'Vigilancia', tipo: 'seleccion_unica', opciones: [{ texto: 'A' }] }, 'q2')).rejects.toMatchObject({ estado: 422 })
-    const e = await a.editarPregunta(PH, B, p.id, { enunciado: '¿Aprueba el presupuesto 2027?', tipo: 'si_no', con_abstencion: false })
+    const e = await a.editarPregunta(PH, B, p.id, { enunciado: '¿Aprueba el presupuesto 2027?', tipo: 'si_no' })
     expect(e.opciones).toHaveLength(2)
     await a.borrarPregunta(PH, B, p.id)
     expect(await a.preguntas(PH, B)).toEqual([])
@@ -247,7 +247,7 @@ describe('votaciones contra el demo', { timeout: 25_000 }, () => {
     const P = vid(4007)
     expect(await a.reporteAsistencia(PH, P)).toHaveLength(24)
     const [c] = await a.participacionPorCanal(PH, P)
-    expect(c?.por_canal).toEqual({ presencial: 24 })
+    expect(c?.por_canal).toEqual({ presencial: 22 })
     expect((await a.costoWhatsapp(PH, P)).valor_estimado).toBe('2380.00')
   })
 

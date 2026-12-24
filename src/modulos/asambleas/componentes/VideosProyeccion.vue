@@ -8,6 +8,7 @@ import { onMounted, ref } from 'vue'
 import { mensajeDeError } from '@/api/errores'
 import type { VideoProyeccion } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -111,14 +112,14 @@ onMounted(cargar)
             <strong>{{ v.titulo }}</strong>
             <small>{{ v.origen === 'archivo' ? `Archivo del servidor · ${tamanoVideo(v.tamano_bytes ?? 0)}` : v.url }}</small>
           </span>
-          <HudBoton
+          <HudAccion
             v-if="editable"
-            variante="fantasma"
+            icono="quitar"
             :cargando="quitar.cargando.value"
             @click="sacar(v)"
           >
             Quitar<span class="solo-lector"> {{ v.titulo }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
       <p

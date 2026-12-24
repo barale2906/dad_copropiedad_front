@@ -14,6 +14,7 @@ import { useAccion } from '@/composables/useAccion'
 import { useReordenar } from '@/composables/useReordenar'
 import { fechaHora } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
@@ -21,8 +22,6 @@ import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudPanel from '@/hud/componentes/HudPanel.vue'
 import MedidorQuorum from '@/hud/componentes/MedidorQuorum.vue'
 import { useEntidad } from '@/stores/entidad'
-import IAbajo from '~icons/tabler/arrow-down'
-import IArriba from '~icons/tabler/arrow-up'
 import IAsa from '~icons/tabler/grip-vertical'
 import { detalleReunion, estadoPunto, fotoQuorum, reordenarPuntos, transicionReunion } from '../api'
 import ElegirReunion from '../componentes/ElegirReunion.vue'
@@ -81,7 +80,7 @@ const orden = useReordenar(() => detalle.value?.puntos ?? [], {
 })
 const HECHO: Record<AccionReunion, string> = {
   abrir_registro: 'Registro abierto: la mesa ya puede inscribir asistentes.',
-  cerrar_registro: 'Registro cerrado: solo entra quien se autorice como tardío.',
+  cerrar_registro: 'Registro cerrado: solo entra quien traiga una autorización.',
   reabrir_registro: 'Registro reabierto.',
   instalar: 'Asamblea instalada.',
   suspender: 'Asamblea suspendida.',
@@ -306,47 +305,49 @@ watch(reunionId, () => {
                 v-if="puedeReordenar && p.estado === 'pendiente'"
                 class="botones"
               >
-                <HudBoton
-                  variante="fantasma"
+                <HudAccion
+                  icono="subir"
                   :deshabilitado="!orden.puedeSubir(p)"
                   @click="orden.subir(p)"
                 >
-                  <IArriba aria-hidden="true" /><span class="solo-lector">Subir «{{ p.titulo }}»</span>
-                </HudBoton>
-                <HudBoton
-                  variante="fantasma"
+                  Subir<span class="solo-lector"> «{{ p.titulo }}»</span>
+                </HudAccion>
+                <HudAccion
+                  icono="bajar"
                   :deshabilitado="!orden.puedeBajar(p)"
                   @click="orden.bajar(p)"
                 >
-                  <IAbajo aria-hidden="true" /><span class="solo-lector">Bajar «{{ p.titulo }}»</span>
-                </HudBoton>
+                  Bajar<span class="solo-lector"> «{{ p.titulo }}»</span>
+                </HudAccion>
               </div>
               <div
                 v-if="conduce && r.estado === 'instalada'"
                 class="botones"
               >
-                <HudBoton
+                <HudAccion
                   v-if="p.estado === 'pendiente' || p.estado === 'aplazado'"
-                  variante="secundario"
+                  icono="iniciar"
                   :cargando="punto.cargando.value"
                   @click="avanzarPunto(p, 'en_curso')"
                 >
                   Iniciar<span class="solo-lector"> «{{ p.titulo }}»</span>
-                </HudBoton>
+                </HudAccion>
                 <template v-if="p.estado === 'en_curso'">
-                  <HudBoton
+                  <HudAccion
+                    icono="terminar"
+                    principal
                     :cargando="punto.cargando.value"
                     @click="avanzarPunto(p, 'terminado')"
                   >
                     Terminar<span class="solo-lector"> «{{ p.titulo }}»</span>
-                  </HudBoton>
-                  <HudBoton
-                    variante="fantasma"
+                  </HudAccion>
+                  <HudAccion
+                    icono="aplazar"
                     :cargando="punto.cargando.value"
                     @click="avanzarPunto(p, 'aplazado')"
                   >
                     Aplazar<span class="solo-lector"> «{{ p.titulo }}»</span>
-                  </HudBoton>
+                  </HudAccion>
                 </template>
               </div>
             </li>

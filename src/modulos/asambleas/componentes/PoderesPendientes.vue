@@ -6,7 +6,7 @@ import type { Poder } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { useAdjuntos } from '@/composables/useAdjuntos'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
-import HudBoton from '@/hud/componentes/HudBoton.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { poderes, revisarPoder } from '../api'
 import { ESTADO_PODER } from '../reglas'
@@ -82,26 +82,26 @@ defineExpose({ cargar })
           <small v-if="p.soporte_aparte">Soporte entregado en físico o por WhatsApp: verifíquelo antes de aprobar.</small>
         </span>
         <div class="botones">
-          <HudBoton
+          <HudAccion
             v-if="p.soporte_archivo_id"
-            variante="fantasma"
+            icono="ver"
             @click="archivos.abrir(p.soporte_archivo_id)"
           >
             Ver soporte<span class="solo-lector"> de {{ codigo(p) }}</span>
-          </HudBoton>
-          <HudBoton
-            variante="secundario"
+          </HudAccion>
+          <HudAccion
+            icono="verificar"
             :cargando="revisar.cargando.value"
             @click="verificar(p)"
           >
             Verificar<span class="solo-lector"> poder de {{ codigo(p) }}</span>
-          </HudBoton>
-          <HudBoton
-            variante="fantasma"
+          </HudAccion>
+          <HudAccion
+            icono="rechazar"
             @click="rechazando = p"
           >
             Rechazar<span class="solo-lector"> poder de {{ codigo(p) }}</span>
-          </HudBoton>
+          </HudAccion>
         </div>
       </li>
     </ul>

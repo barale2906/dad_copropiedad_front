@@ -317,6 +317,7 @@ describe('asambleas contra el demo', { timeout: 25_000 }, () => {
 
   it('con el registro cerrado solo entra quien la mesa autoriza como tardío; reabrir lo devuelve a la normalidad', async () => {
     const M = vid(4003)
+    const PRESIDENTA = { autorizado_por: 'Ana Ruiz', comentario: 'Venía en camino' }
     await expect(a.transicionReunion(PH, vid(4002), 'cerrar_registro')).rejects.toMatchObject({ estado: 409 })
     await expect(a.transicionReunion(PH, M, 'reabrir_registro')).rejects.toMatchObject({ estado: 409 })
     expect((await a.transicionReunion(PH, M, 'cerrar_registro')).registro_cerrado_en).toBeTruthy()
@@ -325,18 +326,28 @@ describe('asambleas contra el demo', { timeout: 25_000 }, () => {
     const [c] = await a.buscarEnMesa(PH, M, 'T1-401')
     const datos = { persona_id: c!.representante_persona_id, bienes_propios: [c!.bien_privado_id] }
     await expect(a.registrarAsistente(PH, M, datos, 'k-t1')).rejects.toMatchObject({ estado: 409 })
-    const tardio = await a.registrarAsistente(PH, M, { ...datos, autorizar_tardio: true }, 'k-t2')
+    const tardio = await a.registrarAsistente(PH, M, { ...datos, autorizacion_tardio: PRESIDENTA }, 'k-t2')
     expect(tardio.asistente.tardio_en).toBeTruthy()
-    expect(tardio.asistente.tardio_aprobado_por).toBeTruthy()
+    expect(tardio.asistente).toMatchObject({ tardio_aprobado_por: 'Ana Ruiz', tardio_comentario: 'Venía en camino' })
 
-    // Un poder nuevo también exige la autorización; quien ya había entrado reingresa sin ella.
+    // A quien ya es asistente no se le suman bienes, ni con autorización; quien ya había entrado reingresa sin ella.
     const libre = (await a.buscarEnMesa(PH, M, 'T1-402'))[0]!
     await expect(a.agregarPoder(PH, M, tardio.asistente.id, libre.bien_privado_id, vid(9))).rejects.toMatchObject({ estado: 409 })
-    expect((await a.agregarPoder(PH, M, tardio.asistente.id, libre.bien_privado_id, vid(9), true)).bienes).toHaveLength(2)
+    await expect(a.registrarAsistente(PH, M, { persona_id: c!.representante_persona_id, bienes_propios: [libre.bien_privado_id], autorizacion_tardio: PRESIDENTA }, 'k-t4')).rejects.toMatchObject({ estado: 409 })
     expect((await a.salida(PH, M, tardio.asistente.id, 'se_retiro')).presente).toBe(false)
     expect((await a.reingreso(PH, M, tardio.asistente.id)).presente).toBe(true)
 
-    expect((await a.transicionReunion(PH, M, 'reabrir_registro')).registro_cerrado_en).toBeNull()
+    await expect(a.transicionReunion(PH, M, 'reabrir_registro')).rejects.toMatchObject({ estado: 422 })
+    expect((await a.transicionReunion(PH, M, 'reabrir_registro', undefined, { autorizado_por: 'Luis Mora' })).registro_cerrado_en).toBeNull()
+    expect(await a.autorizacionesRegistro(PH, M)).toMatchObject([
+      { asistente_id: null, autorizado_por: 'Luis Mora', comentario: null },
+      { asistente_id: tardio.asistente.id, autorizado_por: 'Ana Ruiz', comentario: 'Venía en camino' },
+    ])
+    // El acta las cuenta en orden cronológico.
+    expect((await a.vistaActa(PH, M)).autorizaciones).toMatchObject([
+      { motivo: `Ingreso tardío de ${tardio.asistente.nombre}`, autorizado_por: 'Ana Ruiz', comentario: 'Venía en camino' },
+      { motivo: 'Reapertura del registro', autorizado_por: 'Luis Mora', comentario: null },
+    ])
     const otro = (await a.buscarEnMesa(PH, M, 'T1-403'))[0]!
     const normal = await a.registrarAsistente(PH, M, { persona_id: otro.representante_persona_id, bienes_propios: [otro.bien_privado_id] }, 'k-t3')
     expect(normal.asistente.tardio_en).toBeUndefined()

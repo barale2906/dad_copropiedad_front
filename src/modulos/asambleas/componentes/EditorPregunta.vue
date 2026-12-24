@@ -136,15 +136,12 @@ function guardar() {
       />
     </div>
 
-    <label
+    <p
       v-if="!conOpciones"
-      class="casilla"
+      class="texto-2"
     >
-      <input
-        v-model="b.con_abstencion"
-        type="checkbox"
-      > Incluir «Abstención» además de «Sí» y «No»
-    </label>
+      Se vota «Sí» o «No». La abstención se calcula al cerrar: los habilitados que no votaron.
+    </p>
     <fieldset
       v-else
       class="opciones"

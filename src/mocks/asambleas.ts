@@ -11,6 +11,8 @@
  */
 import type {
   Asistente,
+  AutorizacionGuardada,
+  AutorizacionRegistro,
   CoincidenciaMesa,
   Constancia,
   DatosActa,
@@ -77,6 +79,8 @@ interface ReunionDemo {
   autorregistros: FilaAutorregistro[]
   /** Videos de la proyección (hasta 5), en el orden de reproducción. */
   videos: VideoProyeccion[]
+  /** Quién autorizó cada reapertura y cada tardío, lo más reciente primero. */
+  autorizaciones: AutorizacionGuardada[]
   /** Fallos del código de cada bien: tres seguidos lo bloquean 15 minutos. */
   fallos: Map<string, { n: number; hasta: number }>
 }
@@ -122,11 +126,11 @@ function autorregistroDemo(n: number, indice: number, nombre: string, documento:
   }
 }
 
-const base = (r: Reunion): ReunionDemo => ({ reunion: r, preguntas: [], puntos: [], documentos: [], asistentes: [], poderes: [], morosos: new Set(), constancias: [], autorregistros: [], videos: [], fallos: new Map() })
+const base = (r: Reunion): ReunionDemo => ({ reunion: r, preguntas: [], puntos: [], documentos: [], asistentes: [], poderes: [], morosos: new Set(), constancias: [], autorregistros: [], videos: [], autorizaciones: [], fallos: new Map() })
 
-/** Opciones de una pregunta nueva (sí/no: «Sí», «No» y «Abstención» si se pide). */
+/** Opciones de una pregunta nueva (sí/no: «Sí» y «No»; la abstención se calcula). */
 function opcionesDe(n: number, d: NuevaPregunta) {
-  const textos = d.tipo === 'si_no' ? ['Sí', 'No', ...(d.con_abstencion === false ? [] : ['Abstención'])].map((texto) => ({ texto, en_blanco: false, candidatos: [] as string[] })) : (d.opciones ?? [])
+  const textos = d.tipo === 'si_no' ? ['Sí', 'No'].map((texto) => ({ texto, en_blanco: false, candidatos: [] as string[] })) : (d.opciones ?? [])
   return textos.map((o, k) => ({ id: id(n * 10 + k), orden: k + 1, texto: o.texto, en_blanco: o.en_blanco ?? false, candidatos: o.candidatos ?? [] }))
 }
 
@@ -211,7 +215,7 @@ export function iniciarAsambleas(): void {
   parqueaderos.puntos = [punto(4071, 1, 'Verificación del quórum', 'terminado'), punto(4072, 2, 'Reglamento de parqueaderos', 'terminado')]
   parqueaderos.asistentes = Array.from({ length: 12 }, (_, k) => asistente(4701 + k, [k * 2, k * 2 + 1]))
   const reglamento = pregunta(6071, 1, { enunciado: '¿Aprueba el reglamento de parqueaderos?', tipo: 'si_no' }, { estado: 'cerrada', abierta_en: enDias(-2, 15), cerrada_en: enDias(-2, 15) })
-  parqueaderos.preguntas = [{ p: reglamento, votos: votosDemo(parqueaderos, reglamento, [[0, 9, 0], [9, 11, 1], [11, 12, 2]]), resultado: null }]
+  parqueaderos.preguntas = [{ p: reglamento, votos: votosDemo(parqueaderos, reglamento, [[0, 9, 0], [9, 11, 1]]), resultado: null }]
   const pr = parqueaderos.preguntas[0]
   if (pr) pr.resultado = escrutinioDe(parqueaderos, pr)
   const cancelada = base(reunion(4006, 'Asamblea extraordinaria (aplazada)', 'cancelada', { fecha_programada: enDias(-40), motivo_cancelacion: 'Cambio de fecha por obras.' }))
@@ -289,6 +293,7 @@ function escrutinioDe(r: ReunionDemo, pd: PreguntaDemo): Escrutinio {
   }
   return {
     base_computo: p.base_computo, regla: p.regla_mayoria, habilitados: conteo(habilitados), total: conteo(total), votantes: conteo(votantes.size), sin_votar: conteo(Math.max(0, habilitados - votantes.size)),
+    abstencion: { conteo: conteo(Math.max(0, habilitados - votantes.size)), porcentaje_coeficiente: pct(Math.max(0, habilitados - votantes.size), habilitados), porcentaje_unidades: pct(Math.max(0, habilitados - votantes.size), habilitados) },
     opciones, decision, advertencia_unidades: p.base_computo === 'unidades',
   }
 }
@@ -306,6 +311,10 @@ function datosActa(r: ReunionDemo): DatosActa {
     orden_del_dia: [...r.puntos].sort((a, b) => a.orden - b.orden).map((x) => `${x.orden}. ${x.titulo}`),
     quorum: [{ momento: 'instalacion', hora: hora(reu.instalada_en) ?? '', coeficiente: q.coeficiente_presente, porcentaje_coeficiente: q.porcentaje_coeficiente, unidades: q.unidades_presentes, unidades_total: q.unidades_total, asistentes: q.asistentes }],
     asistentes: r.asistentes.map((a) => ({ nombre: a.nombre, bienes: a.bienes.map((b) => b.codigo), coeficiente: (a.bienes.length * Number(COEF)).toFixed(8), poderes: [], entrada: hora(reu.instalada_en) ?? 'no ingresó', salidas: [] })),
+    autorizaciones: [...r.autorizaciones].reverse().map((x) => ({
+      hora: hora(x.registrada_en) ?? '', autorizado_por: x.autorizado_por, comentario: x.comentario ?? null,
+      motivo: x.asistente_id ? `Ingreso tardío de ${r.asistentes.find((a) => a.id === x.asistente_id)?.nombre ?? 'un asistente'}` : 'Reapertura del registro',
+    })),
     morosos: bienesDemo().filter((b) => r.morosos.has(b.id)).map((b) => b.codigo), efecto_mora: reu.configuracion.efecto_mora?.replace(/_/g, ' ') ?? 'informativo',
     preguntas: r.preguntas.filter((x) => x.p.estado !== 'borrador').map((x) => {
       const e = x.p.estado === 'anulada' ? null : (x.resultado ?? escrutinioDe(r, x))
@@ -475,11 +484,22 @@ export const papeletaDemo: Manejador = async (req, ruta) => {
   return null
 }
 
-const REGISTRO_CERRADO = 'El registro está cerrado: autorice el ingreso tardío o reabra el registro.'
+const SIN_MAS_BIENES = 'El registro está cerrado: no se agregan bienes a un asistente ya registrado (reabra el registro para hacerlo).'
+const REGISTRO_CERRADO = 'El registro está cerrado: indique quién autoriza el ingreso tardío o reabra el registro.'
 
-/** Como el backend: con el registro cerrado solo entra quien la mesa autoriza, y queda marcado como tardío. */
-function marcarTardio(a: Asistente) {
-  Object.assign(a, { tardio_en: ahora(), tardio_aprobado_por: 'Presidencia (demo)' })
+const SIN_AUTORIZADOR = 'Indique quién autoriza.'
+
+/** Como el backend: con el registro cerrado, `null` si la autorización sirve o el error que corresponde. */
+function problemaAutorizacion(a: AutorizacionRegistro | null | undefined) {
+  if (!a) return error(409, 'conflicto', REGISTRO_CERRADO)
+  return a.autorizado_por.trim() ? null : error(422, 'validacion', SIN_AUTORIZADOR)
+}
+
+/** Guarda quién autorizó: una reapertura (sin asistente) o el ingreso de un tardío, que queda marcado. */
+function guardarAutorizacion(r: ReunionDemo, a: AutorizacionRegistro, asistente?: Asistente) {
+  const comentario = a.comentario?.trim() || null
+  r.autorizaciones.unshift({ id: id(++consecutivo), asistente_id: asistente?.id ?? null, autorizado_por: a.autorizado_por.trim(), comentario, registrada_en: ahora() })
+  if (asistente) Object.assign(asistente, { tardio_en: ahora(), tardio_aprobado_por: a.autorizado_por.trim(), tardio_comentario: comentario })
 }
 
 function bienOcupado(r: ReunionDemo, bienId: string) {
@@ -583,12 +603,17 @@ export const asambleas: Manejador = async (req, ruta) => {
       return json(reu)
     }
   }
+  if (m === 'GET' && sub === '/autorizaciones-registro') return json(r.autorizaciones)
   if (m === 'POST' && sub === '/transiciones') {
-    const { accion, motivo } = await cuerpo<{ accion: string; motivo?: string | null }>(req)
+    const { accion, motivo, autorizacion } = await cuerpo<{ accion: string; motivo?: string | null; autorizacion?: AutorizacionRegistro | null }>(req)
     if (accion === 'cerrar_registro' || accion === 'reabrir_registro') {
       if (accion === 'cerrar_registro' && !['en_registro', 'instalada', 'suspendida'].includes(reu.estado)) return error(409, 'conflicto', 'Solo se cierra el registro de una reunión con el registro abierto.')
       if (accion === 'cerrar_registro' && reu.registro_cerrado_en) return error(409, 'conflicto', 'El registro ya está cerrado.')
       if (accion === 'reabrir_registro' && !reu.registro_cerrado_en) return error(409, 'conflicto', 'El registro no está cerrado.')
+      if (accion === 'reabrir_registro') {
+        if (!autorizacion?.autorizado_por.trim()) return error(422, 'validacion', SIN_AUTORIZADOR)
+        guardarAutorizacion(r, autorizacion)
+      }
       reu.registro_cerrado_en = accion === 'cerrar_registro' ? ahora() : null
       return json(reu)
     }
@@ -760,12 +785,13 @@ export const asambleas: Manejador = async (req, ruta) => {
       Object.assign(f, { estado: 'rechazado', motivo: motivo ?? null, resuelto_en: ahora() })
       return sinContenido()
     }
-    const { soporte_archivo_id, soporte_aparte, en_sala, autorizar_tardio } = await cuerpo<{ soporte_archivo_id?: string | null; soporte_aparte?: boolean; en_sala?: boolean; autorizar_tardio?: boolean }>(req)
+    const { soporte_archivo_id, soporte_aparte, en_sala, autorizacion_tardio } = await cuerpo<{ soporte_archivo_id?: string | null; soporte_aparte?: boolean; en_sala?: boolean; autorizacion_tardio?: AutorizacionRegistro | null }>(req)
     // Como el back: en una presencial aprobar es registrar presente; en una mixta lo elige la mesa; una virtual no tiene sala.
     const sala = reu.modalidad === 'presencial' || (reu.modalidad === 'mixta' && !!en_sala)
     if (en_sala && reu.modalidad === 'virtual') return error(422, 'validacion', 'Una asamblea virtual no tiene sala: la persona entra con su papeleta.')
     if (sala && reu.estado !== 'en_registro') return error(409, 'conflicto', 'Abra el registro para aprobar a quien está en la sala: cuenta para el quórum al aprobarlo.')
-    if (reu.registro_cerrado_en && !autorizar_tardio) return error(409, 'conflicto', REGISTRO_CERRADO)
+    const problema = reu.registro_cerrado_en ? problemaAutorizacion(autorizacion_tardio) : null
+    if (problema) return problema
     if (!f.documento_coincide && reu.configuracion.exigir_soporte_poder && !soporte_archivo_id && !soporte_aparte) return error(422, 'validacion', 'Falta el soporte escrito del poder.')
     const bien = bienesDemo().find((x) => x.codigo === f.codigo_bien)
     if (!bien || bienOcupado(r, bien.id)) return error(409, 'conflicto', 'Ese bien ya está registrado con otro asistente.')
@@ -776,7 +802,7 @@ export const asambleas: Manejador = async (req, ruta) => {
       bienes: [{ bien_privado_id: bien.id, codigo: bien.codigo, coeficiente: COEF, calidad: f.documento_coincide ? 'propietario' : 'apoderado', moroso: r.morosos.has(bien.id) }],
     }
     if (!f.documento_coincide) r.poderes.push({ id: id(++consecutivo), bien_privado_id: bien.id, apoderado_persona_id: nuevo.persona_id, soporte_archivo_id: soporte_archivo_id ?? null, soporte_aparte: !soporte_archivo_id && !!soporte_aparte, estado: 'pendiente', registrado_en: ahora() })
-    if (reu.registro_cerrado_en) marcarTardio(nuevo)
+    if (reu.registro_cerrado_en && autorizacion_tardio) guardarAutorizacion(r, autorizacion_tardio, nuevo)
     r.asistentes.unshift(nuevo)
     Object.assign(f, { estado: 'aprobado', resuelto_en: ahora() })
     return json({ asistente: nuevo, token_papeleta: `${PREFIJO_PAPELETA}${nuevo.id}`, avisos: [] })
@@ -824,7 +850,9 @@ export const asambleas: Manejador = async (req, ruta) => {
     if (m === 'POST') {
       if (!['en_registro', 'instalada', 'suspendida'].includes(reu.estado)) return error(409, 'conflicto_estado', 'El registro no está abierto.')
       const d = await cuerpo<NuevoAsistente>(req)
-      if (reu.registro_cerrado_en && !d.autorizar_tardio) return error(409, 'conflicto', REGISTRO_CERRADO)
+      const problema = reu.registro_cerrado_en ? problemaAutorizacion(d.autorizacion_tardio) : null
+      if (problema) return problema
+      if (reu.registro_cerrado_en && d.persona_id && r.asistentes.some((x) => x.persona_id === d.persona_id)) return error(409, 'conflicto', SIN_MAS_BIENES)
       const propios = d.bienes_propios ?? []
       const poderes = d.poderes ?? []
       if (!propios.length && !poderes.length) return error(422, 'validacion', 'Indique al menos un bien.')
@@ -855,7 +883,7 @@ export const asambleas: Manejador = async (req, ruta) => {
         alFrente(r.asistentes, existente)
         return json({ asistente: existente, token_papeleta: `${PREFIJO_PAPELETA}${existente.id}`, avisos: [] }, 201)
       }
-      if (reu.registro_cerrado_en) marcarTardio(nuevo)
+      if (reu.registro_cerrado_en && d.autorizacion_tardio) guardarAutorizacion(r, d.autorizacion_tardio, nuevo)
       r.asistentes.unshift(nuevo) // como el back: el último que se registró, primero
       const avisos = nuevo.bienes.filter((x) => x.moroso).map((x) => `${x.codigo} está en mora: ${reu.configuracion.efecto_mora === 'informativo' ? 'vota igual' : 'no vota'}.`)
       return json({ asistente: nuevo, token_papeleta: `${PREFIJO_PAPELETA}${nuevo.id}`, avisos }, 201)
@@ -873,8 +901,10 @@ export const asambleas: Manejador = async (req, ruta) => {
     if (asi[2] === 'reingreso') {
       if (a.presente) return error(409, 'conflicto', 'Ya estaba presente.')
       if (reu.registro_cerrado_en && !a.tardio_en && a.metodo === 'prerregistro') {
-        if (q.get('autorizar_tardio') !== 'true') return error(409, 'conflicto', REGISTRO_CERRADO)
-        marcarTardio(a)
+        const { autorizacion_tardio } = await cuerpo<{ autorizacion_tardio?: AutorizacionRegistro | null }>(req)
+        const problema = problemaAutorizacion(autorizacion_tardio)
+        if (problema) return problema
+        if (autorizacion_tardio) guardarAutorizacion(r, autorizacion_tardio, a)
       }
       a.presente = true
       return json(a)
@@ -893,7 +923,7 @@ export const asambleas: Manejador = async (req, ruta) => {
     }
     if (asi[2] === 'poderes') {
       const d = await cuerpo<{ bien_privado_id: string; soporte_archivo_id?: string | null; soporte_aparte?: boolean }>(req)
-      if (reu.registro_cerrado_en && q.get('autorizar_tardio') !== 'true') return error(409, 'conflicto', REGISTRO_CERRADO)
+      if (reu.registro_cerrado_en) return error(409, 'conflicto', SIN_MAS_BIENES)
       if (reu.configuracion.exigir_soporte_poder && !d.soporte_archivo_id && !d.soporte_aparte) return error(422, 'validacion', 'Falta el soporte escrito del poder.')
       if (bienOcupado(r, d.bien_privado_id)) return error(409, 'conflicto', 'Ese bien ya está registrado con otro asistente.')
       const bien = bienesDemo().find((x) => x.id === d.bien_privado_id)

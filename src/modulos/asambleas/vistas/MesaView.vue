@@ -9,7 +9,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { enlacePublico } from '@/api/enlaces'
 import { mensajeDeError } from '@/api/errores'
-import type { Asistente, DetalleReunion, RegistroAsistente, TableroReunion } from '@/api/tipos'
+import type { Asistente, AutorizacionRegistro, DetalleReunion, RegistroAsistente, TableroReunion } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { useListado } from '@/composables/useListado'
 import { useRefresco } from '@/composables/useRefresco'
@@ -23,8 +23,9 @@ import QrCompartir from '@/hud/componentes/QrCompartir.vue'
 import { useEntidad } from '@/stores/entidad'
 import { usePreferencias } from '@/stores/preferencias'
 import IImprimir from '~icons/tabler/printer'
-import { asistentes, detalleReunion, fotoQuorum, listarReuniones, tablero, transicionReunion } from '../api'
+import { asistentes, detalleReunion, fotoQuorum, listarReuniones, tablero } from '../api'
 import BuscadorMesa from '../componentes/BuscadorMesa.vue'
+import CierreRegistro from '../componentes/CierreRegistro.vue'
 import ImprimirRotulos from '../componentes/ImprimirRotulos.vue'
 import ListaAsistentes from '../componentes/ListaAsistentes.vue'
 import PoderesPendientes from '../componentes/PoderesPendientes.vue'
@@ -85,18 +86,13 @@ async function dejarEnElActa() {
 
 const imprimiendo = ref(false)
 
-// Cierre del registro: lo ordena quien preside; cerrado, solo entra quien la mesa autoriza como tardío.
+// Con el registro cerrado, lo que se registre lleva la autorización que la mesa haya escrito.
 const cerrado = computed(() => !!reunion.value?.registro_cerrado_en)
-const puedeConducir = computed(() => entidad.tienePermiso('asambleas.conducir'))
-const tardio = ref(false)
-const cerrarRegistro = useAccion(() => transicionReunion(id.value, reunionId.value, 'cerrar_registro'))
-const reabrirRegistro = useAccion(() => transicionReunion(id.value, reunionId.value, 'reabrir_registro'))
+const autorizacion = ref<AutorizacionRegistro | null>(null)
+const autorizacionTardio = computed(() => (cerrado.value ? autorizacion.value : null))
 
-async function cambiarRegistro(cerrar: boolean) {
-  const r = await (cerrar ? cerrarRegistro : reabrirRegistro).ejecutar()
-  if (!r.ok) return
-  tardio.value = false
-  resultado.value = cerrar ? 'Registro cerrado: solo entra quien usted autorice como tardío.' : 'Registro reabierto.'
+async function registroCambiado(texto: string) {
+  resultado.value = texto
   avisos.value = []
   await cargar()
 }
@@ -150,8 +146,13 @@ async function cargar() {
   }
 }
 
-// Varias mesas registran a la vez: la lista se refresca sola.
-useRefresco(() => (reunionId.value && estado.value === 'listo' ? recargarAsistentes() : undefined), { cada: 20_000 })
+/** El registro lo puede cerrar o reabrir otra persona: la mesa se entera sin recargar la página. */
+async function recargarReunion() {
+  detalle.value = await detalleReunion(id.value, reunionId.value).catch(() => detalle.value)
+}
+
+// Varias mesas registran a la vez: la lista y el estado del registro se refrescan solos.
+useRefresco(() => (reunionId.value && estado.value === 'listo' ? Promise.all([recargarReunion(), recargarAsistentes()]) : undefined), { cada: 20_000 })
 watch(reunionId, () => {
   quorum.value = null
   estado.value = 'cargando'
@@ -199,53 +200,14 @@ watch(reunionId, () => {
         >
           El registro no está abierto: se abre con «Iniciar la asamblea» en el listado.
         </p>
-        <section
+        <CierreRegistro
           v-if="mesaAbierta(reunion.estado)"
-          class="aviso"
-          aria-label="Cierre del registro"
-        >
-          <template v-if="cerrado">
-            <p>
-              <HudInsignia tono="aviso">
-                Registro cerrado
-              </HudInsignia>
-              Desde {{ fechaHora(reunion.registro_cerrado_en ?? '', zona) }}. Nadie nuevo entra al quórum sin la autorización de quien preside.
-            </p>
-            <template v-if="puedeConducir">
-              <label class="casilla">
-                <input
-                  v-model="tardio"
-                  type="checkbox"
-                > Autorizar el ingreso tardío de las próximas personas que registre (quedará a mi nombre)
-              </label>
-              <HudBoton
-                variante="secundario"
-                :cargando="reabrirRegistro.cargando.value"
-                @click="cambiarRegistro(false)"
-              >
-                Reabrir el registro
-              </HudBoton>
-            </template>
-            <p v-else>
-              Pídale a quien preside que autorice el ingreso tardío o reabra el registro.
-            </p>
-          </template>
-          <HudBoton
-            v-else-if="puedeConducir"
-            variante="fantasma"
-            :cargando="cerrarRegistro.cargando.value"
-            @click="cambiarRegistro(true)"
-          >
-            Cerrar el registro
-          </HudBoton>
-          <p
-            v-if="cerrarRegistro.error.value || reabrirRegistro.error.value"
-            class="error"
-            role="alert"
-          >
-            {{ cerrarRegistro.error.value ?? reabrirRegistro.error.value }}
-          </p>
-        </section>
+          v-model:autorizacion="autorizacion"
+          :entidad-id="id"
+          :reunion-id="reunion.id"
+          :cerrado-en="reunion.registro_cerrado_en ?? null"
+          @cambio="registroCambiado"
+        />
         <p
           v-if="resultado"
           class="ok"
@@ -320,7 +282,8 @@ watch(reunionId, () => {
               :reunion-id="reunion.id"
               :modalidad="reunion.modalidad"
               :exige-soporte="reunion.configuracion.exigir_soporte_poder ?? false"
-              :autorizar-tardio="cerrado && tardio"
+              :registro-cerrado="cerrado"
+              :autorizacion-tardio="autorizacionTardio"
               @registrado="registrado"
               @agregar-inmueble="(a) => listaRef?.abrirAgregar(a)"
               @aprobar-pendiente="(a, enSala) => registrosRef?.aprobarPorId(a, enSala)"
@@ -371,7 +334,8 @@ watch(reunionId, () => {
             :reunion-id="reunion.id"
             :asistentes="lista"
             :exige-soporte="reunion.configuracion.exigir_soporte_poder ?? false"
-            :autorizar-tardio="cerrado && tardio"
+            :registro-cerrado="cerrado"
+            :autorizacion-tardio="autorizacionTardio"
             @cambio="cambio"
           />
         </HudPanel>
@@ -387,7 +351,7 @@ watch(reunionId, () => {
             :modalidad="reunion.modalidad"
             :exige-soporte="reunion.configuracion.exigir_soporte_poder ?? false"
             :registro-abierto="mesaAbierta(reunion.estado)"
-            :autorizar-tardio="cerrado && tardio"
+            :autorizacion-tardio="autorizacionTardio"
             @cambio="cambio"
             @fallo="(t) => (errorAprobar = t)"
           />

@@ -11,6 +11,7 @@ import EditorPregunta from '@/modulos/asambleas/componentes/EditorPregunta.vue'
 import BuscadorMesa from '@/modulos/asambleas/componentes/BuscadorMesa.vue'
 import AgregarBienAsistente from '@/modulos/asambleas/componentes/AgregarBienAsistente.vue'
 import ImprimirRotulos from '@/modulos/asambleas/componentes/ImprimirRotulos.vue'
+import CierreRegistro from '@/modulos/asambleas/componentes/CierreRegistro.vue'
 import CorregirRegistro from '@/modulos/asambleas/componentes/CorregirRegistro.vue'
 import OrdenDelDia from '@/modulos/asambleas/componentes/OrdenDelDia.vue'
 import SegundaConvocatoria from '@/modulos/asambleas/componentes/SegundaConvocatoria.vue'
@@ -19,6 +20,7 @@ import RegistrosPorValidar from '@/modulos/asambleas/componentes/RegistrosPorVal
 import ListaAsistentes from '@/modulos/asambleas/componentes/ListaAsistentes.vue'
 import PanelConvocada from '@/modulos/asambleas/componentes/PanelConvocada.vue'
 import VideosEnBucle from '@/modulos/asambleas/componentes/VideosEnBucle.vue'
+import ActaView from '@/modulos/asambleas/vistas/ActaView.vue'
 import VideosProyeccion from '@/modulos/asambleas/componentes/VideosProyeccion.vue'
 import { useEntidad } from '@/stores/entidad'
 import { useSesion } from '@/stores/sesion'
@@ -26,6 +28,7 @@ import { compararCodigos } from '@/formato/codigos'
 import { conRespuesta, prepararConDemo } from './ayudantes'
 
 const PH = '01930000-0000-7000-8000-000000000001'
+const PRESIDENTA = { autorizado_por: 'Ana Ruiz, presidenta', comentario: 'Venía en camino' }
 const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }] })
 
 describe('MedidorQuorum', () => {
@@ -82,6 +85,7 @@ describe('EscrutinioPregunta', () => {
   const conteo = (unidades: number) => ({ coeficiente: (unidades * 0.025).toFixed(8), unidades })
   const base: Escrutinio = {
     base_computo: 'coeficiente', regla: { regla: 'simple' }, habilitados: conteo(20), total: conteo(40), votantes: conteo(16), sin_votar: conteo(4),
+    abstencion: { conteo: conteo(4), porcentaje_coeficiente: '20.0000', porcentaje_unidades: '20.0000' },
     opciones: [
       { opcion_id: 'si', texto: 'Sí', en_blanco: false, votos: conteo(12), porcentaje_coeficiente: '60.0000', porcentaje_unidades: '60.0000', aprobada: true, aprobada_en_otra_base: false, cupos: null },
       { opcion_id: 'no', texto: 'No', en_blanco: false, votos: conteo(4), porcentaje_coeficiente: '20.0000', porcentaje_unidades: '20.0000', aprobada: null, aprobada_en_otra_base: null, cupos: null },
@@ -94,12 +98,14 @@ describe('EscrutinioPregunta', () => {
     expect(w.text()).toContain('Aprobada')
     expect(w.text()).toContain('Por coeficiente')
     const opciones = w.get('ul[aria-label="Resultados por opción"]').findAll('li')
-    expect(opciones).toHaveLength(2)
+    expect(opciones).toHaveLength(3)
+    expect(opciones[2]?.text()).toMatch(/Abstención.*20,00 %.*4 unidades · suma de coeficientes: 10,000000 %$/)
     expect(opciones[0]?.text()).toContain('60,00 %')
-    expect(opciones[0]?.text()).toContain('12 unidades · alcanza la mayoría · en la otra base no la alcanzaría')
+    expect(opciones[0]?.text()).toContain('12 unidades · suma de coeficientes: 30,000000 % · alcanza la mayoría · en la otra base no la alcanzaría')
     expect(opciones[0]?.classes()).toContain('ganadora')
     expect(opciones[0]?.get('.relleno').attributes('style')).toContain('width: 60%')
-    expect(w.text()).toContain('Votaron 16 de 20 bienes habilitados (80,0 % del coeficiente)')
+    expect(w.text()).toContain('Votaron 16 de 20 bienes habilitados (80,0 % de participación). Suma de coeficientes que votaron: 40,000000 % de 50,000000 % habilitados.')
+    expect(w.text()).toContain('Participación por respuesta')
     expect(w.text()).not.toContain('reservada')
   })
 
@@ -107,7 +113,8 @@ describe('EscrutinioPregunta', () => {
     const w = mount(EscrutinioPregunta, { props: { escrutinio: base, reservada: true, abierta: true, etiqueta: 'Parcial' } })
     expect(w.text()).toContain('Votación abierta: resultado parcial')
     expect(w.text()).toContain('Votación reservada: solo se publican los totales.')
-    expect(w.find('ul[aria-label="Parcial"]').exists()).toBe(true)
+    expect(w.get('ul[aria-label="Parcial"]').findAll('li')).toHaveLength(2)
+    expect(w.text()).not.toContain('Abstención')
   })
 
   it('por unidades advierte el riesgo legal; en elecciones muestra los cupos', () => {
@@ -121,7 +128,7 @@ describe('EscrutinioPregunta', () => {
     })
     expect(w.text()).toContain('la Ley 675 exige coeficientes')
     expect(w.text()).toContain('Por unidades')
-    expect(w.text()).toContain('30,000000 % del coeficiente · alcanza la mayoría')
+    expect(w.text()).toContain('12 unidades · suma de coeficientes: 30,000000 % · alcanza la mayoría')
     expect(w.text()).toContain('2 cupos')
     expect(w.text()).toContain('0 cupos')
   })
@@ -142,9 +149,9 @@ describe('EditorPregunta', () => {
     expect(w.get('[role="alert"]').text()).toBe('Escriba la pregunta.')
     expect(w.emitted('guardar')).toBeUndefined()
     await w.get('textarea').setValue('¿Aprueba el presupuesto?')
-    await w.get('input[type="checkbox"]').setValue(false)
+    expect(w.text()).toContain('La abstención se calcula al cerrar')
     await w.get('form').trigger('submit')
-    expect(w.emitted('guardar')?.[0]?.[0]).toMatchObject({ enunciado: '¿Aprueba el presupuesto?', tipo: 'si_no', con_abstencion: false })
+    expect(w.emitted('guardar')?.[0]?.[0]).toMatchObject({ enunciado: '¿Aprueba el presupuesto?', tipo: 'si_no' })
   })
 
   it('en una elección pide planchas y cupos, y muestra el error del backend', async () => {
@@ -405,7 +412,7 @@ describe('AgregarBienAsistente', () => {
 
   it('el asistente que suma un bien sube al primer lugar de la lista de la mesa', async () => {
     const { asistente, libre } = await preparar()
-    await agregarPoder(PH, REGISTRO, asistente.id, libre.bien_privado_id, null, false, true)
+    await agregarPoder(PH, REGISTRO, asistente.id, libre.bien_privado_id, null, true)
     expect((await listarAsistentes(PH, REGISTRO))[0]!.id).toBe(asistente.id)
   })
 
@@ -419,6 +426,10 @@ describe('AgregarBienAsistente', () => {
     })
     await w.findAll('button').find((b) => b.text().includes('Agregar inmueble'))!.trigger('click')
     expect(w.emitted('agregarInmueble')![0]).toEqual([asistente.id])
+    // Con el registro cerrado no se ofrece, ni autorizando tardíos.
+    await w.setProps({ registroCerrado: true, autorizacionTardio: PRESIDENTA })
+    expect(w.text()).toContain('Ya registrado')
+    expect(w.text()).not.toContain('Agregar inmueble')
     w.unmount()
   })
 
@@ -729,6 +740,96 @@ describe('AgregarBienAsistente', () => {
   })
 })
 
+describe('CierreRegistro', () => {
+  const REGISTRO = '01930000-0000-7000-8000-000000004003'
+
+  beforeEach(async () => {
+    limpiar(false)
+    prepararConDemo()
+    await useSesion().iniciar('admin', 'x')
+    await useEntidad().entrar(PH)
+  })
+
+  const boton = (w: ReturnType<typeof mount>, texto: string) => w.findAll('button').find((b) => b.text() === texto)!
+  const escribir = async (selector: string, valor: string) => {
+    const campo = document.querySelector<HTMLInputElement>(`#formulario-autorizar-registro ${selector}`)!
+    campo.value = valor
+    campo.dispatchEvent(new Event('input'))
+    await flushPromises()
+  }
+  const enviar = async () => {
+    document.querySelector('#formulario-autorizar-registro')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+  }
+  async function montar() {
+    const { registro_cerrado_en } = await transicionReunion(PH, REGISTRO, 'cerrar_registro')
+    const w = mount(CierreRegistro, { props: { entidadId: PH, reunionId: REGISTRO, cerradoEn: registro_cerrado_en!, autorizacion: null }, attachTo: document.body, global: { plugins: [router] } })
+    await flushPromises()
+    return w
+  }
+
+  it('reabrir pregunta quién autoriza, no reabre sin el nombre y deja la reapertura a la vista', async () => {
+    const w = await montar()
+    await boton(w, 'Reabrir el registro').trigger('click')
+    await flushPromises()
+    await enviar()
+    expect(document.querySelector('#formulario-autorizar-registro [role="alert"]')?.textContent).toContain('Escriba quién autoriza')
+    expect((await detalleReunion(PH, REGISTRO)).reunion.registro_cerrado_en).toBeTruthy()
+
+    await escribir('input', PRESIDENTA.autorizado_por)
+    await escribir('textarea', PRESIDENTA.comentario)
+    await enviar()
+    await vi.waitFor(() => expect(w.emitted('cambio')).toEqual([['Registro reabierto. Autorizó: Ana Ruiz, presidenta.']]))
+    expect((await detalleReunion(PH, REGISTRO)).reunion.registro_cerrado_en).toBeNull()
+    await w.setProps({ cerradoEn: null })
+    await vi.waitFor(() => expect(w.get('ul[aria-label="Reaperturas del registro"]').text()).toContain('autorizó: Ana Ruiz, presidenta · Venía en camino'))
+    w.unmount()
+  })
+
+  it('autorizar tardíos también pregunta quién y se quita al dejar de autorizar o al cambiar el cierre', async () => {
+    const w = await montar()
+    const ultima = () => w.emitted('update:autorizacion')!.at(-1)
+    await boton(w, 'Autorizar ingreso tardío').trigger('click')
+    await flushPromises()
+    await escribir('input', PRESIDENTA.autorizado_por)
+    await escribir('textarea', PRESIDENTA.comentario)
+    await enviar()
+    expect(ultima()).toEqual([PRESIDENTA])
+    await w.setProps({ autorizacion: PRESIDENTA })
+    expect(w.text()).toContain('Ingresos tardíos autorizados por Ana Ruiz, presidenta · Venía en camino')
+    expect(w.emitted('cambio')).toBeUndefined()
+
+    await boton(w, 'Dejar de autorizar').trigger('click')
+    expect(ultima()).toEqual([null])
+    await w.setProps({ autorizacion: PRESIDENTA, cerradoEn: null })
+    expect(ultima()).toEqual([null])
+    w.unmount()
+  })
+})
+
+describe('ActaView: autorizaciones con el registro cerrado', () => {
+  it('lista quién autorizó la reapertura', async () => {
+    // La instalada de la demo ya tiene quórum.
+    const REGISTRO = '01930000-0000-7000-8000-000000004004'
+    limpiar(false)
+    prepararConDemo()
+    await useSesion().iniciar('admin', 'x')
+    await useEntidad().entrar(PH)
+    await transicionReunion(PH, REGISTRO, 'cerrar_registro')
+    await transicionReunion(PH, REGISTRO, 'reabrir_registro', undefined, PRESIDENTA)
+    await transicionReunion(PH, REGISTRO, 'cerrar')
+    const rutas = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:accion/:id?', name: 'modulo', component: ActaView }] })
+    await rutas.push(`/acta/${REGISTRO}`)
+    const w = mount(ActaView, { global: { plugins: [rutas] } })
+    await vi.waitFor(() => {
+      const lista = w.get('ul[aria-label="Autorizaciones con el registro cerrado"]').text()
+      expect(lista).toContain('Reapertura del registro')
+      expect(lista).toContain('Autorizó: Ana Ruiz, presidenta · Venía en camino')
+    })
+    w.unmount()
+  })
+})
+
 describe('ListaAsistentes: ingreso tardío', () => {
   const REGISTRO = '01930000-0000-7000-8000-000000004003'
 
@@ -767,13 +868,28 @@ describe('ListaAsistentes: ingreso tardío', () => {
     w.unmount()
   })
 
-  it('marca al tardío con quien lo aprobó y el reingreso de un prerregistrado pide la autorización', async () => {
+  it('ofrece las acciones con su nombre completo, oculta el WhatsApp ya confirmado y avisa si el filtro no encuentra', async () => {
+    const [base] = await listarAsistentes(PH, REGISTRO)
+    const a = { ...base!, presente: true, telefono: null, whatsapp_confirmado: false }
+    const w = mount(ListaAsistentes, { props: { entidadId: PH, reunionId: REGISTRO, asistentes: [a] }, global: { plugins: [router] } })
+    const acciones = () => w.get('[role="group"]').findAll('button').map((b) => b.text())
+    expect(acciones()).toEqual([`Agregar inmueble a ${a.nombre}`, `Rótulo de ${a.nombre}`, `Enviar WhatsApp a ${a.nombre}`, `Salida de ${a.nombre}`])
+    await w.setProps({ asistentes: [{ ...a, presente: false, whatsapp_confirmado: true }] })
+    expect(acciones()).toEqual([`Agregar inmueble a ${a.nombre}`, `Rótulo de ${a.nombre}`, `Reingreso de ${a.nombre}`])
+    await w.setProps({ registroCerrado: true, autorizacionTardio: PRESIDENTA })
+    expect(acciones()).toEqual([`Rótulo de ${a.nombre}`, `Reingreso de ${a.nombre}`])
+    await w.get('input[type="search"]').setValue('no existe')
+    expect(w.text()).toContain('Ningún asistente coincide')
+    w.unmount()
+  })
+
+  it('marca al tardío con quien lo autorizó y el reingreso de un prerregistrado pide la autorización', async () => {
     await transicionReunion(PH, REGISTRO, 'cerrar_registro')
     const [c] = await buscarEnMesa(PH, REGISTRO, 'T1-401')
-    await registrarAsistente(PH, REGISTRO, { persona_id: c!.representante_persona_id, bienes_propios: [c!.bien_privado_id], autorizar_tardio: true }, 'k-lt')
+    await registrarAsistente(PH, REGISTRO, { persona_id: c!.representante_persona_id, bienes_propios: [c!.bien_privado_id], autorizacion_tardio: PRESIDENTA }, 'k-lt')
     const w = mount(ListaAsistentes, { props: { entidadId: PH, reunionId: REGISTRO, asistentes: await listarAsistentes(PH, REGISTRO) }, global: { plugins: [router] } })
     expect(w.text()).toContain('Tardío')
-    expect(w.text()).toContain('aprobó: Presidencia (demo)')
+    expect(w.text()).toContain('autorizó: Ana Ruiz, presidenta · Venía en camino')
     w.unmount()
   })
 
@@ -790,7 +906,7 @@ describe('ListaAsistentes: ingreso tardío', () => {
     expect(sin.get('[role="alert"]').text()).toContain('registro está cerrado')
     sin.unmount()
 
-    const con = mount(ListaAsistentes, { props: { entidadId: PH, reunionId: REGISTRO, asistentes: lista, autorizarTardio: true }, global: { plugins: [router] } })
+    const con = mount(ListaAsistentes, { props: { entidadId: PH, reunionId: REGISTRO, asistentes: lista, autorizacionTardio: PRESIDENTA }, global: { plugins: [router] } })
     await con.findAll('button').find((b) => b.text().startsWith(`Reingreso de ${previo.nombre}`))!.trigger('click')
     await vi.waitFor(() => expect(con.emitted('cambio')).toHaveLength(1))
     expect((await listarAsistentes(PH, REGISTRO)).find((x) => x.id === previo.id)?.tardio_en).toBeTruthy()

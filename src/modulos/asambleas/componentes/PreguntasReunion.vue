@@ -13,12 +13,12 @@ import { useReordenar } from '@/composables/useReordenar'
 import { horaEn } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
 import EscrutinioPregunta from '@/hud/componentes/EscrutinioPregunta.vue'
+import type { NombreAccion } from '@/hud/acciones'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudEstado from '@/hud/componentes/HudEstado.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { useEntidad } from '@/stores/entidad'
-import IAbajo from '~icons/tabler/arrow-down'
-import IArriba from '~icons/tabler/arrow-up'
 import IRotulo from '~icons/tabler/barcode'
 import IAsa from '~icons/tabler/grip-vertical'
 import IMas from '~icons/tabler/plus'
@@ -136,7 +136,7 @@ async function hacer(p: Pregunta, accion: AccionPregunta | 'editar' | 'eliminar'
 }
 
 const textoBoton = (a: AccionPregunta | 'editar' | 'eliminar') => (a === 'editar' ? 'Editar' : a === 'eliminar' ? 'Quitar' : ACCION_PREGUNTA[a])
-const varianteBoton = (a: AccionPregunta | 'editar' | 'eliminar') => (a === 'abrir' || a === 'cerrar' ? 'primario' : a === 'editar' ? 'secundario' : 'fantasma')
+const ICONO_ACCION: Record<AccionPregunta | 'editar' | 'eliminar', NombreAccion> = { abrir: 'iniciar', cerrar: 'bloquear', anular: 'anular', editar: 'editar', eliminar: 'quitar' }
 
 onMounted(cargar)
 watch(() => props.reunion.estado, () => void cargar())
@@ -265,37 +265,38 @@ defineExpose({ cargar })
             </div>
             <div class="botones">
               <template v-if="orden.puedeArrastrar(p)">
-                <HudBoton
-                  variante="fantasma"
+                <HudAccion
+                  icono="subir"
                   :deshabilitado="!orden.puedeSubir(p)"
                   @click="orden.subir(p)"
                 >
-                  <IArriba aria-hidden="true" /><span class="solo-lector">Subir «{{ p.enunciado }}»</span>
-                </HudBoton>
-                <HudBoton
-                  variante="fantasma"
+                  Subir<span class="solo-lector"> «{{ p.enunciado }}»</span>
+                </HudAccion>
+                <HudAccion
+                  icono="bajar"
                   :deshabilitado="!orden.puedeBajar(p)"
                   @click="orden.bajar(p)"
                 >
-                  <IAbajo aria-hidden="true" /><span class="solo-lector">Bajar «{{ p.enunciado }}»</span>
-                </HudBoton>
+                  Bajar<span class="solo-lector"> «{{ p.enunciado }}»</span>
+                </HudAccion>
               </template>
-              <HudBoton
+              <HudAccion
                 v-for="a in accionesPregunta(p, reunion.estado, quien)"
                 :key="a"
-                :variante="varianteBoton(a)"
+                :icono="ICONO_ACCION[a]"
+                :principal="a === 'abrir' || a === 'cerrar'"
                 :cargando="cambiar.cargando.value || quitar.cargando.value"
                 @click="hacer(p, a)"
               >
                 {{ textoBoton(a) }}<span class="solo-lector"> «{{ p.enunciado }}»</span>
-              </HudBoton>
-              <HudBoton
+              </HudAccion>
+              <HudAccion
                 v-if="resultados && p.estado !== 'borrador' && resultados(p)"
-                variante="fantasma"
+                icono="resultados"
                 :a="resultados(p)!"
               >
                 Escrutinio<span class="solo-lector"> de «{{ p.enunciado }}»</span>
-              </HudBoton>
+              </HudAccion>
             </div>
           </template>
         </li>

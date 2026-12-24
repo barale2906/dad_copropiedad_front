@@ -288,6 +288,10 @@ export type CoincidenciaMesa = S['CoincidenciaRespuesta']
 /** Video de la proyección de una asamblea (archivo del servidor o URL definida). */
 export type VideoProyeccion = S['VideoRespuesta']
 export type Asistente = S['AsistenteRespuesta']
+/** Quién autoriza reabrir el registro o un ingreso tardío (nunca se deduce de la cuenta que opera la mesa). */
+export type AutorizacionRegistro = S['AutorizacionRegistroPeticion']
+/** Autorización ya registrada; sin `asistente_id` es una reapertura. */
+export type AutorizacionGuardada = S['AutorizacionRegistroRespuesta']
 export type NuevoAsistente = S['RegistroAsistentePeticion']
 export type RegistroAsistente = S['RegistroRespuesta']
 export type MotivoSalida = S['MotivoSalida']

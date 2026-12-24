@@ -8,13 +8,11 @@ import { computed, ref } from 'vue'
 import type { PuntoOrdenDia } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { useReordenar } from '@/composables/useReordenar'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
-import IAbajo from '~icons/tabler/arrow-down'
-import IArriba from '~icons/tabler/arrow-up'
 import IAsa from '~icons/tabler/grip-vertical'
-import IQuitar from '~icons/tabler/trash'
 import { borrarPunto, crearPunto, editarPunto, reordenarPuntos } from '../api'
 import { ESTADO_PUNTO } from '../reglas'
 
@@ -136,36 +134,36 @@ async function borrar(p: PuntoOrdenDia) {
           class="botones"
         >
           <template v-if="puedeReordenar && p.estado === 'pendiente'">
-            <HudBoton
-              variante="fantasma"
+            <HudAccion
+              icono="subir"
               :deshabilitado="!orden.puedeSubir(p)"
               @click="orden.subir(p)"
             >
-              <IArriba aria-hidden="true" /><span class="solo-lector">Subir «{{ p.titulo }}»</span>
-            </HudBoton>
-            <HudBoton
-              variante="fantasma"
+              Subir<span class="solo-lector"> «{{ p.titulo }}»</span>
+            </HudAccion>
+            <HudAccion
+              icono="bajar"
               :deshabilitado="!orden.puedeBajar(p)"
               @click="orden.bajar(p)"
             >
-              <IAbajo aria-hidden="true" /><span class="solo-lector">Bajar «{{ p.titulo }}»</span>
-            </HudBoton>
+              Bajar<span class="solo-lector"> «{{ p.titulo }}»</span>
+            </HudAccion>
           </template>
-          <HudBoton
+          <HudAccion
             v-if="editable"
-            variante="fantasma"
+            icono="editar"
             @click="editar(p)"
           >
             Editar<span class="solo-lector"> «{{ p.titulo }}»</span>
-          </HudBoton>
-          <HudBoton
+          </HudAccion>
+          <HudAccion
             v-if="editable"
-            variante="fantasma"
+            icono="quitar"
             :cargando="quitar.cargando.value"
             @click="borrar(p)"
           >
-            <IQuitar aria-hidden="true" /><span class="solo-lector">Quitar «{{ p.titulo }}»</span>
-          </HudBoton>
+            Quitar<span class="solo-lector"> «{{ p.titulo }}»</span>
+          </HudAccion>
         </div>
       </li>
     </ol>

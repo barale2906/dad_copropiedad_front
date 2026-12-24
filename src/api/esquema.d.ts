@@ -26451,7 +26451,7 @@ export interface paths {
         put?: never;
         /**
          * Abre el registro, lo cierra por orden de quien preside (`cerrar_registro`: después solo entra
-         *     quien la mesa autoriza como tardío) o lo reabre, instala (exige quórum), suspende, reanuda,
+         *     quien traiga autorización, como tardío) o lo reabre (exige `autorizacion`), instala (exige quórum), suspende, reanuda,
          *     cierra (cierra las preguntas abiertas y envía el resumen por WhatsApp) o cancela.
          */
         post: {
@@ -26510,6 +26510,15 @@ export interface paths {
                 };
                 /** @description Transición inválida (`conflicto_estado`) o sin quórum (`conflicto`) */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Reabrir sin decir quién autoriza o cancelar sin motivo (`validacion`) */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -26962,7 +26971,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Sin `asambleas.registrar` (o `asambleas.conducir` con `autorizar_tardio`) (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                /** @description Sin `asambleas.registrar` (o `asambleas.conducir` con `autorizacion_tardio`) (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -26980,7 +26989,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Bien en otro asistente, cargo prohibido, máximo de poderes o registro cerrado sin autorizar el ingreso tardío (`conflicto`) */
+                /** @description Bien en otro asistente, cargo prohibido, máximo de poderes, o registro cerrado sin autorizar el ingreso tardío o con una persona que ya es asistente (`conflicto`) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -26989,7 +26998,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Sin bienes, teléfono inválido o falta el soporte (`validacion`) */
+                /** @description Sin bienes, teléfono inválido, falta el soporte o la autorización no dice quién autoriza (`validacion`) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -27015,16 +27024,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Agrega un poder a un asistente ya registrado. */
+        /** Agrega un poder a un asistente ya registrado. Solo con el registro abierto: cerrado, un asistente no suma bienes. */
         post: {
             parameters: {
-                query?: {
-                    /**
-                     * @description `true` para abrir el registro un momento y marcar al asistente como tardío (exige
-                     *     `asambleas.conducir`).
-                     */
-                    autorizar_tardio?: boolean;
-                };
+                query?: never;
                 header?: never;
                 path: {
                     /** @description Copropiedad */
@@ -27060,7 +27063,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Sin `asambleas.registrar` (o `asambleas.conducir` con `autorizar_tardio`) (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                /** @description Sin `asambleas.registrar` (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -27078,7 +27081,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Bien ocupado, cargo prohibido, máximo o registro cerrado sin autorizar el ingreso tardío (`conflicto`) */
+                /** @description Bien ocupado, cargo prohibido, máximo de poderes o registro cerrado (`conflicto`) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -27146,7 +27149,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Sin `asambleas.registrar` (o `asambleas.conducir` con `autorizar_tardio`) (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                /** @description Sin `asambleas.registrar` (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -27193,13 +27196,7 @@ export interface paths {
         /** Registra el reingreso (nuevo periodo de presencia). */
         post: {
             parameters: {
-                query?: {
-                    /**
-                     * @description `true` para abrir el registro un momento y marcar al asistente como tardío (exige
-                     *     `asambleas.conducir`).
-                     */
-                    autorizar_tardio?: boolean;
-                };
+                query?: never;
                 header?: never;
                 path: {
                     /** @description Copropiedad */
@@ -27211,7 +27208,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReingresoPeticion"] | null;
+                };
+            };
             responses: {
                 /** @description Reingreso registrado */
                 200: {
@@ -27231,7 +27232,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Sin `asambleas.registrar` (o `asambleas.conducir` con `autorizar_tardio`) (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                /** @description Sin `asambleas.registrar` (o `asambleas.conducir` con `autorizacion_tardio`) (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -27258,8 +27259,85 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
+                /** @description La autorización no dice quién autoriza (`validacion`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/autorizaciones-registro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Quién autorizó cada reapertura del registro y cada ingreso tardío, lo más reciente primero. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Copropiedad */
+                    copropiedad_id: string;
+                    /** @description Reunión */
+                    reunion_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Autorizaciones */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AutorizacionRegistroRespuesta"][];
+                    };
+                };
+                /** @description Sin sesión o token vencido (`no_autenticado`) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description Sin `asambleas.registrar` ni `asambleas.ver` (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+                /** @description La copropiedad no existe o la cuenta no tiene roles en ella (`no_encontrado`) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorRespuesta"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -27313,7 +27391,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Sin `asambleas.registrar` (o `asambleas.conducir` con `autorizar_tardio`) (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                /** @description Sin `asambleas.registrar` (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -27397,7 +27475,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Sin `asambleas.registrar` (o `asambleas.conducir` con `autorizar_tardio`) (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                /** @description Sin `asambleas.registrar` (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -27472,7 +27550,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Sin `asambleas.registrar` (o `asambleas.conducir` con `autorizar_tardio`) (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                /** @description Sin `asambleas.registrar` (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -27550,7 +27628,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Sin `asambleas.registrar` (o `asambleas.conducir` con `autorizar_tardio`) (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                /** @description Sin `asambleas.registrar` (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -30042,7 +30120,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Sin `asambleas.registrar` (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
+                /** @description Sin `asambleas.registrar` (o `asambleas.conducir` con `autorizacion_tardio`) (`sin_permiso`) o módulo no contratado (`modulo_no_habilitado`) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -30069,7 +30147,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorRespuesta"];
                     };
                 };
-                /** @description Falta el soporte del poder (`validacion`) */
+                /** @description Falta el soporte del poder o la autorización no dice quién autoriza (`validacion`) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -51507,6 +51585,20 @@ export interface components {
              */
             mes: number;
         };
+        /** @description Abstención: habilitados que no votaron por ninguna opción. */
+        Abstencion: {
+            conteo: components["schemas"]["ConteoEscrutinio"];
+            /**
+             * @description Porcentaje sobre lo habilitado, por coeficiente (4 decimales).
+             * @example 15.0000
+             */
+            porcentaje_coeficiente: string;
+            /**
+             * @description Porcentaje sobre lo habilitado, por unidades (4 decimales).
+             * @example 12.5000
+             */
+            porcentaje_unidades: string;
+        };
         /** @description Cambio de estado de una campaña. */
         AccionCampanaPeticion: {
             /**
@@ -51952,11 +52044,7 @@ export interface components {
              *     mesa lo elige; en una virtual se rechaza (`validacion`).
              */
             en_sala?: boolean;
-            /**
-             * @description Con el registro cerrado, la mesa (con `asambleas.conducir`) lo abre un momento para esta
-             *     persona: queda como asistente tardío con el nombre de quien lo aprobó.
-             */
-            autorizar_tardio?: boolean;
+            autorizacion_tardio?: components["schemas"]["AutorizacionRegistroPeticion"] | null;
         };
         /** @description Aprobación de un presupuesto por la asamblea. */
         AprobacionPresupuestoPeticion: {
@@ -52169,8 +52257,13 @@ export interface components {
              * @description Cuándo se registró con el registro ya cerrado (asistente tardío); `null` si no lo es.
              */
             tardio_en?: string | null;
-            /** @description Nombre de quien aprobó el ingreso tardío. */
+            /**
+             * @description Nombre de quien autorizó el ingreso tardío, como lo escribió la mesa (en los ingresos
+             *     anteriores a pedir ese nombre, el de la cuenta que lo registró).
+             */
             tardio_aprobado_por?: string | null;
+            /** @description Comentario de esa autorización. */
+            tardio_comentario?: string | null;
         };
         /** @description Cómo se atienden los reportes de un creativo. */
         AtenderReportesPeticion: {
@@ -52219,6 +52312,19 @@ export interface components {
             /** Format: date-time */
             revocada_en?: string | null;
         };
+        /** @description Quién autorizó reabrir el registro o el ingreso de un asistente tardío. */
+        AutorizacionActa: {
+            /** @description Hora ya formateada. */
+            hora: string;
+            /**
+             * @description `Reapertura del registro` o `Ingreso tardío de <asistente>`.
+             * @example Reapertura del registro
+             */
+            motivo: string;
+            /** @description Dato personal: nombre (y cargo) de quien autorizó. */
+            autorizado_por: string;
+            comentario?: string | null;
+        };
         /** @description Autorización de reservas de un tenedor. */
         AutorizacionPeticion: {
             autorizadas: boolean;
@@ -52227,6 +52333,36 @@ export interface components {
         AutorizacionPublicidadRespuesta: {
             autorizada: boolean;
             politica?: components["schemas"]["PoliticaPublicidadRespuesta"] | null;
+        };
+        /**
+         * @description Quién autoriza reabrir el registro o el ingreso de un asistente tardío. La mesa ejecuta, no
+         *     autoriza: el nombre se escribe siempre y no se toma de la cuenta que hace la petición.
+         */
+        AutorizacionRegistroPeticion: {
+            /**
+             * @description Nombre (y cargo) de quien autoriza. Obligatorio, hasta 200 caracteres.
+             * @example Ana Ruiz, presidenta de la asamblea
+             */
+            autorizado_por: string;
+            /**
+             * @description Comentario adicional, hasta 500 caracteres.
+             * @example La asamblea aprobó recibir a quienes estaban en la fila
+             */
+            comentario?: string | null;
+        };
+        /** @description Autorización registrada durante la asamblea. */
+        AutorizacionRegistroRespuesta: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Asistente tardío al que se dejó entrar; `null` = se reabrió el registro para todos.
+             */
+            asistente_id?: string | null;
+            autorizado_por: string;
+            comentario?: string | null;
+            /** Format: date-time */
+            registrada_en: string;
         };
         /** @description Autorización por finalidad. */
         AutorizacionTratamientoRespuesta: {
@@ -54463,6 +54599,8 @@ export interface components {
             orden_del_dia: string[];
             quorum: components["schemas"]["QuorumActa"][];
             asistentes: components["schemas"]["AsistenteActa"][];
+            /** @description Reaperturas del registro e ingresos tardíos, en orden cronológico. */
+            autorizaciones: components["schemas"]["AutorizacionActa"][];
             /** @description Códigos de los bienes en mora. */
             morosos: string[];
             efecto_mora: string;
@@ -55280,6 +55418,11 @@ export interface components {
             votantes: components["schemas"]["ConteoEscrutinio"];
             /** @description Habilitados que no votaron. */
             sin_votar: components["schemas"]["ConteoEscrutinio"];
+            /**
+             * @description Lo habilitado menos lo que votó por alguna opción. Definitiva al cerrar la pregunta; con
+             *     ella abierta es lo que falta por votar.
+             */
+            abstencion: components["schemas"]["Abstencion"];
             opciones: components["schemas"]["ResultadoOpcion"][];
             decision: components["schemas"]["Decision"];
             /**
@@ -60694,9 +60837,8 @@ export interface components {
              */
             cupos?: number | null;
             cargo?: components["schemas"]["CargoEleccion"] | null;
-            /** @description En sí/no se puede omitir (se usan «Sí», «No» y «Abstención» si `con_abstencion`). */
+            /** @description En sí/no se omite: son «Sí» y «No». La abstención no es una opción, se calcula. */
             opciones?: components["schemas"]["OpcionPeticion"][];
-            con_abstencion?: boolean;
             /** Format: uuid */
             punto_id?: string | null;
             /**
@@ -61326,11 +61468,7 @@ export interface components {
             /** @description Enviar la plantilla `confirmar_asistencia` por WhatsApp (por defecto, sí). */
             enviar_confirmacion?: boolean | null;
             metodo?: components["schemas"]["MetodoRegistro"] | null;
-            /**
-             * @description Con el registro cerrado, la mesa (con `asambleas.conducir`) lo abre un momento para esta
-             *     persona: queda como asistente tardío con el nombre de quien lo aprobó.
-             */
-            autorizar_tardio?: boolean;
+            autorizacion_tardio?: components["schemas"]["AutorizacionRegistroPeticion"] | null;
         };
         /** @description Datos para crear una cuenta. Se inicia sesión luego con el usuario o el correo. */
         RegistroPeticion: {
@@ -61411,6 +61549,10 @@ export interface components {
             lineas: components["schemas"]["LineaReglaRespuesta"][];
             /** Format: date-time */
             creada_en: string;
+        };
+        /** @description Reingreso de un asistente. El cuerpo se puede omitir. */
+        ReingresoPeticion: {
+            autorizacion_tardio?: components["schemas"]["AutorizacionRegistroPeticion"] | null;
         };
         /** @description Token de renovación. */
         RenovarPeticion: {
@@ -63205,6 +63347,7 @@ export interface components {
             accion: components["schemas"]["AccionReunion"];
             /** @description Obligatorio al cancelar. */
             motivo?: string | null;
+            autorizacion?: components["schemas"]["AutorizacionRegistroPeticion"] | null;
         };
         /** @description Cambio de estado. */
         TransicionTicketPeticion: {

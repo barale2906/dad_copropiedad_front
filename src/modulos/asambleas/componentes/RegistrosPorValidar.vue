@@ -14,12 +14,13 @@
  */
 import { computed, onMounted, ref } from 'vue'
 import { mensajeDeError } from '@/api/errores'
-import type { FilaAutorregistro, Modalidad } from '@/api/tipos'
+import type { AutorizacionRegistro, FilaAutorregistro, Modalidad } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { useAdjuntos } from '@/composables/useAdjuntos'
 import { fechaHora } from '@/formato/fechas'
 import ConfirmarConMotivo from '@/hud/componentes/ConfirmarConMotivo.vue'
 import HudAdjuntos from '@/hud/componentes/HudAdjuntos.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
@@ -27,7 +28,7 @@ import { useEntidad } from '@/stores/entidad'
 import { aprobarAutorregistro, listarAutorregistros, rechazarAutorregistro } from '../api'
 import CorregirRegistro from './CorregirRegistro.vue'
 
-const props = defineProps<{ entidadId: string; reunionId: string; modalidad: Modalidad; exigeSoporte: boolean; registroAbierto: boolean; autorizarTardio?: boolean }>()
+const props = defineProps<{ entidadId: string; reunionId: string; modalidad: Modalidad; exigeSoporte: boolean; registroAbierto: boolean; autorizacionTardio?: AutorizacionRegistro | null }>()
 const emit = defineEmits<{ cambio: [texto: string, aprobado: boolean]; fallo: [texto: string] }>()
 
 const entidad = useEntidad()
@@ -51,7 +52,7 @@ const enSala = ref(false)
 const presencial = computed(() => props.modalidad === 'presencial')
 const mixta = computed(() => props.modalidad === 'mixta')
 
-const aprobar = useAccion(() => aprobarAutorregistro(props.entidadId, props.reunionId, aprobando.value?.id ?? '', soporte.ids()[0] ?? null, { autorizarTardio: props.autorizarTardio ?? false, soporteAparte: soporteAparte.value, enSala: enSala.value }))
+const aprobar = useAccion(() => aprobarAutorregistro(props.entidadId, props.reunionId, aprobando.value?.id ?? '', soporte.ids()[0] ?? null, { autorizacionTardio: props.autorizacionTardio ?? null, soporteAparte: soporteAparte.value, enSala: enSala.value }))
 const rechazar = useAccion((_c, f: FilaAutorregistro, motivo: string) => rechazarAutorregistro(props.entidadId, props.reunionId, f.id, motivo))
 
 const ETIQUETA = { pendiente: 'Pendiente', aprobado: 'Aprobado', rechazado: 'Rechazado' } as const
@@ -209,35 +210,35 @@ defineExpose({ cargar, aprobarPorId, corregirPorId })
           </HudInsignia>
         </span>
         <div class="botones">
-          <HudBoton
+          <HudAccion
             v-if="presencial || mixta"
-            variante="secundario"
+            icono="aprobar"
             :cargando="aprobar.cargando.value"
             :deshabilitado="!registroAbierto"
             @click="pedirAprobar(f, true)"
           >
             Aprobar en la sala<span class="solo-lector"> el registro de {{ f.codigo_bien }}</span>
-          </HudBoton>
-          <HudBoton
+          </HudAccion>
+          <HudAccion
             v-if="!presencial"
-            variante="secundario"
+            icono="aprobar"
             :cargando="aprobar.cargando.value"
             @click="pedirAprobar(f, false)"
           >
             Aprobar<span class="solo-lector"> el registro de {{ f.codigo_bien }}</span>
-          </HudBoton>
-          <HudBoton
-            variante="fantasma"
+          </HudAccion>
+          <HudAccion
+            icono="corregir"
             @click="corrigiendo = f"
           >
             Corregir datos<span class="solo-lector"> del registro de {{ f.codigo_bien }}</span>
-          </HudBoton>
-          <HudBoton
-            variante="fantasma"
+          </HudAccion>
+          <HudAccion
+            icono="rechazar"
             @click="rechazando = f"
           >
             Rechazar<span class="solo-lector"> el registro de {{ f.codigo_bien }}</span>
-          </HudBoton>
+          </HudAccion>
         </div>
       </li>
     </ul>
@@ -333,3 +334,10 @@ defineExpose({ cargar, aprobarPorId, corregirPorId })
 </template>
 
 <style scoped src="../vistas/asambleas.css"></style>
+<style scoped>
+/* Frase larga: parte la línea en vez de ensanchar la tarjeta más que la pantalla (360 px). */
+.crece > .hud-insignia {
+  justify-self: start;
+  white-space: normal;
+}
+</style>

@@ -70,6 +70,19 @@ test.describe('asambleas', () => {
     else expect(panel.x).toBeGreaterThan(campo.x + campo.width - 1)
   })
 
+  test('en 360 px los registros por validar no se recortan', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await abrir(page, `registro/${vid(4003)}`)
+    const lista = page.getByRole('list', { name: 'Registros por validar' })
+    const aviso = lista.getByText(/El documento no coincide/).first()
+    await expect(aviso).toBeVisible()
+    // El panel oculta lo que se sale, así que se mide cada caja contra el ancho de la pantalla.
+    for (const parte of [lista, aviso]) {
+      const caja = (await parte.boundingBox())!
+      expect(caja.x + caja.width).toBeLessThanOrEqual(360)
+    }
+  })
+
   test('la mesa se maneja con el teclado: del campo a los resultados, entre inmuebles y de vuelta', async ({ page }) => {
     await abrir(page, `registro/${vid(4003)}`)
     const campo = page.getByLabel('Buscar en el padrón')
@@ -238,7 +251,7 @@ test.describe('asambleas', () => {
     await abrir(page, `reportes/${vid(4007)}`)
     await expect(page.getByRole('table', { name: 'Asistencia' })).toBeVisible()
     await page.getByRole('link', { name: 'Votos por canal' }).click()
-    await expect(page.getByRole('list', { name: 'Participación por pregunta' })).toContainText('Mesa: 24')
+    await expect(page.getByRole('list', { name: 'Participación por pregunta' })).toContainText('Mesa: 22')
     await page.getByRole('link', { name: 'Costo de WhatsApp' }).click()
     await expect(page.getByText('$ 2.380,00 COP')).toBeVisible()
   })

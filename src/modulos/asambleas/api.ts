@@ -6,6 +6,8 @@ import type {
   AccionPregunta,
   AccionReunion,
   Asistente,
+  AutorizacionGuardada,
+  AutorizacionRegistro,
   CanalesPregunta,
   CoincidenciaMesa,
   ConfiguracionAsamblea,
@@ -69,12 +71,12 @@ export function editarReunion(id: string, reunion: string, cambios: { datos?: Nu
   return exigir(api().PATCH('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}', { params: r(id, reunion), body: cambios }))
 }
 
-/** Abrir registro, instalar (exige quórum), suspender, reanudar, cerrar o cancelar (con motivo). */
-export function transicionReunion(id: string, reunion: string, accion: AccionReunion, motivo?: string): Promise<Reunion> {
+/** Abrir, cerrar o reabrir el registro (reabrir exige `autorizacion`), instalar (exige quórum), suspender, reanudar, cerrar o cancelar (con motivo). */
+export function transicionReunion(id: string, reunion: string, accion: AccionReunion, motivo?: string, autorizacion?: AutorizacionRegistro): Promise<Reunion> {
   return exigir(
     api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/transiciones', {
       params: r(id, reunion),
-      body: { accion, motivo: motivo?.trim() || null },
+      body: { accion, motivo: motivo?.trim() || null, autorizacion: autorizacion ?? null },
     }),
   )
 }
@@ -238,6 +240,11 @@ export function asistentes(id: string, reunion: string): Promise<Asistente[]> {
   return exigir(api().GET('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/asistentes', { params: r(id, reunion) }))
 }
 
+/** Quién autorizó cada reapertura del registro y cada ingreso tardío, lo más reciente primero. */
+export function autorizacionesRegistro(id: string, reunion: string): Promise<AutorizacionGuardada[]> {
+  return exigir(api().GET('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/autorizaciones-registro', { params: r(id, reunion) }))
+}
+
 /** Registra al asistente con sus bienes y poderes (409 si un bien ya está en otro asistente). */
 export function registrarAsistente(id: string, reunion: string, datos: NuevoAsistente, clave: string): Promise<RegistroAsistente> {
   return exigir(
@@ -246,13 +253,13 @@ export function registrarAsistente(id: string, reunion: string, datos: NuevoAsis
 }
 
 /**
- * Con el registro cerrado, `autorizarTardio` lo abre un momento para esta persona (exige `asambleas.conducir`).
+ * Suma un bien con poder a un asistente. Solo con el registro abierto: cerrado responde 409, también a quien preside.
  * `soporteAparte`: el poder se entregó en físico o por WhatsApp; cumple la exigencia de soporte sin adjuntar el archivo.
  */
-export function agregarPoder(id: string, reunion: string, asistente: string, bienId: string, soporte: string | null, autorizarTardio = false, soporteAparte = false): Promise<Asistente> {
+export function agregarPoder(id: string, reunion: string, asistente: string, bienId: string, soporte: string | null, soporteAparte = false): Promise<Asistente> {
   return exigir(
     api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/asistentes/{asistente_id}/poderes', {
-      params: { ...asis(id, reunion, asistente), query: autorizarTardio ? { autorizar_tardio: true } : {} },
+      params: asis(id, reunion, asistente),
       body: { bien_privado_id: bienId, soporte_archivo_id: soporte, soporte_aparte: soporteAparte && !soporte },
     }),
   )
@@ -267,10 +274,11 @@ export function salida(id: string, reunion: string, asistente: string, motivo: M
   )
 }
 
-export function reingreso(id: string, reunion: string, asistente: string, autorizarTardio = false): Promise<Asistente> {
+export function reingreso(id: string, reunion: string, asistente: string, autorizacionTardio: AutorizacionRegistro | null = null): Promise<Asistente> {
   return exigir(
     api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/asistentes/{asistente_id}/reingreso', {
-      params: { ...asis(id, reunion, asistente), query: autorizarTardio ? { autorizar_tardio: true } : {} },
+      params: asis(id, reunion, asistente),
+      body: { autorizacion_tardio: autorizacionTardio },
     }),
   )
 }
@@ -337,8 +345,8 @@ export function listarAutorregistros(id: string, reunion: string): Promise<FilaA
 
 /** Cómo se aprueba un autorregistro. */
 export interface OpcionesAprobacion {
-  /** Con el registro cerrado, lo abre un momento para esta persona (exige `asambleas.conducir`). */
-  autorizarTardio?: boolean
+  /** Con el registro cerrado, quién autoriza que esta persona entre (exige `asambleas.conducir`). */
+  autorizacionTardio?: AutorizacionRegistro | null
   /** El poder se entregó en físico o por WhatsApp (cumple la exigencia de soporte sin archivo). */
   soporteAparte?: boolean
   /** Está en la sala: queda presente y cuenta para el quórum ya (siempre en una presencial; opcional en una mixta). */
@@ -350,7 +358,7 @@ export function aprobarAutorregistro(id: string, reunion: string, autorregistro:
   return exigir(
     api().POST('/api/v1/copropiedades/{copropiedad_id}/asambleas/{reunion_id}/autorregistros/{autorregistro_id}/aprobar', {
       params: { path: { copropiedad_id: id, reunion_id: reunion, autorregistro_id: autorregistro } },
-      body: { soporte_archivo_id: soporteArchivoId, soporte_aparte: (opciones.soporteAparte ?? false) && !soporteArchivoId, en_sala: opciones.enSala ?? false, autorizar_tardio: opciones.autorizarTardio ?? false },
+      body: { soporte_archivo_id: soporteArchivoId, soporte_aparte: (opciones.soporteAparte ?? false) && !soporteArchivoId, en_sala: opciones.enSala ?? false, autorizacion_tardio: opciones.autorizacionTardio ?? null },
     }),
   )
 }

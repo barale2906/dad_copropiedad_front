@@ -6,7 +6,7 @@ import { opcionesDe } from '@/composables/textos-acceso'
 import { useAccion } from '@/composables/useAccion'
 import { useAdjuntos } from '@/composables/useAdjuntos'
 import HudAdjuntos from '@/hud/componentes/HudAdjuntos.vue'
-import HudBoton from '@/hud/componentes/HudBoton.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudSelector from '@/hud/componentes/HudSelector.vue'
 import { anexarDocumento, quitarDocumento } from '../api'
@@ -52,20 +52,20 @@ async function sacar(archivo: string) {
           <strong>{{ d.titulo }}</strong>
           <small>{{ TIPO_DOCUMENTO[d.tipo] }}</small>
         </span>
-        <HudBoton
-          variante="fantasma"
+        <HudAccion
+          icono="ver"
           @click="archivos.abrir(d.archivo_id)"
         >
           Ver<span class="solo-lector"> {{ d.titulo }}</span>
-        </HudBoton>
-        <HudBoton
+        </HudAccion>
+        <HudAccion
           v-if="editable"
-          variante="fantasma"
+          icono="quitar"
           :cargando="quitar.cargando.value"
           @click="sacar(d.archivo_id)"
         >
           Quitar<span class="solo-lector"> {{ d.titulo }}</span>
-        </HudBoton>
+        </HudAccion>
       </li>
     </ul>
     <p

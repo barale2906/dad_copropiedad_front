@@ -1,21 +1,26 @@
 <script setup lang="ts">
 /** Asistentes registrados: bienes, coeficiente, presencia, rótulo y WhatsApp; salida, reingreso, rótulo Code 128 y reenvío de la confirmación. */
 import { computed, ref } from 'vue'
-import type { Asistente, MotivoSalida } from '@/api/tipos'
+import type { Asistente, AutorizacionRegistro, MotivoSalida } from '@/api/tipos'
 import { opcionesDe } from '@/composables/textos-acceso'
 import { useAccion } from '@/composables/useAccion'
 import { coeficiente } from '@/formato/decimales'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import HudSelector from '@/hud/componentes/HudSelector.vue'
 import LectorQr from '@/hud/componentes/LectorQr.vue'
+import IRotulo from '~icons/tabler/barcode'
+import IWhatsapp from '~icons/tabler/brand-whatsapp'
+import ICoeficiente from '~icons/tabler/chart-pie'
+import IBienes from '~icons/tabler/home'
 import { asignarRotulo, reenviarConfirmacion, reingreso, salida } from '../api'
 import AgregarBienAsistente from './AgregarBienAsistente.vue'
 import { coeficienteDe, estadoWhatsapp, MOTIVO_SALIDA, problemaCelular, resumenBienes } from '../reglas'
 
-const props = defineProps<{ entidadId: string; reunionId: string; asistentes: Asistente[]; exigeSoporte?: boolean; autorizarTardio?: boolean }>()
+const props = defineProps<{ entidadId: string; reunionId: string; asistentes: Asistente[]; exigeSoporte?: boolean; registroCerrado?: boolean; autorizacionTardio?: AutorizacionRegistro | null }>()
 const emit = defineEmits<{ cambio: [texto: string] }>()
 
 const filtro = ref('')
@@ -31,11 +36,11 @@ const abiertoSalida = computed({ get: () => !!saliendo.value, set: (si: boolean)
 const motivo = ref<MotivoSalida>('se_retiro')
 const detalle = ref('')
 const registrarSalida = useAccion(() => salida(props.entidadId, props.reunionId, saliendo.value?.id ?? '', motivo.value, detalle.value))
-const volver = useAccion((_c, a: Asistente) => reingreso(props.entidadId, props.reunionId, a.id, props.autorizarTardio ?? false))
+const volver = useAccion((_c, a: Asistente) => reingreso(props.entidadId, props.reunionId, a.id, props.autorizacionTardio ?? null))
 
-// Agregar inmuebles al mismo asistente
+// Agregar inmuebles al mismo asistente: solo con el registro abierto (cerrado sería seguir recibiendo registros)
 const agregando = ref<Asistente | null>(null)
-const abiertoAgregar = computed({ get: () => !!agregando.value, set: (si: boolean) => !si && (agregando.value = null) })
+const abiertoAgregar = computed({ get: () => !!agregando.value && !props.registroCerrado, set: (si: boolean) => !si && (agregando.value = null) })
 
 /** Abre «Agregar inmueble» para un asistente (lo usa el buscador cuando el bien ya está registrado). */
 function abrirAgregar(asistenteId: string) {
@@ -129,6 +134,12 @@ function abrirSalida(a: Asistente) {
     >
       Aún no hay asistentes.
     </p>
+    <p
+      v-else-if="visibles.length === 0"
+      class="texto-2"
+    >
+      Ningún asistente coincide con el filtro.
+    </p>
     <ul
       v-else
       class="lista"
@@ -143,53 +154,66 @@ function abrirSalida(a: Asistente) {
         </HudInsignia>
         <span class="crece">
           <strong>{{ a.nombre }}</strong>
-          <small>
-            {{ resumenBienes(a) }}
-            · {{ coeficiente(coeficienteDe(a)) }}{{ a.rotulo ? ` · rótulo ${a.rotulo}` : '' }} · {{ estadoWhatsapp(a) }}
+          <small class="ficha">
+            <span><IBienes aria-hidden="true" />{{ resumenBienes(a) }}</span>
+            <span><ICoeficiente aria-hidden="true" />{{ coeficiente(coeficienteDe(a)) }}</span>
+            <span v-if="a.rotulo"><IRotulo aria-hidden="true" />rótulo {{ a.rotulo }}</span>
+            <span :class="{ confirmado: a.whatsapp_confirmado, fallido: !a.whatsapp_confirmado && a.entrega_confirmacion === 'failed' }">
+              <IWhatsapp aria-hidden="true" />{{ estadoWhatsapp(a) }}
+            </span>
           </small>
           <small
             v-if="a.tardio_en"
             class="tardio"
           >
             <HudInsignia tono="aviso">Tardío</HudInsignia>
-            ingresó con el registro cerrado{{ a.tardio_aprobado_por ? ` · aprobó: ${a.tardio_aprobado_por}` : '' }}
+            ingresó con el registro cerrado{{ a.tardio_aprobado_por ? ` · autorizó: ${a.tardio_aprobado_por}` : '' }}{{ a.tardio_comentario ? ` · ${a.tardio_comentario}` : '' }}
           </small>
         </span>
-        <div class="botones">
-          <HudBoton
-            v-if="a.presente"
-            variante="fantasma"
-            @click="abrirSalida(a)"
-          >
-            Salida<span class="solo-lector"> de {{ a.nombre }}</span>
-          </HudBoton>
-          <HudBoton
-            v-else
-            variante="secundario"
-            :cargando="volver.cargando.value"
-            @click="reingresar(a)"
-          >
-            Reingreso<span class="solo-lector"> de {{ a.nombre }}</span>
-          </HudBoton>
-          <HudBoton
-            variante="secundario"
+        <div
+          class="acciones"
+          :class="{ sinAgregar: registroCerrado }"
+          role="group"
+          :aria-label="`Acciones de ${a.nombre}`"
+        >
+          <HudAccion
+            v-if="!registroCerrado"
+            icono="agregar-inmueble"
             @click="agregando = a"
           >
             Agregar inmueble<span class="solo-lector"> a {{ a.nombre }}</span>
-          </HudBoton>
-          <HudBoton
-            variante="fantasma"
+          </HudAccion>
+          <HudAccion
+            icono="rotulo"
             @click="abrirRotulo(a)"
           >
             Rótulo<span class="solo-lector"> de {{ a.nombre }}</span>
-          </HudBoton>
-          <HudBoton
+          </HudAccion>
+          <HudAccion
             v-if="!a.whatsapp_confirmado"
-            variante="fantasma"
+            icono="whatsapp"
             @click="abrirWhatsapp(a)"
           >
             {{ a.telefono ? 'Reenviar WhatsApp' : 'Enviar WhatsApp' }}<span class="solo-lector"> a {{ a.nombre }}</span>
-          </HudBoton>
+          </HudAccion>
+          <HudAccion
+            v-if="a.presente"
+            icono="salida"
+            class="presencia"
+            @click="abrirSalida(a)"
+          >
+            Salida<span class="solo-lector"> de {{ a.nombre }}</span>
+          </HudAccion>
+          <HudAccion
+            v-else
+            icono="ingreso"
+            class="presencia"
+            principal
+            :deshabilitado="volver.cargando.value"
+            @click="reingresar(a)"
+          >
+            Reingreso<span class="solo-lector"> de {{ a.nombre }}</span>
+          </HudAccion>
         </div>
       </li>
     </ul>
@@ -334,10 +358,73 @@ function abrirSalida(a: Asistente) {
       :reunion-id="reunionId"
       :asistente="agregando"
       :exige-soporte="exigeSoporte ?? false"
-      :autorizar-tardio="autorizarTardio ?? false"
       @agregado="(t) => emit('cambio', t)"
     />
   </div>
 </template>
 
 <style scoped src="../vistas/asambleas.css"></style>
+<style scoped>
+/* El contador va al lado del filtro y baja si no cabe (en columnas fijas se montaba sobre el campo). */
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.filtros > :first-child {
+  flex: 0 1 360px;
+}
+
+.ficha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
+.ficha > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ficha svg {
+  flex: none;
+  font-size: 15px;
+}
+
+.ficha .confirmado {
+  color: var(--verde);
+}
+
+.ficha .fallido {
+  color: var(--ambar);
+}
+
+/* Cuatro columnas fijas: cada acción queda alineada entre filas aunque falte la de WhatsApp. */
+.acciones {
+  display: grid;
+  flex: 0 1 354px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.acciones > * {
+  width: auto;
+}
+
+.acciones .presencia {
+  grid-column: 4;
+}
+
+/* Con el registro cerrado no está «Agregar inmueble»: quedan tres columnas del mismo ancho. */
+.acciones.sinAgregar {
+  flex-basis: 264px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.acciones.sinAgregar .presencia {
+  grid-column: 3;
+}
+</style>

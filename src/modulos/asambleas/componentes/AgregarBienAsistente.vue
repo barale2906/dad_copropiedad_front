@@ -4,7 +4,8 @@
  * bien en el padrón y, si es de la misma persona, se agrega como propio; si es de otro
  * propietario, se agrega con poder (con el soporte si la asamblea lo exige, o marcando que se
  * entregó aparte —en físico o por WhatsApp— para no frenar la fila). El asistente sigue siendo
- * uno solo y vota una vez por todos sus bienes.
+ * uno solo y vota una vez por todos sus bienes. Solo con el registro abierto: quien lo usa no lo
+ * ofrece cuando está cerrado (el back responde 409).
  */
 import { ref, watch } from 'vue'
 import type { Asistente, CoincidenciaMesa } from '@/api/tipos'
@@ -12,13 +13,14 @@ import { useAccion } from '@/composables/useAccion'
 import { useAdjuntos } from '@/composables/useAdjuntos'
 import { coeficiente } from '@/formato/decimales'
 import HudAdjuntos from '@/hud/componentes/HudAdjuntos.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
 import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { agregarPoder, buscarEnMesa, registrarAsistente } from '../api'
 
-const props = defineProps<{ entidadId: string; reunionId: string; asistente: Asistente | null; exigeSoporte: boolean; autorizarTardio?: boolean }>()
+const props = defineProps<{ entidadId: string; reunionId: string; asistente: Asistente | null; exigeSoporte: boolean }>()
 const abierto = defineModel<boolean>('abierto', { required: true })
 const emit = defineEmits<{ agregado: [texto: string] }>()
 
@@ -38,12 +40,12 @@ const agregarPropio = useAccion((clave, c: CoincidenciaMesa) =>
   registrarAsistente(
     props.entidadId,
     props.reunionId,
-    { persona_id: props.asistente?.persona_id, bienes_propios: [c.bien_privado_id], metodo: props.asistente?.metodo ?? 'mesa', enviar_confirmacion: false, autorizar_tardio: props.autorizarTardio ?? false },
+    { persona_id: props.asistente?.persona_id, bienes_propios: [c.bien_privado_id], metodo: props.asistente?.metodo ?? 'mesa', enviar_confirmacion: false },
     clave,
   ),
 )
 const agregarConPoder = useAccion(() =>
-  agregarPoder(props.entidadId, props.reunionId, props.asistente?.id ?? '', conPoder.value?.bien_privado_id ?? '', soporte.ids()[0] ?? null, props.autorizarTardio ?? false, soporteAparte.value),
+  agregarPoder(props.entidadId, props.reunionId, props.asistente?.id ?? '', conPoder.value?.bien_privado_id ?? '', soporte.ids()[0] ?? null, soporteAparte.value),
 )
 
 watch(abierto, (si) => {
@@ -162,20 +164,22 @@ async function confirmarPoder() {
           >
             {{ c.asistente_actual === asistente?.id ? 'Ya lo tiene' : 'Ya registrado' }}
           </HudInsignia>
-          <HudBoton
+          <HudAccion
             v-else-if="esPropio(c)"
+            icono="agregar"
+            principal
             :cargando="agregarPropio.cargando.value"
             @click="sumarPropio(c)"
           >
             Agregar<span class="solo-lector"> {{ c.codigo }}</span>
-          </HudBoton>
-          <HudBoton
+          </HudAccion>
+          <HudAccion
             v-else
-            variante="secundario"
+            icono="poder"
             @click="pedirPoder(c)"
           >
             Con poder<span class="solo-lector"> para {{ c.codigo }}</span>
-          </HudBoton>
+          </HudAccion>
         </li>
       </ul>
       <div

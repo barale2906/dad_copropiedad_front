@@ -18,12 +18,13 @@
  * registrado a medias) y el campo sigue abierto para leer otro.
  */
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import type { CoincidenciaMesa, Modalidad, RegistroAsistente } from '@/api/tipos'
+import type { AutorizacionRegistro, CoincidenciaMesa, Modalidad, RegistroAsistente } from '@/api/tipos'
 import { useAccion } from '@/composables/useAccion'
 import { useAdjuntos } from '@/composables/useAdjuntos'
 import { teclaEnCampo, teclaEnLista } from '@/composables/navegacionFilas'
 import { coeficiente } from '@/formato/decimales'
 import HudAdjuntos from '@/hud/componentes/HudAdjuntos.vue'
+import HudAccion from '@/hud/componentes/HudAccion.vue'
 import HudBoton from '@/hud/componentes/HudBoton.vue'
 import HudCampo from '@/hud/componentes/HudCampo.vue'
 import HudDialogo from '@/hud/componentes/HudDialogo.vue'
@@ -31,7 +32,7 @@ import HudInsignia from '@/hud/componentes/HudInsignia.vue'
 import { buscarEnMesa, registrarAsistente } from '../api'
 import { bienesDelRepresentante, problemaCelular } from '../reglas'
 
-const props = defineProps<{ entidadId: string; reunionId: string; modalidad: Modalidad; exigeSoporte: boolean; autorizarTardio?: boolean }>()
+const props = defineProps<{ entidadId: string; reunionId: string; modalidad: Modalidad; exigeSoporte: boolean; registroCerrado?: boolean; autorizacionTardio?: AutorizacionRegistro | null }>()
 const emit = defineEmits<{ registrado: [r: RegistroAsistente]; agregarInmueble: [asistenteId: string]; aprobarPendiente: [autorregistroId: string, enSala: boolean]; corregirPendiente: [autorregistroId: string] }>()
 
 const texto = ref('')
@@ -46,7 +47,7 @@ const registrar = useAccion((clave, c: CoincidenciaMesa, medio: { telefono?: str
   registrarAsistente(
     props.entidadId,
     props.reunionId,
-    { persona_id: c.representante_persona_id, bienes_propios: bienesDelRepresentante(c, coincidencias.value), telefono: medio.telefono || c.representante_telefono, rotulo: medio.rotulo ?? null, metodo: 'mesa', autorizar_tardio: props.autorizarTardio ?? false },
+    { persona_id: c.representante_persona_id, bienes_propios: bienesDelRepresentante(c, coincidencias.value), telefono: medio.telefono || c.representante_telefono, rotulo: medio.rotulo ?? null, metodo: 'mesa', autorizacion_tardio: props.autorizacionTardio ?? null },
     clave,
   ),
 )
@@ -80,7 +81,7 @@ const registrarPoder = useAccion((clave) =>
       rotulo: codigoRotuloPoder.value.trim() || null,
       poderes: [{ bien_privado_id: conPoder.value?.bien_privado_id ?? '', soporte_archivo_id: soporte.ids()[0] ?? null, soporte_aparte: soporteAparte.value && !soporte.ids().length }],
       metodo: 'mesa',
-      autorizar_tardio: props.autorizarTardio ?? false,
+      autorizacion_tardio: props.autorizacionTardio ?? null,
     },
     clave,
   ),
@@ -278,12 +279,13 @@ onBeforeUnmount(() => clearTimeout(temporizador))
           <HudInsignia tono="info">
             Ya registrado
           </HudInsignia>
-          <HudBoton
-            variante="secundario"
+          <HudAccion
+            v-if="!registroCerrado"
+            icono="agregar-inmueble"
             @click="emit('agregarInmueble', c.asistente_actual)"
           >
             Agregar inmueble<span class="solo-lector"> al asistente de {{ c.codigo }}</span>
-          </HudBoton>
+          </HudAccion>
         </template>
         <div
           v-else-if="c.autorregistro_pendiente_id"
@@ -292,51 +294,55 @@ onBeforeUnmount(() => clearTimeout(temporizador))
           <HudInsignia tono="aviso">
             Registro adelantado: {{ c.autorregistro_pendiente_nombre }}
           </HudInsignia>
-          <HudBoton
+          <HudAccion
             v-if="enSalaSePuede"
+            icono="aprobar"
+            principal
             @click="emit('aprobarPendiente', c.autorregistro_pendiente_id, true)"
           >
             Aprobar en la sala<span class="solo-lector"> el registro de {{ c.codigo }}</span>
-          </HudBoton>
-          <HudBoton
+          </HudAccion>
+          <HudAccion
             v-if="modalidad !== 'presencial'"
-            variante="secundario"
+            icono="aprobar"
             @click="emit('aprobarPendiente', c.autorregistro_pendiente_id, false)"
           >
             Aprobar<span class="solo-lector"> el registro de {{ c.codigo }} (se conecta)</span>
-          </HudBoton>
-          <HudBoton
-            variante="fantasma"
+          </HudAccion>
+          <HudAccion
+            icono="corregir"
             @click="emit('corregirPendiente', c.autorregistro_pendiente_id)"
           >
             Corregir datos<span class="solo-lector"> del registro de {{ c.codigo }}</span>
-          </HudBoton>
+          </HudAccion>
         </div>
         <div
           v-else
           class="botones"
         >
-          <HudBoton
+          <HudAccion
             v-if="c.representante_persona_id"
+            icono="registrar"
+            principal
             :aria-expanded="capturando(c, 'celular')"
             @click="alternarCaptura(c, 'celular')"
           >
             Registrar<span class="solo-lector"> a {{ c.representante_nombre }} con {{ c.codigo }}</span>
-          </HudBoton>
-          <HudBoton
+          </HudAccion>
+          <HudAccion
             v-if="c.representante_persona_id"
-            variante="secundario"
+            icono="rotulo"
             :aria-expanded="capturando(c, 'rotulo')"
             @click="alternarCaptura(c, 'rotulo')"
           >
             Rótulo<span class="solo-lector"> de {{ c.representante_nombre }} con {{ c.codigo }}</span>
-          </HudBoton>
-          <HudBoton
-            variante="secundario"
+          </HudAccion>
+          <HudAccion
+            icono="poder"
             @click="abrirPoder(c)"
           >
             Con poder<span class="solo-lector"> para {{ c.codigo }}</span>
-          </HudBoton>
+          </HudAccion>
         </div>
         <form
           v-if="capturando(c, 'celular')"

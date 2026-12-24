@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Escrutinio de una pregunta: lo que decidió, barras por opción en la base de cómputo (con la
- * otra base al lado, como exige mostrar la ley), cupos en las elecciones y participación. El
+ * Escrutinio de una pregunta: lo que decidió, barras con la participación de cada opción sobre los
+ * habilitados (en la base de cómputo), sus unidades y la suma real de sus coeficientes, cupos en las elecciones y participación. El
  * backend calcula todo; aquí solo se muestra. En reservadas solo hay totales. Sin librerías de
  * gráficos: barras con CSS. Sirve en la conducción, la proyección y la papeleta.
  */
@@ -29,22 +29,27 @@ const props = withDefaults(
 const decision = computed(() => textoDecision(props.escrutinio, props.abierta))
 const porCoeficiente = computed(() => props.escrutinio.base_computo === 'coeficiente')
 const eleccion = computed(() => props.escrutinio.decision.decision === 'reparto')
+/** La abstención se calcula al cerrar: con la votación abierta aún pueden votar y no se muestra. */
+const abstencion = computed(() => {
+  const { conteo, ...a } = props.escrutinio.abstencion
+  return { ...a, opcion_id: 'abstencion', texto: 'Abstención', en_blanco: false, votos: conteo, aprobada: null, aprobada_en_otra_base: null }
+})
 const filas = computed(() =>
-  props.escrutinio.opciones.map((o) => {
+  [...props.escrutinio.opciones, ...(props.abierta ? [] : [abstencion.value])].map((o) => {
     const pct = porCoeficiente.value ? o.porcentaje_coeficiente : o.porcentaje_unidades
     return {
       ...o,
       pct,
       ancho: `${Math.min(100, Math.max(0, Number.parseFloat(pct) || 0))}%`,
-      otra: porCoeficiente.value ? `${o.votos.unidades} unidad${o.votos.unidades === 1 ? '' : 'es'}` : `${coeficiente(o.votos.coeficiente)} del coeficiente`,
-      cupos: eleccion.value ? cuposDe(props.escrutinio, o.opcion_id) : null,
+      votado: `${o.votos.unidades} unidad${o.votos.unidades === 1 ? '' : 'es'} · suma de coeficientes: ${coeficiente(o.votos.coeficiente)}`,
+      cupos: eleccion.value && o.opcion_id !== 'abstencion' ? cuposDe(props.escrutinio, o.opcion_id) : null,
     }
   }).map((o) => ({ ...o, detalle: detalleDe(o) })),
 )
 
 /** `aprobada` vacío (o ausente): la opción no decide por sí sola (elecciones, el «No»). */
-function detalleDe(o: { otra: string; aprobada?: boolean | null; aprobada_en_otra_base?: boolean | null; cupos: number | null }) {
-  const partes = [o.otra]
+function detalleDe(o: { votado: string; aprobada?: boolean | null; aprobada_en_otra_base?: boolean | null; cupos: number | null }) {
+  const partes = [o.votado]
   const aprobada = o.aprobada ?? null
   if (aprobada === true) partes.push('alcanza la mayoría')
   if (aprobada !== null && (o.aprobada_en_otra_base ?? null) !== aprobada) partes.push(`en la otra base ${o.aprobada_en_otra_base ? 'sí' : 'no'} la alcanzaría`)
@@ -53,9 +58,9 @@ function detalleDe(o: { otra: string; aprobada?: boolean | null; aprobada_en_otr
 }
 const pie = computed(() => {
   const e = props.escrutinio
-  const pct = `${porcentaje(participacion(e), 1)}${porCoeficiente.value ? ' del coeficiente' : ''}`
+  const pct = `${porcentaje(participacion(e), 1)} de participación`
   const reservada = props.reservada ? ' Votación reservada: solo se publican los totales.' : ''
-  return `Votaron ${e.votantes.unidades} de ${e.habilitados.unidades} bienes habilitados (${pct}).${reservada}`
+  return `Votaron ${e.votantes.unidades} de ${e.habilitados.unidades} bienes habilitados (${pct}). Suma de coeficientes que votaron: ${coeficiente(e.votantes.coeficiente)} de ${coeficiente(e.habilitados.coeficiente)} habilitados.${reservada}`
 })
 </script>
 
@@ -68,7 +73,7 @@ const pie = computed(() => {
       <HudInsignia :tono="decision.tono">
         {{ decision.texto }}
       </HudInsignia>
-      <small>{{ porCoeficiente ? 'Por coeficiente' : 'Por unidades (un voto por bien)' }}</small>
+      <small>Participación por respuesta sobre los habilitados · {{ porCoeficiente ? 'Por coeficiente' : 'Por unidades (un voto por bien)' }}</small>
     </div>
     <p
       v-if="escrutinio.advertencia_unidades"
